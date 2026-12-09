@@ -1368,6 +1368,15 @@
     }
 
     @media (max-width: 900px) {
+      .card img:not(.whyBotherCartoucheImage) {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .card .proposalLinkRow {
+        flex-wrap: wrap;
+      }
+
       .laptopOnly {
         display: none !important;
       }
@@ -1396,7 +1405,7 @@
      
      
        <div class="help">&nbsp;</div>
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div class="proposalLinkRow" style="display:flex; align-items:center; gap:8px;">
   <img style="display:block; margin:0;" src="./images/toki-pona-cartouche.png?v=4" />
   <a href="./cartouche-vulgar-fraction-proposal.html">Fractional glyph scaling.</a>
 </div>
@@ -1404,7 +1413,7 @@
       <div class="help">&nbsp;</div>
       
 
-  <div style="display:flex; align-items:center; gap:8px;">
+  <div class="proposalLinkRow" style="display:flex; align-items:center; gap:8px;">
   <img style="display:block; margin:0;" src="./images/euro-mixed-text-cartouche.png?v=6" />
   <a href="./cartouche-mixed-literal-proposal.html">Mixed literal cartouches.</a>
 </div>
@@ -2700,7 +2709,8 @@
         </a>
         <span class="tpLine">o pali e nasin sitelen sin anu o kama jo e nasin sitelen lon</span>
       </div>
-</div>
+    </div>
+    </div>
           <hr class="miniDivider"/>
 
     <div class="out" role="region" aria-label="Outputs">
@@ -3175,6 +3185,7 @@
           <div class="small" style="margin-top:10px;">
   These nanpa-linja-n fonts introduce a cartouche-only glyph-scaling convention: the Unicode vulgar fractions ¼ (U+00BC), ⅓ (U+2153), ½ (U+00BD), ⅔ (U+2154), and ¾ (U+00BE) scale the immediately preceding glyph to that fraction of the font size used by the cartouche.
           </div>
+        </div>
       </section>
 
        <hr class="miniDivider" hidden/>
