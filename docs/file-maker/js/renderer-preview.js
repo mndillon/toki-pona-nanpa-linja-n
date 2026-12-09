@@ -7,7 +7,7 @@
 //   V6 Ligatures -> native mixed cartouches and external quoted literals
 // The renderer module is included unchanged. Everything specific to these
 // fonts lives here, in one render adapter.
-import SitelenRenderer from '../../js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309';
+import SitelenRenderer from '../../js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=312';
 
 import {RENDER_ADAPTER_ID,spfmLigaturesAdapter} from './spfm-render-adapter.js?v=0.3.34';
 export {RENDER_ADAPTER_ID,spfmLigaturesAdapter};

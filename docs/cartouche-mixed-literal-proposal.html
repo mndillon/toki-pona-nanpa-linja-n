@@ -118,22 +118,22 @@
 "CAD":(125)
 125K
 125k
-["&amp;euro;" wan tu luka nanpa½]
-["kg" wan tu luka nanpa½]
-["&amp;micro;&amp;Omega;" wan tu luka nanpa½]
-["m/s" wan tu luka nanpa½]
-["&amp;deg;C" wan tu luka nanpa½]
-[wan tu luka nanpa½ "kg"]
-[wan tu luka nanpa1/2 "&amp;deg;C"]
-[wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]
+["&amp;euro;" nanpa⅓ :⅓ wan tu luka nanpa½]
+["kg" nanpa⅓ :⅓ wan tu luka nanpa½]
+["&amp;micro;&amp;Omega;" nanpa⅓ :⅓ wan tu luka nanpa½]
+["m/s" nanpa⅓ :⅓ wan tu luka nanpa½]
+["&amp;deg;C" nanpa⅓ :⅓ wan tu luka nanpa½]
+[nanpa½ :½ wan tu luka nanpa½ "kg"]
+[nanpa1/2 :1/2 wan tu luka nanpa1/2 "&amp;deg;C"]
+[nanpa½ :½ wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]
 125°
 125°F
 (125):"m/s&amp;sup2;"
-[ wan tu luka nanpa½ "&amp;deg;C"]
+[nanpa½ :½ wan tu luka nanpa½ "&amp;deg;C"]
 "EUR":(123)
-["EUR" wan tu seli nanpa½]
-["kg" wan tu seli nanpa½]
-["m&amp;Omega;" wan tu seli nanpa½]
+["EUR" nanpa⅓ :⅓ wan tu seli nanpa½]
+["kg" nanpa⅓ :⅓ wan tu seli nanpa½]
+["m&amp;Omega;" nanpa⅓ :⅓ wan tu seli nanpa½]
 </textarea>
 
     <div class="controls">
@@ -176,41 +176,44 @@
 
     <h3>3. Literal heads and tails in numeric cartouches</h3>
     <p>A quoted literal expression at the start or end of a cartouche may serve as a semantic identifier when the remaining content is a valid nanpa-linja-n numerical expression. It identifies the unit, currency or other quantity to which the numerical value refers, rather than forming part of a phonetic name or the digits themselves.</p>
-    <code class="proposalCode">["EUR" wan tu seli nanpa½]</code>
-    <code class="proposalCode">[wan tu seli nanpa½ "kg"]</code>
+    <code class="proposalCode">["EUR" nanpa⅓ :⅓ wan tu seli nanpa½]</code>
+    <code class="proposalCode">[nanpa½ :½ wan tu seli nanpa½ "kg"]</code>
     <table class="proposalCompare">
       <thead><tr><th>Input</th><th>Meaning and intended rendering</th></tr></thead>
       <tbody>
         <tr><td class="mono">[ … ]</td><td>One continuous cartouche enclosure.</td></tr>
         <tr><td class="mono">"EUR"</td><td>Literal numeric head at normal scale, identifying the currency; the delimiting quotation marks are not drawn.</td></tr>
+        <tr><td class="mono">nanpa⅓ :⅓</td><td>After a literal head, the one-third-scale opening pair retains the numeric marker but gives it less visual prominence.</td></tr>
+        <tr><td class="mono">nanpa½ :½</td><td>For an ordinary or literal-tailed number, the half-scale opening pair identifies the numerical expression before the digits are read.</td></tr>
         <tr><td class="mono">wan tu seli</td><td>Full-size sitelen pona glyphs representing the digits 1, 2 and 3 in nanpa-linja-n.</td></tr>
         <tr><td class="mono">nanpa½</td><td>A half-scale nanpa glyph at the end of the numerical content, before the literal tail when present.</td></tr>
         <tr><td class="mono">"kg"</td><td>Literal numeric tail at normal scale, identifying the unit; the delimiting quotation marks are not drawn.</td></tr>
       </tbody>
     </table>
-    <p>The first example represents 123 euros and the second 123 kilograms. In both cases the literal identifies the quantity, so the usual opening half-scale <em>nanpa</em> and colon are omitted. For a literal head, the closing quotation mark delimits the head. For a literal tail, the closing half-scale <em>nanpa</em> delimits the numeric content. No extra colon or automatic visible space separates the literal from the numeric content; ordinary spaces in the explicit input separate glyph tokens, while spaces inside a quoted literal remain literal content.</p>
-    <p>An ordinary numeric cartouche without a literal identifier retains its usual opening <span class="mono">nanpa½ :½</span>. The earlier headed literal-tail form is still recognised as numeric input but is normalised by the renderer to the compact form:</p>
-    <code class="proposalCode">[nanpa1/2:1/2 wan tu luka nanpa1/2 "kg"]</code>
+    <p>The first example represents 123 euros and the second 123 kilograms. Both retain the ordinary numerical expression, including its opening <em>nanpa</em> and colon and closing half-scale <em>nanpa</em>. After a literal head, the opening pair is reduced to one-third scale because the identifier already provides a semantic cue. For a literal tail, the opening pair remains at half scale so the numerical content is identified before the digits are read. This is a typographic distinction only; the literal qualifies the expression without changing its numeric grammar or pronunciation. No additional separator or automatic visible space is inserted between the literal and the numerical expression; ordinary spaces in the explicit input separate glyph tokens, while spaces inside a quoted literal remain literal content.</p>
+    <p>The renderer also accepts compact literal-headed and literal-tailed input without the opening numeric marker. By default, these forms are rendered with the marker restored. Headed input using quarter-scale, one-third-scale or half-scale opening markers is accepted and rendered at the default scale for its literal position. An optional compact rendering mode omits the opening pair and the corresponding <em>Nanpa</em> in the Latin proper name. Ordinary numeric cartouches are unaffected.</p>
+    <code class="proposalCode">["EUR" wan tu luka nanpa½]</code>
     <code class="proposalCode">[wan tu luka nanpa1/2 "kg"]</code>
     <p>The numeric body must satisfy the existing numeric grammar. A mixed cartouche such as <span class="mono">[ilo "USB"]</span> or <span class="mono">[wan tu luka "kg"]</span> remains an ordinary mixed cartouche, not a literal-tailed number. The compact tail form requires the closing numeric marker. The current implementation supports a literal head or a literal tail, not both in the same numeric cartouche.</p>
     <p>The literal retains its conventional external meaning; the adjacent value retains the existing nanpa-linja-n digit encoding. This does not require the introduction of a new sitelen pona glyph for each unit or currency.</p>
 
     <h3>4. Automatic numeric conversion</h3>
-    <p>A quoted literal head followed by a colon and a parenthesized number, or a parenthesized number followed by a colon and a quoted literal tail, provides an explicit numeric wrapper. The position of the literal is preserved in the resulting cartouche. The colon and parentheses are wrapper syntax, not visible glyphs.</p>
+    <p>A quoted literal head followed by a colon and a parenthesized number, or a parenthesized number followed by a colon and a quoted literal tail, provides an explicit numeric wrapper. The position of the literal is preserved in the resulting cartouche. The colon and parentheses of the wrapper are input syntax, not visible glyphs; the ordinary opening numeric marker is rendered inside the cartouche.</p>
     <table class="proposalCompare">
       <thead><tr><th>Adjacent input or explicit wrapper</th><th>Explicit cartouche input</th></tr></thead>
       <tbody>
         <tr><td class="mono">125</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½]</td></tr>
-        <tr><td class="mono">"EUR":(123)</td><td class="mono">["EUR" wan tu seli nanpa½]</td></tr>
-        <tr><td class="mono">€125<br>"&amp;euro;":(125)</td><td class="mono">["&amp;euro;" wan tu luka nanpa½]</td></tr>
-        <tr><td class="mono">125kg<br>(125):"kg"</td><td class="mono">[wan tu luka nanpa½ "kg"]</td></tr>
-        <tr><td class="mono">125°C<br>(125):"&amp;deg;C"</td><td class="mono">[wan tu luka nanpa½ "&amp;deg;C"]</td></tr>
-        <tr><td class="mono">125µΩ<br>(125):"&amp;micro;&amp;Omega;"</td><td class="mono">[wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]</td></tr>
-        <tr><td class="mono">(125):"m/s&amp;sup2;"</td><td class="mono">[wan tu luka nanpa½ "m/s&amp;sup2;"]</td></tr>
-        <tr><td class="mono">125K</td><td class="mono">[wan tu luka nanpa½ "K"]</td></tr>
+        <tr><td class="mono">"EUR":(123)</td><td class="mono">["EUR" nanpa⅓ :⅓ wan tu seli nanpa½]</td></tr>
+        <tr><td class="mono">€125<br>"&amp;euro;":(125)</td><td class="mono">["&amp;euro;" nanpa⅓ :⅓ wan tu luka nanpa½]</td></tr>
+        <tr><td class="mono">125kg<br>(125):"kg"</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½ "kg"]</td></tr>
+        <tr><td class="mono">125°C<br>(125):"&amp;deg;C"</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½ "&amp;deg;C"]</td></tr>
+        <tr><td class="mono">125µΩ<br>(125):"&amp;micro;&amp;Omega;"</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]</td></tr>
+        <tr><td class="mono">(125):"m/s&amp;sup2;"</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½ "m/s&amp;sup2;"]</td></tr>
+        <tr><td class="mono">125K</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½ "K"]</td></tr>
         <tr><td class="mono">125k</td><td class="mono">[nanpa½ :½ wan tu luka kulupu nanpa½]</td></tr>
       </tbody>
     </table>
+    <p>The generated Latin proper names also retain <em>Nanpa</em> by default, for example <span class="mono">"EUR":(Nanpa Watulun)</span> and <span class="mono">(Nanpa Watulun):"kg"</span>. The compact names without <em>Nanpa</em> remain valid inputs.</p>
     <p>Each row gives equivalent inputs in the illustrated abbreviated numeric notation. Implicit literal heads are recognised for currency symbols; other heads such as <span class="mono">EUR</span> use the explicit wrapper. Implicit tails may start with a Unicode letter or degree sign, with letters, marks or numbers following. Thus <span class="mono">125°</span>, <span class="mono">125°C</span>, <span class="mono">125°F</span> and <span class="mono">125kg</span> are valid inputs without quotes. Compound units containing operators, such as m/s², can be expressed using a quoted tail.</p>
     <p>The implicit numeric input syntax requires the literal and value to be adjacent: <span class="mono">125kg</span> is one numeric expression, while <span class="mono">125 kg</span> is separate text. This is a parser convention, not a change to the typographic conventions of SI units. A full stop starts a new sentence unless it belongs to a valid decimal number: <span class="mono">125.75kg</span> is one expression, but <span class="mono">125.Hello</span> and <span class="mono">125°C.Hello</span> retain the sentence boundary.</p>
     <p>The existing magnitude suffixes are case-sensitive and reserved only when they form the complete suffix: <span class="mono">k</span>, <span class="mono">M</span>, <span class="mono">B</span> and <span class="mono">T</span>. For example, <span class="mono">125k</span> is 125 thousand and uses the existing <em>kulupu</em> glyph; <span class="mono">125K</span> has a literal tail for kelvin, and <span class="mono">125kg</span> has the literal tail kg. Explicit quoting disambiguates a reserved suffix, e.g. <span class="mono">(125):"T"</span> for a literal tesla symbol.</p>
@@ -233,14 +236,14 @@
     <h3>6. ASCII input and script segmentation</h3>
     <p>HTML named character references have a further technical purpose when sitelen pona is produced through OpenType fonts in applications such as LibreOffice. Text shaping systems may divide a character sequence into separate runs according to its script, font, formatting or other properties. If a Latin-script cartouche input includes a direct Greek character such as Ω, script segmentation can prevent a font's contextual substitutions and positioning operations from acting across the complete sequence. This can interfere with constructing a continuous cartouche.</p>
     <p>Using a named character reference for the Greek character, together with ASCII aliases for fractional scaling, allows the complete input to remain ASCII:</p>
-    <code class="proposalCode">["m&amp;Omega;" wan tu seli nanpa1/2]</code>
-    <code class="proposalCode">[wan tu seli nanpa1/2 "m&amp;Omega;"]</code>
-    <code class="proposalCode">[wan tu luka nanpa1/2 "&amp;micro;&amp;Omega;"]</code>
+    <code class="proposalCode">["m&amp;Omega;" nanpa1/3 :1/3 wan tu seli nanpa1/2]</code>
+    <code class="proposalCode">[nanpa1/2 :1/2 wan tu seli nanpa1/2 "m&amp;Omega;"]</code>
+    <code class="proposalCode">[nanpa1/2 :1/2 wan tu luka nanpa1/2 "&amp;micro;&amp;Omega;"]</code>
     <p>The first two examples represent 123 milliohms, with the unit in the head or tail position; the third represents 125 microohms. Each is intended to form one continuous cartouche. In a font-based implementation, the ASCII reference must remain intact until the compatible font processes it; converting it to a Unicode Greek character before the application shapes the text would lose this particular advantage. The reference can instead be mapped to the intended symbol glyph during shaping.</p>
     <p>This approach reduces script-driven fragmentation of the input and helps applications treat the cartouche as a single Latin-script shaping sequence. It does not guarantee a single run: changes in formatting, font selection or other application-specific shaping decisions may still introduce boundaries. The same notation can also be interpreted directly by a compatible parser and renderer.</p>
 
     <h3>7. Fractional scaling</h3>
-    <p>Fraction modifiers apply only to eligible non-literal entries within the cartouche. A literal head or tail remains at its normal scale, while eligible punctuation or sitelen pona glyphs may be scaled independently. The modifier itself is not drawn. Literal-headed and literal-tailed numeric cartouches omit the opening numeric marker and its half-scale colon, while retaining the closing half-scale nanpa of the numeric content.</p>
+    <p>Fraction modifiers apply only to eligible non-literal entries within the cartouche. A literal head or tail remains at its normal scale, while eligible punctuation or sitelen pona glyphs may be scaled independently. The modifier itself is not drawn. By default, literal-headed numeric cartouches use a one-third-scale opening nanpa and colon, while literal-tailed and ordinary numeric cartouches retain the half-scale opening pair. The closing nanpa remains at half scale. The optional compact mode suppresses only the opening pair of literal-headed or literal-tailed numbers.</p>
     <table class="proposalCompare">
       <thead><tr><th>Unicode control</th><th>ASCII alias</th><th>Effect on the preceding eligible entry</th></tr></thead>
       <tbody>
@@ -266,7 +269,7 @@
 </main>
 
 <script type="module">
-import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309";
+import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=312";
 import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN
@@ -424,6 +427,7 @@ function buildBaseConfig() {
       relaxedNanpaLinjanRendering: true,
       nanpaColonParsing: true,
       nanpaColonRendering: true,
+      suppressLiteralNumericNanpaPrefix: false,
       nasinNanpaPona: false,
       interpretDoubleQuotesAsTeTo: false,
       breakLinesAtFullStops: false,

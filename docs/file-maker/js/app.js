@@ -26,7 +26,7 @@ import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject}
 import {makeZip} from './zip.js';
 import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';
 import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.62.1';
-import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.64';
+import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.65';
 import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.62';
 import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.41';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';

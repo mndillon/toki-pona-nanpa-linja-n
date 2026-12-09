@@ -385,12 +385,12 @@ const SitelenRenderer = (() => {
       }
       if (parts.length !== 2 || parts[0].kind !== 'literal' || parts[1].kind !== 'pona') return null;
       const q = parts[0];
-      // A quoted head is its own delimiter. Accept the old optional colon
-      // (and its scale marker) but insert an ordinary numeric separator only
-      // for internal validation. The complete body must pass that grammar.
+      // Accept headed, compact and historical literal-plus-colon input.
+      // Normalize to the ordinary numeric grammar independently of rendering.
       const body = stripMixedBodyScales(parts[1].text).trim().replace(/^:\s*/, '');
+      const ordinaryBody = /^nanpa\s*:/i.test(body) ? body : 'nanpa : ' + body;
       if (!q.valid || !q.value || !/^[a-z]/i.test(body)) return null;
-      return { head: q.head, value: q.value, inner: '[nanpa : ' + body + ']', format: 'literal-cartouche' };
+      return { head: q.head, value: q.value, inner: '[' + ordinaryBody + ']', format: 'literal-cartouche' };
     }
     const tailWrapper = /^\(([^()\r\n]+)\):/.exec(s);
     if (tailWrapper) {
@@ -759,6 +759,7 @@ const SitelenRenderer = (() => {
   const DEFAULT_RENDERER_PARSER_OPTIONS = Object.freeze({
     // Shared renderer default: preserve the caller's physical input lines.
     breakLinesAtFullStops: false,
+    suppressLiteralNumericNanpaPrefix: false,
     mixedCartouches: true,
     htmlCartoucheReferences: true,
     htmlQuotedLiterals: true,
@@ -2670,10 +2671,11 @@ const SitelenRenderer = (() => {
   }
 
   function mixedNumberRenderData(parsed, display, useScientificAliases = false, useHtmlReferences = false) {
+    const prefixWidth = parsed.suppressLiteralNumericNanpaPrefix === true ? 2 : 0;
     if (parsed.isLiteralTail) {
       const tailCps = stringToCodepoints(parsed.tailGlyph);
       const payload = display.sourceIndices.map((sourceIndex,i)=>({sourceIndex,i}))
-        .filter(({sourceIndex})=>sourceIndex>=2);
+        .filter(({sourceIndex})=>sourceIndex>=prefixWidth);
       const body = payload.map(({i})=>display.cps[i]);
       const tailStart = body.length + 1;
       const b = createMappedRenderBuilder(body.length + tailCps.length + 2);
@@ -2700,8 +2702,8 @@ const SitelenRenderer = (() => {
       const canonicalCps=[_NP_CARTOUCHE_START_CP,...body,...tailCps,_NP_CARTOUCHE_END_CP];
       return {...b.finish(),canonicalCps,missingHtml:[...missingHtml],literalHeadSpan:null,
         literalTailSpan:{start:tailStart,end:tailEnd},numericSourceIndices:display.sourceIndices.slice(),
-        displayedToFullCanonicalIndices:[0,...payload.map(({sourceIndex})=>sourceIndex-1),
-          ...tailCps.map((_,i)=>parsed.numericBodyCodepoints.length-1+i),parsed.codepoints.length-1],
+        displayedToFullCanonicalIndices:[0,...payload.map(({sourceIndex})=>1+sourceIndex-prefixWidth),
+          ...tailCps.map((_,i)=>1+parsed.numericBodyCodepoints.length-prefixWidth+i),parsed.codepoints.length-1],
         literalHead:null,literalTail:parsed.literalTail,headGlyph:parsed.headGlyph,tailGlyph:parsed.tailGlyph,literalCharacterSpans};
     }
     const headCps = stringToCodepoints(parsed.headGlyph);
@@ -2716,19 +2718,20 @@ const SitelenRenderer = (() => {
       canonicalCursor = end;
     }
     const body = display.cps;
-    // The ordinary internal numeric head and its colon are not visible in a
-    // literal-headed cartouche. Keep only the real payload (including its
-    // closing nanpa and any punctuation *within* the number).
+    // Only compact rendering suppresses the opening numeric head and colon.
     const payloadIndices = display.sourceIndices.map((sourceIndex, i) => ({sourceIndex,i}))
-      .filter(({sourceIndex}) => sourceIndex >= 2);
+      .filter(({sourceIndex}) => sourceIndex >= prefixWidth);
     const b = createMappedRenderBuilder(headCps.length + payloadIndices.length + 2);
     b.append('[', [0]);
     const missingHtml = new Set();
     if (useHtmlReferences) appendHtmlLiteral(b, readMixedLiteral(parsed.headGlyph), 1, missingHtml);
     else headCps.forEach((cp,i)=>b.appendCodepoints([cp],[i+1]));
-    for (const [j, {i}] of payloadIndices.entries()) {
+    for (const [j, {i, sourceIndex}] of payloadIndices.entries()) {
       const word = body[i] === _NP_CP_COLON ? ':' : _npCodepointsToWords([body[i]])[0];
-      const marker = display.scaleMarkers[i];
+      // A literal head already identifies the quantity. De-emphasize only the
+      // opening numeric pair, not the closing nanpa or internal punctuation.
+      // Keep canonical codepoints and audio source indices unchanged.
+      const marker = sourceIndex < 2 ? 0x2153 : display.scaleMarkers[i];
       const index = headCps.length + 1 + j;
       b.append(' ');
       b.append(word + (marker ? mixedScaleControlText(marker, useScientificAliases) : ''), [index]);
@@ -2739,7 +2742,7 @@ const SitelenRenderer = (() => {
     return { ...result, canonicalCps, missingHtml:[...missingHtml], literalHeadSpan:{start:1,end:headCps.length+1},
       // Includes the virtual ordinary head and colon for the audio mapper.
       numericSourceIndices: display.sourceIndices.slice(),
-      displayedToFullCanonicalIndices: [0,...headCps.map((_,i)=>i+1),...payloadIndices.map(({sourceIndex})=>headCps.length+sourceIndex-1),parsed.codepoints.length-1],
+      displayedToFullCanonicalIndices: [0,...headCps.map((_,i)=>i+1),...payloadIndices.map(({sourceIndex})=>headCps.length+1+sourceIndex-prefixWidth),parsed.codepoints.length-1],
       literalHead:parsed.literalHead, headGlyph:parsed.headGlyph, literalCharacterSpans };
   }
   // V4 render-only alias map; generated from scientific-aliases.json.
@@ -17452,37 +17455,41 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     if (!base.innerCodepoints || base.innerCodepoints[0] !== _NP_WORD_TO_UCSUR_CP.nanpa || base.innerCodepoints[1] !== _NP_WORD_TO_UCSUR_CP[':']) return null;
     if (!String(base.uniqueCode || '').startsWith('#~') || !/^Nanpa\s+/.test(base.properName || '')) return null;
     const numericProperName = base.properName;
+    const suppressLiteralNumericNanpaPrefix = opts.suppressLiteralNumericNanpaPrefix === true;
+    const prefixWidth = suppressLiteralNumericNanpaPrefix ? 2 : 0;
+    const literalNumericProperName = suppressLiteralNumericNanpaPrefix
+      ? numericProperName.replace(/^Nanpa\s+/, '') : numericProperName;
     const conventionalValue = isTail ? base.displayValue + syntax.value : syntax.value + base.displayValue;
     if (isTail) {
       const tailCps=stringToCodepoints(syntax.tail);
-      const innerCodepoints=[...base.innerCodepoints.slice(2),...tailCps];
+      const innerCodepoints=[...base.innerCodepoints.slice(prefixWidth),...tailCps];
       const codepoints=_npWrapCartouche(innerCodepoints);
-      const tpWords=[...base.tpWords.slice(2),syntax.tail];
+      const tpWords=[...base.tpWords.slice(prefixWidth),syntax.tail];
       return {...base,input:source,sourceFormat:syntax.format,headGlyph:'nanpa',
         semanticStartGlyph:'nanpa',renderStartGlyph:'nanpa',literalHead:null,isLiteralHead:false,
         literalTail:syntax.value,isLiteralTail:true,tailGlyph:syntax.tail,
-        wrappedNumericInput:syntax.inner,numericProperName,conventionalValue,
+        wrappedNumericInput:syntax.inner,numericProperName,conventionalValue,suppressLiteralNumericNanpaPrefix,
         uniqueCode:base.uniqueCode+'~'+syntax.tail,
-        properName:'('+numericProperName.replace(/^Nanpa\s+/,'')+'):'+syntax.tail,
+        properName:'('+literalNumericProperName+'):'+syntax.tail,
         ucsurCodepoints:innerCodepoints.slice(),innerCodepoints,codepoints,
         numericBodyCodepoints:base.innerCodepoints.slice(),
         hexCodepoints:innerCodepoints.map(cp=>cp.toString(16).toUpperCase().padStart(4,"0")).join(" "),
         hexWithCartouche:codepoints.map(cp=>cp.toString(16).toUpperCase().padStart(4,"0")).join(" "),
         tpWords,words:tpWords.slice(),commonSitelenPonaCharacterNames:'['+tpWords.join(' ')+']',
-        literalTailSpan:{start:base.innerCodepoints.length-2,end:innerCodepoints.length}};
+        literalTailSpan:{start:base.innerCodepoints.length-prefixWidth,end:innerCodepoints.length}};
     }
     const headCps = stringToCodepoints(syntax.head);
-    const bodyCps = base.innerCodepoints.slice(2);
+    const bodyCps = base.innerCodepoints.slice(prefixWidth);
     const innerCodepoints = [...headCps, ...bodyCps];
     const codepoints = _npWrapCartouche(innerCodepoints);
-    const tpWords = [syntax.head, ...base.tpWords.slice(2)];
+    const tpWords = [syntax.head, ...base.tpWords.slice(prefixWidth)];
     return { ...base, input: source, sourceFormat: syntax.format,
       headGlyph: syntax.head, semanticStartGlyph: syntax.head, renderStartGlyph: syntax.head,
       literalHead: syntax.value, isLiteralHead: true, literalTail:null,isLiteralTail:false,
-      numericProperName, conventionalValue,
+      numericProperName, conventionalValue, suppressLiteralNumericNanpaPrefix,
       wrappedNumericInput: syntax.inner,
       uniqueCode: '#~' + syntax.head + '~' + base.uniqueCode.slice(2),
-      properName: syntax.head + ':(' + base.properName.replace(/^Nanpa\s+/, '') + ')',
+      properName: syntax.head + ':(' + literalNumericProperName + ')',
       ucsurCodepoints: innerCodepoints.slice(), innerCodepoints, codepoints,
       numericBodyCodepoints: base.innerCodepoints.slice(),
       hexCodepoints: innerCodepoints.map(cp=>cp.toString(16).toUpperCase().padStart(4,'0')).join(' '),
@@ -18603,7 +18610,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     const mixed=readMixedCartouche(bracketed);
     if (mixed?.hasLiteral && mixed.end===bracketed.length && this.parseNumber(bracketed)?.isLiteralTail) {
       const parts=mixed.sections.filter(x=>x.kind==='literal'||x.text.trim());
-      const tokens=stripMixedBodyScales(parts[0].text).trim().replace(/^nanpa\s*:\s*/i,'').split(/(\s+|:)/).filter(w=>w&&!/^\s+$/.test(w));
+      const tokens=stripMixedBodyScales(parts[0].text).trim().split(/(\s+|:)/).filter(w=>w&&!/^\s+$/.test(w));
       return [...tokens.map(w=>_NP_WORD_TO_UCSUR_CP[_npResolveTpWordInputKey(w)]),...stringToCodepoints(parts[1].head)];
     }
     const parts = raw.split(/(\s+|[·:])/).filter(s => s && !/^\s+$/.test(s));

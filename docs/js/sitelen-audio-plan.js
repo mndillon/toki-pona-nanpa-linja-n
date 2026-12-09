@@ -849,6 +849,7 @@ export function trySourceTextToNanpaProperName(text, options = {}) {
       relaxedNanpaLinjanRendering: !!options.relaxedNanpaLinjanRendering,
       nanpaColonParsing: nanpaColonParsingEnabled(options),
       nanpaColonRendering: nanpaColonRenderingEnabled(options),
+      suppressLiteralNumericNanpaPrefix: options.suppressLiteralNumericNanpaPrefix === true,
       enableHexParsing: options.enableHexParsing === true,
       enableBinaryParsing: options.enableBinaryParsing === true,
       enableBinaryRendering: options.enableBinaryRendering === true
@@ -1112,27 +1113,41 @@ function isLiteralNumericCartoucheRun(run) {
     (run?.isNumericCartouche === true || el?.isNumericCartouche === true);
 }
 
-function literalNumericBodySpeech(run) {
+// Renderer metadata is authoritative for already-rendered runs. Older plans
+// lack the flag, so recognize the actual opening cells instead.
+function literalNumericBodyLayout(run) {
   const el = run?._element || run?.element;
   const parsed = run?.numericSemantic || el?.numericSemantic;
-  if (parsed?.isLiteralTail === true) {
-    const name=compactSpeechWhitespace(parsed.numericProperName || '');
-    const span=run?.literalTailSpan || el?.literalTailSpan;
-    const source=run?.numericSourceIndices || el?.numericSourceIndices || [];
-    // Legacy headed plans retain their original spoken head. New compact
-    // plans speak exactly the proper-name payload, as for literal heads.
-    const compact=span && span.start===source.length-1;
-    const phrase=compact ? name.replace(/^Nanpa\s+/,'') : name;
-    return isCapitalizedAudioProperNamePhraseText(phrase) ? phrase : '';
-  }
-  if (parsed?.isLiteralHead !== true) return '';
-  const head = String(parsed.headGlyph || '');
-  const name = String(parsed.properName || '');
-  const prefix = `${head}:(`;
-  if (!head || !name.startsWith(prefix) || !name.endsWith(')')) return '';
-  // Speak the exact parser-generated numeric body; the head is resolved separately.
-  const body = compactSpeechWhitespace(name.slice(prefix.length, -1));
-  return isCapitalizedAudioProperNamePhraseText(body) ? body : '';
+  if (!parsed?.isLiteralHead && !parsed?.isLiteralTail) return null;
+  const canonical = runCodepointsForAudio(run);
+  const full = Array.from(parsed.numericBodyCodepoints || []);
+  const sourceIndices = Array.from(run?.numericSourceIndices || el?.numericSourceIndices || []);
+  const tail = parsed.isLiteralTail === true;
+  const legacyHeadAndColon = run?.headAndColonSpan || el?.headAndColonSpan;
+  const span = tail ? (run?.literalTailSpan || el?.literalTailSpan)
+    : (run?.literalHeadSpan || el?.literalHeadSpan || (legacyHeadAndColon
+      ? {start:legacyHeadAndColon.start,end:legacyHeadAndColon.end-1} : null));
+  if (!span || full.length < 3 || !sourceIndices.length) return null;
+  const legacyColon = !tail && canonical[span.end] === 0xF199D &&
+    legacyHeadAndColon?.end === span.end+1 ? span.end : null;
+  const start = tail ? 1 : span.end + (legacyColon == null ? 0 : 1);
+  const end = tail ? span.start : canonical.length-1;
+  const visible = canonical.slice(start,end);
+  const compact = typeof parsed.suppressLiteralNumericNanpaPrefix === 'boolean'
+    ? parsed.suppressLiteralNumericNanpaPrefix
+    : !(visible[0] === full[0] && visible[1] === full[1]);
+  const virtualCps = compact ? [full[0],full[1],...visible] : visible;
+  if (virtualCps.length !== sourceIndices.length ||
+      virtualCps[0] !== full[0] || virtualCps[1] !== full[1]) return null;
+  return {parsed,full,sourceIndices,tail,span,start,end,compact,virtualCps,legacyColon};
+}
+
+function literalNumericBodySpeech(run) {
+  const layout = literalNumericBodyLayout(run);
+  if (!layout) return '';
+  const fullName = compactSpeechWhitespace(layout.parsed.numericProperName || '');
+  const phrase = layout.compact ? fullName.replace(/^Nanpa\s+/,'') : fullName;
+  return isCapitalizedAudioProperNamePhraseText(phrase) ? phrase : '';
 }
 
 // Renderer supplies already-decoded literal text. Never decode it twice.
@@ -1166,96 +1181,52 @@ function literalHeadAudioComponents(run, options = {}) {
 }
 
 function buildLiteralNumericCartoucheSpeechUnits(run, speech, fallbackRunIndex, lineIndex, options = {}) {
+  const layout = literalNumericBodyLayout(run);
   const phrase = literalNumericBodySpeech(run);
-  if (!phrase) return [];
+  if (!layout || !phrase) return [];
+  const {parsed,full,sourceIndices,tail,start,compact,virtualCps,legacyColon} = layout;
   const el = run?._element || run?.element;
-  const parsed = run?.numericSemantic || el?.numericSemantic;
-  const runId = runIdForAudio(run, fallbackRunIndex, lineIndex);
+  const runId = runIdForAudio(run,fallbackRunIndex,lineIndex);
   const units = [];
-  if (parsed?.isLiteralTail === true) {
-    const tailSpan=run?.literalTailSpan || el?.literalTailSpan;
-    const full=Array.from(parsed.numericBodyCodepoints || []);
-    const sourceIndices=Array.from(run?.numericSourceIndices || el?.numericSourceIndices || []);
-    const canonical=runCodepointsForAudio(run);
-    if (!tailSpan || full.length<3) return [];
-    const compact=tailSpan.start===sourceIndices.length-1;
-    if (!compact && tailSpan.start!==sourceIndices.length+1) return [];
-    const payload=canonical.slice(1,tailSpan.start);
-    const virtualCps=compact ? [full[0],full[1],...payload] : payload;
-    const virtualPhrase=compact ? `Nanpa ${phrase}` : phrase;
-    const virtualRun={id:runId,runIndex:run?.runIndex,kind:'cartouche',isNumericCartouche:true,
-      cps:virtualCps,audioSourceCps:full,audioSourceIndices:sourceIndices};
-    const mapped=buildCartoucheSpeechUnits(virtualRun,virtualPhrase,fallbackRunIndex,lineIndex,
-      {...options,nanpaColonRendering:true,cartoucheAudioMode:'numeric'},virtualPhrase);
-    for (const unit of mapped) {
-      if (compact && unit.wordIndex===0) continue;
-      const indices=(unit.visualTargets?.[0]?.componentIndices || [])
-        .filter(i=>i>=(compact?2:0) && i<virtualCps.length).map(i=>i+(compact?-1:1));
-      units.push({...unit,wordIndex:unit.wordIndex-(compact?1:0),unitIndex:units.length,numericCartouchePhrase:phrase,
-        literalNumericBody:compact,visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)]});
-    }
-    let wordOffset=units.reduce((n,u)=>Math.max(n,(u.wordIndex ?? -1)+1),0);
-    const spans=run?.literalCharacterSpans || el?.literalCharacterSpans || [];
-    for(const component of literalHeadAudioComponents(run,options).filter(c=>c.spoken)) {
-      const indices=spans.slice(component.start,component.end).flatMap(span=>
+  const spans = run?.literalCharacterSpans || el?.literalCharacterSpans || [];
+  let wordOffset = 0;
+  const appendLiteral = () => {
+    const components = literalHeadAudioComponents(run,options).filter(c=>c.spoken);
+    for (const [componentIndex,component] of components.entries()) {
+      const indices = spans.slice(component.start,component.end).flatMap(span=>
         Array.from({length:span.end-span.start},(_,i)=>span.start+i));
+      if (!tail && componentIndex === components.length-1 &&
+          component.end === Array.from(parsed.literalHead || '').length && legacyColon != null) indices.push(legacyColon);
       units.push({text:component.spoken.toLowerCase(),timingText:component.spoken.toLowerCase(),
         timingSyllables:[],kind:'cartouche-word',word:component.spoken,wordIndex:wordOffset,
         unitIndex:units.length,unitIndexInWord:0,cartoucheAudioGroupId:options.cartoucheAudioGroupId || null,
         cartoucheAudioMode:'literal',audioBank:component.bank,audioUnitKey:component.key,
         visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)]});
-      wordOffset+=spokenWordTokens(component.spoken).length;
+      wordOffset += spokenWordTokens(component.spoken).length;
     }
-    return units;
-  }
-  const headComponents = literalHeadAudioComponents(run, options).filter(c => c.spoken);
-  const spans = run?.literalCharacterSpans || el?.literalCharacterSpans || [];
-  const canonical = runCodepointsForAudio(run);
-  const legacyHeadAndColon = run?.headAndColonSpan || el?.headAndColonSpan;
-  const headSpan = run?.literalHeadSpan || el?.literalHeadSpan ||
-    (legacyHeadAndColon ? {start:legacyHeadAndColon.start,end:legacyHeadAndColon.end-1} : null);
-  const headEnd = Number(headSpan?.end);
-  // Older render plans can still contain the separator. New ones never do.
-  const colon = canonical[headEnd] === 0xF199D && legacyHeadAndColon?.end === headEnd+1 ? headEnd : null;
-  let wordOffset = 0;
-  for (const [componentIndex, component] of headComponents.entries()) {
-    const indices = spans.slice(component.start, component.end).flatMap(span =>
-      Array.from({length:span.end-span.start}, (_,i)=>span.start+i));
-    if (componentIndex === headComponents.length-1 && component.end === Array.from(parsed?.literalHead || '').length && Number.isInteger(colon)) indices.push(colon);
-    units.push({ text:component.spoken.toLowerCase(), timingText:component.spoken.toLowerCase(),
-      timingSyllables:[], kind:'cartouche-word', word:component.spoken,
-      wordIndex:wordOffset, unitIndex:units.length, unitIndexInWord:0,
-      cartoucheAudioGroupId:options.cartoucheAudioGroupId || null,
-      cartoucheAudioMode:'literal', audioBank:component.bank, audioUnitKey:component.key,
-      visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)] });
-    wordOffset += spokenWordTokens(component.spoken).length;
-  }
-  // The number was parsed by the ordinary decimal grammar. Reconstruct its
-  // ordinary displayed/expanded source map and reuse the established numeric
-  // syllable-to-glyph mapper, then translate its indices into this mixed run.
-  const full = Array.from(parsed?.numericBodyCodepoints || []);
-  const displaySource = Array.from(run?.numericSourceIndices || el?.numericSourceIndices || []);
-  if (full.length < 3 || !displaySource.length || !Number.isInteger(headEnd)) return units;
-  const payloadStart = headEnd + (colon == null ? 0 : 1);
-  // Reinsert the two invisible ordinary numeric cells solely for mapping.
-  const virtualCps = [full[0], full[1], ...canonical.slice(payloadStart, -1)];
-  if (virtualCps.length !== displaySource.length) return units;
-  const virtualRun = {
-    id: runId, runIndex: run?.runIndex, kind: 'cartouche', isNumericCartouche: true,
-    cps: virtualCps, audioSourceCps: full, audioSourceIndices: displaySource
   };
-  const mapped = buildCartoucheSpeechUnits(virtualRun, `Nanpa ${phrase}`,
-    fallbackRunIndex, lineIndex, { ...options, nanpaColonRendering: true,
-      cartoucheAudioMode: 'numeric' }, `Nanpa ${phrase}`);
+  if (!tail) appendLiteral();
+  // Reuse ordinary numeric mapping with its complete two-cell opening.
+  // In compact mode only, restore the hidden cells virtually and omit their
+  // speech unit. The resulting component indices refer to the real mixed run.
+  const virtualPhrase = compact ? `Nanpa ${phrase}` : phrase;
+  const virtualRun = {id:runId,runIndex:run?.runIndex,kind:'cartouche',isNumericCartouche:true,
+    cps:virtualCps,audioSourceCps:full,audioSourceIndices:sourceIndices};
+  const mapped = buildCartoucheSpeechUnits(virtualRun,virtualPhrase,fallbackRunIndex,lineIndex,
+    {...options,nanpaColonRendering:true,cartoucheAudioMode:'numeric'},virtualPhrase);
+  const hidden = compact ? 2 : 0;
+  let nextWordOffset = wordOffset;
   for (const unit of mapped) {
-    if (unit.wordIndex === 0) continue; // replaced by spoken literal head
+    if (compact && unit.wordIndex === 0) continue;
     const indices = (unit.visualTargets?.[0]?.componentIndices || [])
-      .filter(index => index >= 2 && index < virtualCps.length)
-      .map(index => payloadStart - 2 + index);
-    units.push({ ...unit, wordIndex: wordOffset + unit.wordIndex - 1,
-      unitIndex: units.length, numericCartouchePhrase: phrase, literalNumericBody: true,
-      visualTargets: [visualTargetForComponentIndices(run, indices, fallbackRunIndex, lineIndex)] });
+      .filter(i=>i>=hidden && i<virtualCps.length).map(i=>start+i-hidden);
+    const wordIndex = wordOffset+unit.wordIndex-(compact?1:0);
+    units.push({...unit,wordIndex,unitIndex:units.length,numericCartouchePhrase:phrase,
+      literalNumericBody:compact,visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)]});
+    nextWordOffset = Math.max(nextWordOffset,wordIndex+1);
   }
+  wordOffset = nextWordOffset;
+  if (tail) appendLiteral();
   return units;
 }
 
@@ -1501,6 +1472,7 @@ export async function buildSitelenAudioPlan({
   relaxedNanpaLinjanRendering = false,
   nanpaColonParsing = rendererConfig?.parser?.nanpaColonParsing === true,
   nanpaColonRendering = rendererConfig?.parser?.nanpaColonRendering === true,
+  suppressLiteralNumericNanpaPrefix = rendererConfig?.parser?.suppressLiteralNumericNanpaPrefix === true,
   enableHexParsing = rendererConfig?.parser?.enableHexParsing === true,
   enableBinaryParsing = rendererConfig?.parser?.enableBinaryParsing === true,
   enableBinaryRendering = rendererConfig?.parser?.enableBinaryRendering === true,
@@ -1523,6 +1495,7 @@ export async function buildSitelenAudioPlan({
       ...(rendererConfig?.parser || {}),
       nanpaColonParsing: effectiveNanpaColonParsing,
       nanpaColonRendering: effectiveNanpaColonRendering,
+      suppressLiteralNumericNanpaPrefix: suppressLiteralNumericNanpaPrefix === true,
       enableBinaryParsing,
       enableBinaryRendering
     }
@@ -1554,6 +1527,7 @@ export async function buildSitelenAudioPlan({
     relaxedNanpaLinjanRendering,
     nanpaColonParsing: effectiveNanpaColonParsing,
     nanpaColonRendering: effectiveNanpaColonRendering,
+    suppressLiteralNumericNanpaPrefix: suppressLiteralNumericNanpaPrefix === true,
     enableHexParsing,
     enableBinaryParsing,
     enableBinaryRendering,
@@ -4009,6 +3983,7 @@ export async function buildSitelenSentenceAudioPlan(options = {}) {
     nanpaColonParsing: options.nanpaColonParsing === true || options.nanpaColonRendering === true ||
       options.rendererConfig?.parser?.nanpaColonParsing === true || options.rendererConfig?.parser?.nanpaColonRendering === true,
     nanpaColonRendering: options.nanpaColonRendering === true || options.rendererConfig?.parser?.nanpaColonRendering === true,
+    suppressLiteralNumericNanpaPrefix: (options.suppressLiteralNumericNanpaPrefix ?? options.rendererConfig?.parser?.suppressLiteralNumericNanpaPrefix) === true,
     enableHexParsing,
     enableBinaryParsing,
     enableBinaryRendering,
@@ -4246,7 +4221,7 @@ function isNumericCartoucheAudioUnit(unit) {
   return !!unit?.numericCartouche && !!unit?.numericCartoucheRunId;
 }
 
-export const SITELEN_AUDIO_PLAN_BUILD = '20261209-compact-literal-tail-audio-v5';
+export const SITELEN_AUDIO_PLAN_BUILD = '20261209-optional-literal-nanpa-prefix-audio-v6';
 
 function numericCartoucheUnitOrdinal(unit) {
   const value = Number(unit?.unitIndex);
@@ -4615,6 +4590,7 @@ export async function buildSitelenSentenceAudioBuffersFromRawText({
   relaxedNanpaLinjanRendering = false,
   nanpaColonParsing = rendererConfig?.parser?.nanpaColonParsing === true,
   nanpaColonRendering = rendererConfig?.parser?.nanpaColonRendering === true,
+  suppressLiteralNumericNanpaPrefix = rendererConfig?.parser?.suppressLiteralNumericNanpaPrefix === true,
   enableHexParsing = rendererConfig?.parser?.enableHexParsing === true,
   enableBinaryParsing = rendererConfig?.parser?.enableBinaryParsing === true,
   enableBinaryRendering = rendererConfig?.parser?.enableBinaryRendering === true,
@@ -4643,6 +4619,7 @@ export async function buildSitelenSentenceAudioBuffersFromRawText({
     relaxedNanpaLinjanRendering,
     nanpaColonParsing,
     nanpaColonRendering,
+    suppressLiteralNumericNanpaPrefix,
     enableHexParsing,
     enableBinaryParsing,
     enableBinaryRendering,
@@ -4881,6 +4858,7 @@ export async function buildAndPlaySitelenAudioFromRawText({
   relaxedNanpaLinjanRendering = false,
   nanpaColonParsing = rendererConfig?.parser?.nanpaColonParsing === true,
   nanpaColonRendering = rendererConfig?.parser?.nanpaColonRendering === true,
+  suppressLiteralNumericNanpaPrefix = rendererConfig?.parser?.suppressLiteralNumericNanpaPrefix === true,
   enableHexParsing = rendererConfig?.parser?.enableHexParsing === true,
   enableBinaryParsing = rendererConfig?.parser?.enableBinaryParsing === true,
   enableBinaryRendering = rendererConfig?.parser?.enableBinaryRendering === true,
@@ -4910,6 +4888,7 @@ export async function buildAndPlaySitelenAudioFromRawText({
     relaxedNanpaLinjanRendering,
     nanpaColonParsing,
     nanpaColonRendering,
+    suppressLiteralNumericNanpaPrefix,
     enableHexParsing,
     enableBinaryParsing,
     enableBinaryRendering,

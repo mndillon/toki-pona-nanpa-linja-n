@@ -6,7 +6,7 @@ function scrapbookCartoucheBootstrapError(...args) {
   if (SCRAPBOOK_CARTOUCHE_DB_BOOTSTRAP_DEBUG) console.error(...args);
 }
 
-import { createScrapbookCartoucheDbController } from './scrapbook-cartouche-db.js?v=251';
+import { createScrapbookCartoucheDbController } from './scrapbook-cartouche-db.js?v=252';
 
 const DEFAULT_DB = {
   type: 'scrapbook-cartouche-db',
