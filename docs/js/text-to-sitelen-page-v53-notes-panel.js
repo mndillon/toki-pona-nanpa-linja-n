@@ -1,4 +1,4 @@
-import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=296";
+import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309";
 import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN,
@@ -7,13 +7,13 @@ import {
 
 import { CartoucheApi } from './cartouche-api-v3-previewdesc.js?v=35';
 import { SitelenVectorExporter } from './sitelen-vector-exporter.js?v=178';
-import { createTokiPonaVoice } from './toki-pona-voice-api.js?v=91';
+import { createTokiPonaVoice } from './toki-pona-voice-api.js?v=92';
 import {
   buildSitelenSentenceAudioBuffersFromRawText,
   extractSpeechSegmentsFromRenderPlan,
   stopSitelenAudioPlayback,
   summarizeSkippedAudio as summarizeSitelenAudioSkipped
-} from './sitelen-audio-plan.js?v=79';
+} from './sitelen-audio-plan.js?v=84';
 let pageMap = new Map();
 
 "use strict";
@@ -482,7 +482,7 @@ let sitelenVectorReady = false;
 
 const VECTOR_DIAGNOSTIC_DEBUG = true;
 const VECTOR_DIAG_IMPORTS = Object.freeze({
-  renderer: "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=296",
+  renderer: "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309",
   fontController: "./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=29",
   cartoucheApi: "./js/cartouche-api-v3-previewdesc.js?v=35",
   vectorExporter: "./js/sitelen-vector-exporter.js?v=178",
@@ -3756,11 +3756,12 @@ function numberStrToNanpaCaps(
 
     let magnitudeSuffixKeCount = 0;
     if (seg.length > 0) {
-      const last = seg.slice(-1).toUpperCase();
-      if (last === "K" || last === "T" || last === "M" || last === "B") {
+      const last = seg.slice(-1);
+      if (last === "k" || last === "T" || last === "M" || last === "B") {
         magnitudeSuffixKeCount =
-          (last === "K" || last === "T") ? 1 :
-          (last === "M") ? 2 : 3;
+          (last === "k") ? 1 :
+          (last === "M") ? 2 :
+          (last === "B") ? 3 : 4;
         seg = seg.slice(0, -1).trim();
         if (!seg) throw new Error(`Missing numeric part before magnitude suffix ${last} in ${s}`);
       }
@@ -3927,7 +3928,7 @@ function findDecimalSequencesWithCaps(text, opts = {}) {
 
   const vulgarChars = "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞↉";
   const re = new RegExp(
-    String.raw`(?<![A-Za-z])` +
+    String.raw`(?<![A-Za-z0-9])` +
     String.raw`(` +
       String.raw`-?\s*\d*\s*[${vulgarChars}]` +
       "|" +
@@ -3935,10 +3936,10 @@ function findDecimalSequencesWithCaps(text, opts = {}) {
       "|" +
       String.raw`-?\s*\d[\d, _-]*\s*\/\s*\d[\d, _-]*` +
       "|" +
-      String.raw`-?\s*(?:\d[\d, _-]*|\.\d+)(?:\.\d[\d, _-]*)?(?:\s*[kKtTmMbB])?` +
+      String.raw`-?\s*(?:\d[\d, _-]*|\.\d+)(?:\.\d[\d, _-]*)?(?:[kMTB])?` +
     String.raw`)` +
     String.raw`(?:\s*%)?` +          // NEW
-    String.raw`(?![A-Za-z])`,
+    String.raw`(?![A-Za-z0-9]|[.,_-]\d)`,
     "g"
   );
 
@@ -5842,6 +5843,20 @@ function tryBuildUnicodeJsonFractionalCartoucheCodepointsFromSource(run) {
 
 function getUnicodeJsonExportRunCodepoints(run) {
   const cps = getUnicodeJsonRunCodepoints(run);
+  // Mixed numeric runs carry canonical literal spans and a native Latin
+  // shaping program. Preserve the actual fractional controls on numeric
+  // glyphs only; a fraction in quoted text is literal, not a scale control.
+  const semantic=clipboardRunProperty(run,"numericSemantic");
+  if (clipboardRunProperty(run,"isMixedCartouche") &&
+      (semantic?.isLiteralHead || semantic?.isLiteralTail)) {
+    const literal=clipboardRunProperty(run,"literalHeadSpan") || clipboardRunProperty(run,"literalTailSpan");
+    const renderCps=clipboardFontRunCps(run);
+    if (literal) return cps.flatMap((cp,i)=>{
+      if (i===0 || i===cps.length-1 || (i>=literal.start && i<literal.end)) return [cp];
+      const fraction=clipboardFractionForGlyph(run,i,renderCps);
+      return fraction ? [cp,UNICODE_JSON_FRACTION_SUFFIXES[fraction].codePointAt(0)] : [cp];
+    });
+  }
 
   // Numeric cartouches are visually rendered with a half-height "nanpa"
   // heading and separator colon. Preserve those *implicit* fractional glyph
@@ -6178,6 +6193,10 @@ function tryDecodeUnicodeJsonOrdinaryCartoucheProperName(value) {
 }
 
 function getUnicodeJsonCartoucheProperName(run) {
+  const semantic=clipboardRunProperty(run,"numericSemantic");
+  // The parser already produced the exact proper name. Title-casing it
+  // would alter case and whitespace in a quoted head or tail.
+  if (semantic?.isLiteralHead || semantic?.isLiteralTail) return semantic.properName;
   const type = getUnicodeJsonRunType(run);
   if (type !== "number" && type !== "cartouche") return null;
 
@@ -6355,7 +6374,7 @@ async function loadWordToUcsurCpMapFromRendererSource() {
 return __wordToUcsurCpCache;
   }
 
-  const rendererUrl = new URL("./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=296", import.meta.url);
+  const rendererUrl = new URL("./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309", import.meta.url);
   const res = await fetch(rendererUrl.href, { cache: "no-store" });
   if (!res.ok) throw new Error(`Failed to load renderer source: ${res.status}`);
 
@@ -6558,7 +6577,8 @@ return {
   sourceEnd: getUnicodeJsonRunSourceEnd(run),
   codepoints: formatCodepointsUPlus(cps),
   unicode,
-  commonSitelenPonaCharacterNames: await decodeUnicodeStringToTpShortcuts(unicode),
+  commonSitelenPonaCharacterNames: (clipboardRunProperty(run,"numericSemantic")?.isLiteralHead || clipboardRunProperty(run,"numericSemantic")?.isLiteralTail)
+    ? clipboardSerializeRun(run) : await decodeUnicodeStringToTpShortcuts(unicode),
   __sourceKind: sourceKind,
   __sourceSegmentIndex: sourceSegmentIndex,
   __segmentSourceText: getUnicodeJsonAstSegmentSourceText(plan, lineIndex, sourceKind, sourceSegmentIndex)
@@ -8317,178 +8337,271 @@ function renderedUnicodeSpacingControlsBetweenSelections(previousSelection, sele
   return cps;
 }
 
-function renderedUnicodeSelectionUsesLatinFontSpecificCodes(selection) {
-  if (!getCopyFontSpecificCodesEnabled()) return false;
-  if (!selection || selection.type === "literal" || selection.type === "unknown") return false;
+// Clipboard only: convert the displayed glyph stream to Latin ligature input.
+// Do not change canonical codepoints, render plans, selection identities or JSON export.
+const CLIPBOARD_WORD_BY_CP = new Map();
+for (const [word, cp] of Object.entries(WORD_TO_UCSUR_CP)) {
+  if (/^[a-z][a-z0-9^<>]*$/.test(word) && !CLIPBOARD_WORD_BY_CP.has(cp)) {
+    CLIPBOARD_WORD_BY_CP.set(cp, word);
+  }
+}
+for (const [cp, word] of [
+  [0xF19A5, "kiki"], [0xF199C, "."], [0xF199D, ":"], [0xF199E, ","],
+  [0x300C, "te"], [0x300D, "to"], [0xF19B4, "te"], [0xF19B5, "to"], [0x3000, "zz"]
+]) CLIPBOARD_WORD_BY_CP.set(cp, word);
+const CLIPBOARD_JOINERS = new Map([[0x200D, "&"], [0xF1995, "-"], [0xF1996, "+"]]);
+const CLIPBOARD_PRIVATE_USE = /[\uE000-\uF8FF\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]/u;
+// Same preferred named references as renderer v306. Retain existing references
+// verbatim; only encode directly entered symbols within literal delimiters.
+const CLIPBOARD_LITERAL_REFERENCES = new Map([[8766,"&ac;"],[8776,"&ap;"],[8518,"&dd;"],[8519,"&ee;"],[10906,"&eg;"],[10905,"&el;"],[8807,"&gE;"],[8805,"&ge;"],[8811,"&gg;"],[8823,"&gl;"],[62,"&gt;"],[8520,"&ii;"],[8712,"&in;"],[8806,"&lE;"],[8804,"&le;"],[8822,"&lg;"],[8810,"&ll;"],[60,"&lt;"],[8723,"&mp;"],[956,"&mu;"],[8800,"&ne;"],[8715,"&ni;"],[957,"&nu;"],[8744,"&or;"],[960,"&pi;"],[177,"&pm;"],[8826,"&pr;"],[8478,"&rx;"],[8827,"&sc;"],[8472,"&wp;"],[8768,"&wr;"],[958,"&xi;"],[8517,"&DD;"],[8921,"&Gg;"],[8465,"&Im;"],[8920,"&Ll;"],[924,"&Mu;"],[925,"&Nu;"],[10836,"&Or;"],[928,"&Pi;"],[10939,"&Pr;"],[8476,"&Re;"],[10940,"&Sc;"],[926,"&Xi;"],[8767,"&acd;"],[38,"&amp;"],[8743,"&and;"],[8736,"&ang;"],[10864,"&apE;"],[8778,"&ape;"],[42,"&ast;"],[8869,"&bot;"],[8745,"&cap;"],[967,"&chi;"],[8746,"&cup;"],[176,"&deg;"],[168,"&die;"],[247,"&div;"],[10902,"&egs;"],[8467,"&ell;"],[10901,"&els;"],[331,"&eng;"],[951,"&eta;"],[240,"&eth;"],[10892,"&gEl;"],[10886,"&gap;"],[8923,"&gel;"],[10878,"&ges;"],[10898,"&glE;"],[10917,"&gla;"],[10916,"&glj;"],[8809,"&gnE;"],[10888,"&gne;"],[8660,"&iff;"],[8747,"&int;"],[10891,"&lEg;"],[10885,"&lap;"],[10923,"&lat;"],[8922,"&leg;"],[10877,"&les;"],[10897,"&lgE;"],[8808,"&lnE;"],[10887,"&lne;"],[8624,"&lsh;"],[8614,"&map;"],[8487,"&mho;"],[8739,"&mid;"],[8777,"&nap;"],[8817,"&nge;"],[8815,"&ngt;"],[8956,"&nis;"],[8816,"&nle;"],[8814,"&nlt;"],[172,"&not;"],[8832,"&npr;"],[8833,"&nsc;"],[35,"&num;"],[10689,"&ogt;"],[937,"&Omega;"],[10688,"&olt;"],[10845,"&ord;"],[10843,"&orv;"],[8741,"&par;"],[966,"&phi;"],[982,"&piv;"],[10931,"&prE;"],[10927,"&pre;"],[968,"&psi;"],[174,"&reg;"],[961,"&rho;"],[8625,"&rsh;"],[10932,"&scE;"],[10928,"&sce;"],[8764,"&sim;"],[10922,"&smt;"],[47,"&sol;"],[8834,"&sub;"],[8721,"&sum;"],[8835,"&sup;"],[964,"&tau;"],[8868,"&top;"],[165,"&yen;"],[10835,"&And;"],[8914,"&Cap;"],[8493,"&Cfr;"],[935,"&Chi;"],[8915,"&Cup;"],[8711,"&Del;"],[330,"&ENG;"],[208,"&ETH;"],[919,"&Eta;"],[94,"&Hat;"],[8460,"&Hfr;"],[8748,"&Int;"],[10988,"&Not;"],[934,"&Phi;"],[936,"&Psi;"],[929,"&Rho;"],[8912,"&Sub;"],[8913,"&Sup;"],[932,"&Tau;"],[8897,"&Vee;"],[8488,"&Zfr;"],[10844,"&andd;"],[10842,"&andv;"],[10660,"&ange;"],[120146,"&aopf;"],[8779,"&apid;"],[39,"&apos;"],[228,"&auml;"],[10989,"&bNot;"],[946,"&beta;"],[8502,"&beth;"],[120147,"&bopf;"],[8765,"&bsim;"],[92,"&bsol;"],[8226,"&bull;"],[8782,"&bump;"],[267,"&cdot;"],[162,"&cent;"],[10691,"&cirE;"],[8791,"&cire;"],[8705,"&comp;"],[8773,"&cong;"],[120148,"&copf;"],[169,"&copy;"],[10959,"&csub;"],[10960,"&csup;"],[8659,"&dArr;"],[8595,"&darr;"],[8208,"&dash;"],[8900,"&diam;"],[120149,"&dopf;"],[10742,"&dsol;"],[8785,"&eDot;"],[8790,"&ecir;"],[279,"&edot;"],[8195,"&emsp;"],[8194,"&ensp;"],[120150,"&eopf;"],[8917,"&epar;"],[949,"&epsilon;"],[8495,"&escr;"],[8770,"&esim;"],[235,"&euml;"],[8364,"&euro;"],[33,"&excl;"],[402,"&fnof;"],[120151,"&fopf;"],[8916,"&fork;"],[289,"&gdot;"],[10890,"&gnap;"],[120152,"&gopf;"],[8458,"&gscr;"],[8819,"&gsim;"],[10919,"&gtcc;"],[189,"&half;"],[8596,"&harr;"],[8463,"&hbar;"],[120153,"&hopf;"],[8887,"&imof;"],[120154,"&iopf;"],[953,"&iota;"],[239,"&iuml;"],[120155,"&jopf;"],[120156,"&kopf;"],[8656,"&lArr;"],[10216,"&lang;"],[8592,"&larr;"],[10925,"&late;"],[123,"&lcub;"],[8626,"&ldsh;"],[10889,"&lnap;"],[120157,"&lopf;"],[10731,"&lozf;"],[40,"&lpar;"],[8818,"&lsim;"],[91,"&lsqb;"],[10918,"&ltcc;"],[175,"&macr;"],[10971,"&mlcp;"],[8230,"&mldr;"],[120158,"&mopf;"],[160,"&nbsp;"],[10819,"&ncap;"],[10818,"&ncup;"],[8954,"&nisd;"],[8229,"&nldr;"],[8740,"&nmid;"],[120159,"&nopf;"],[8742,"&npar;"],[8769,"&nsim;"],[8836,"&nsub;"],[8837,"&nsup;"],[8825,"&ntgl;"],[8824,"&ntlg;"],[8859,"&oast;"],[8858,"&ocir;"],[10808,"&odiv;"],[8857,"&odot;"],[8750,"&oint;"],[10678,"&omid;"],[120160,"&oopf;"],[10679,"&opar;"],[170,"&ordf;"],[186,"&ordm;"],[10838,"&oror;"],[8500,"&oscr;"],[8856,"&osol;"],[246,"&ouml;"],[182,"&para;"],[8706,"&part;"],[981,"&phiv;"],[43,"&plus;"],[120161,"&popf;"],[10935,"&prap;"],[10933,"&prnE;"],[8719,"&prod;"],[8733,"&prop;"],[10764,"&qint;"],[120162,"&qopf;"],[34,"&quot;"],[8658,"&rArr;"],[10217,"&rang;"],[8594,"&rarr;"],[125,"&rcub;"],[8627,"&rdsh;"],[1009,"&rhov;"],[120163,"&ropf;"],[41,"&rpar;"],[93,"&rsqb;"],[10936,"&scap;"],[10934,"&scnE;"],[8901,"&sdot;"],[167,"&sect;"],[59,"&semi;"],[8771,"&sime;"],[10910,"&simg;"],[10909,"&siml;"],[10924,"&smte;"],[10692,"&solb;"],[120164,"&sopf;"],[10949,"&subE;"],[8838,"&sube;"],[185,"&sup1;"],[178,"&sup2;"],[179,"&sup3;"],[10950,"&supE;"],[8839,"&supe;"],[8749,"&tint;"],[120165,"&topf;"],[8796,"&trie;"],[8657,"&uArr;"],[8593,"&uarr;"],[120166,"&uopf;"],[965,"&upsilon;"],[252,"&uuml;"],[8661,"&vArr;"],[10984,"&vBar;"],[8597,"&varr;"],[124,"&vert;"],[120167,"&vopf;"],[120168,"&wopf;"],[8898,"&xcap;"],[8899,"&xcup;"],[8955,"&xnis;"],[120169,"&xopf;"],[120170,"&yopf;"],[255,"&yuml;"],[380,"&zdot;"],[950,"&zeta;"],[120171,"&zopf;"],[120120,"&Aopf;"],[196,"&Auml;"],[10983,"&Barv;"],[914,"&Beta;"],[120121,"&Bopf;"],[8492,"&Bscr;"],[266,"&Cdot;"],[8450,"&Copf;"],[8609,"&Darr;"],[120123,"&Dopf;"],[278,"&Edot;"],[120124,"&Eopf;"],[8496,"&Escr;"],[10867,"&Esim;"],[203,"&Euml;"],[120125,"&Fopf;"],[8497,"&Fscr;"],[288,"&Gdot;"],[120126,"&Gopf;"],[8461,"&Hopf;"],[8459,"&Hscr;"],[304,"&Idot;"],[120128,"&Iopf;"],[921,"&Iota;"],[8464,"&Iscr;"],[207,"&Iuml;"],[120129,"&Jopf;"],[120130,"&Kopf;"],[10218,"&Lang;"],[8606,"&Larr;"],[120131,"&Lopf;"],[8466,"&Lscr;"],[120132,"&Mopf;"],[8499,"&Mscr;"],[8469,"&Nopf;"],[120134,"&Oopf;"],[214,"&Ouml;"],[8473,"&Popf;"],[8474,"&Qopf;"],[10219,"&Rang;"],[8608,"&Rarr;"],[8477,"&Ropf;"],[8475,"&Rscr;"],[120138,"&Sopf;"],[8730,"&Sqrt;"],[8902,"&Star;"],[120139,"&Topf;"],[8607,"&Uarr;"],[120140,"&Uopf;"],[978,"&Upsi;"],[220,"&Uuml;"],[10987,"&Vbar;"],[8214,"&Vert;"],[120141,"&Vopf;"],[120142,"&Wopf;"],[120143,"&Xopf;"],[120144,"&Yopf;"],[376,"&Yuml;"],[379,"&Zdot;"],[918,"&Zeta;"],[8484,"&Zopf;"],[226,"&acirc;"],[180,"&acute;"],[230,"&aelig;"],[8501,"&aleph;"],[945,"&alpha;"],[257,"&amacr;"],[10815,"&amalg;"],[8735,"&angrt;"],[197,"&Aring;"],[261,"&aogon;"],[229,"&aring;"],[10769,"&awint;"],[8780,"&bcong;"],[8222,"&bdquo;"],[1014,"&bepsi;"],[8271,"&bsemi;"],[8909,"&bsime;"],[10693,"&bsolb;"],[10926,"&bumpE;"],[8783,"&bumpe;"],[8257,"&caret;"],[10829,"&ccaps;"],[265,"&ccirc;"],[10828,"&ccups;"],[184,"&cedil;"],[58,"&colon;"],[44,"&comma;"],[8629,"&crarr;"],[10961,"&csube;"],[10962,"&csupe;"],[8943,"&ctdot;"],[8926,"&cuepr;"],[8927,"&cuesc;"],[10821,"&cupor;"],[8910,"&cuvee;"],[8911,"&cuwed;"],[8753,"&cwint;"],[8867,"&dashv;"],[8650,"&ddarr;"],[948,"&delta;"],[8643,"&dharl;"],[8642,"&dharr;"],[8946,"&disin;"],[8784,"&doteq;"],[8945,"&dtdot;"],[8693,"&duarr;"],[10871,"&eDDot;"],[234,"&ecirc;"],[8786,"&efDot;"],[275,"&emacr;"],[8709,"&empty;"],[281,"&eogon;"],[10865,"&eplus;"],[1013,"&epsiv;"],[8801,"&equiv;"],[8787,"&erDot;"],[8707,"&exist;"],[64256,"&fflig;"],[64257,"&filig;"],[64258,"&fllig;"],[10969,"&forkv;"],[8260,"&frasl;"],[947,"&gamma;"],[285,"&gcirc;"],[10921,"&gescc;"],[8503,"&gimel;"],[8935,"&gnsim;"],[96,"&grave;"],[10894,"&gsime;"],[10896,"&gsiml;"],[10874,"&gtcir;"],[8919,"&gtdot;"],[8621,"&harrw;"],[293,"&hcirc;"],[8703,"&hoarr;"],[238,"&icirc;"],[161,"&iexcl;"],[8489,"&iiota;"],[307,"&ijlig;"],[299,"&imacr;"],[305,"&imath;"],[437,"&imped;"],[8734,"&infin;"],[303,"&iogon;"],[10812,"&iprod;"],[8953,"&isinE;"],[8948,"&isins;"],[309,"&jcirc;"],[567,"&jmath;"],[954,"&kappa;"],[8666,"&lAarr;"],[10641,"&langd;"],[171,"&laquo;"],[8676,"&larrb;"],[10635,"&lbrke;"],[8220,"&ldquo;"],[10920,"&lescc;"],[8637,"&lhard;"],[8636,"&lharu;"],[8647,"&llarr;"],[8934,"&lnsim;"],[10220,"&loang;"],[8701,"&loarr;"],[10214,"&lobrk;"],[10629,"&lopar;"],[8646,"&lrarr;"],[8651,"&lrhar;"],[8895,"&lrtri;"],[10893,"&lsime;"],[10895,"&lsimg;"],[8216,"&lsquo;"],[10873,"&ltcir;"],[8918,"&ltdot;"],[8884,"&ltrie;"],[8762,"&mDDot;"],[8212,"&mdash;"],[181,"&micro;"],[8722,"&minus;"],[8888,"&mumap;"],[329,"&napos;"],[8775,"&ncong;"],[8211,"&ndash;"],[8663,"&neArr;"],[8599,"&nearr;"],[8821,"&ngsim;"],[8654,"&nhArr;"],[8622,"&nharr;"],[10994,"&nhpar;"],[8653,"&nlArr;"],[8602,"&nlarr;"],[8820,"&nlsim;"],[8938,"&nltri;"],[8713,"&notin;"],[8716,"&notni;"],[8655,"&nrArr;"],[8603,"&nrarr;"],[8939,"&nrtri;"],[8772,"&nsime;"],[8840,"&nsube;"],[8841,"&nsupe;"],[8199,"&numsp;"],[8662,"&nwArr;"],[8598,"&nwarr;"],[244,"&ocirc;"],[8861,"&odash;"],[339,"&oelig;"],[10687,"&ofcir;"],[10677,"&ohbar;"],[8634,"&olarr;"],[10686,"&olcir;"],[8254,"&oline;"],[333,"&omacr;"],[969,"&omega;"],[10681,"&operp;"],[8853,"&oplus;"],[8635,"&orarr;"],[11005,"&parsl;"],[8862,"&plusb;"],[10866,"&pluse;"],[163,"&pound;"],[8828,"&prcue;"],[8242,"&prime;"],[10937,"&prnap;"],[8830,"&prsim;"],[63,"&quest;"],[8667,"&rAarr;"],[10642,"&rangd;"],[10661,"&range;"],[187,"&raquo;"],[8677,"&rarrb;"],[8605,"&rarrw;"],[8758,"&ratio;"],[10636,"&rbrke;"],[8221,"&rdquo;"],[8641,"&rhard;"],[8640,"&rharu;"],[8644,"&rlarr;"],[8652,"&rlhar;"],[10990,"&rnmid;"],[10221,"&roang;"],[8702,"&roarr;"],[10215,"&robrk;"],[10630,"&ropar;"],[8649,"&rrarr;"],[8217,"&rsquo;"],[8885,"&rtrie;"],[8218,"&sbquo;"],[8829,"&sccue;"],[349,"&scirc;"],[10938,"&scnap;"],[8831,"&scsim;"],[8865,"&sdotb;"],[10854,"&sdote;"],[8664,"&seArr;"],[8600,"&searr;"],[8726,"&setmn;"],[963,"&sigma;"],[10912,"&simgE;"],[10911,"&simlE;"],[8774,"&simne;"],[8851,"&sqcap;"],[8852,"&sqcup;"],[8847,"&sqsub;"],[8848,"&sqsup;"],[10955,"&subnE;"],[8842,"&subne;"],[10956,"&supnE;"],[8843,"&supne;"],[8665,"&swArr;"],[8601,"&swarr;"],[223,"&szlig;"],[952,"&theta;"],[254,"&thorn;"],[215,"&times;"],[8482,"&trade;"],[10701,"&trisb;"],[8812,"&twixt;"],[251,"&ucirc;"],[8645,"&udarr;"],[8639,"&uharl;"],[8638,"&uharr;"],[363,"&umacr;"],[371,"&uogon;"],[8846,"&uplus;"],[367,"&uring;"],[8944,"&utdot;"],[8648,"&uuarr;"],[10985,"&vBarv;"],[8872,"&vDash;"],[8866,"&vdash;"],[8794,"&veeeq;"],[8882,"&vltri;"],[8883,"&vrtri;"],[373,"&wcirc;"],[10752,"&xodot;"],[375,"&ycirc;"],[198,"&AElig;"],[194,"&Acirc;"],[913,"&Alpha;"],[256,"&Amacr;"],[260,"&Aogon;"],[264,"&Ccirc;"],[8759,"&Colon;"],[10799,"&Cross;"],[10980,"&Dashv;"],[916,"&Delta;"],[202,"&Ecirc;"],[274,"&Emacr;"],[280,"&Eogon;"],[10869,"&Equal;"],[915,"&Gamma;"],[284,"&Gcirc;"],[292,"&Hcirc;"],[306,"&IJlig;"],[206,"&Icirc;"],[298,"&Imacr;"],[302,"&Iogon;"],[308,"&Jcirc;"],[922,"&Kappa;"],[338,"&OElig;"],[212,"&Ocirc;"],[332,"&Omacr;"],[8243,"&Prime;"],[348,"&Scirc;"],[931,"&Sigma;"],[222,"&THORN;"],[920,"&Theta;"],[219,"&Ucirc;"],[362,"&Umacr;"],[370,"&Uogon;"],[366,"&Uring;"],[8875,"&VDash;"],[8873,"&Vdash;"],[372,"&Wcirc;"],[8896,"&Wedge;"],[374,"&Ycirc;"],[225,"&aacute;"],[259,"&abreve;"],[224,"&agrave;"],[10837,"&andand;"],[8737,"&angmsd;"],[8738,"&angsph;"],[10863,"&apacir;"],[227,"&atilde;"],[8893,"&barvee;"],[8757,"&becaus;"],[8904,"&bowtie;"],[10697,"&boxbox;"],[8245,"&bprime;"],[166,"&brvbar;"],[263,"&cacute;"],[10820,"&capand;"],[10827,"&capcap;"],[10823,"&capcup;"],[10816,"&capdot;"],[269,"&ccaron;"],[231,"&ccedil;"],[10991,"&cirmid;"],[8788,"&colone;"],[64,"&commat;"],[8728,"&compfn;"],[8720,"&coprod;"],[8471,"&copysr;"],[8630,"&cularr;"],[10822,"&cupcap;"],[10826,"&cupcup;"],[8845,"&cupdot;"],[8631,"&curarr;"],[164,"&curren;"],[8224,"&dagger;"],[8504,"&daleth;"],[271,"&dcaron;"],[8903,"&divonx;"],[36,"&dollar;"],[273,"&dstrok;"],[233,"&eacute;"],[10862,"&easter;"],[283,"&ecaron;"],[8789,"&ecolon;"],[232,"&egrave;"],[10904,"&egsdot;"],[10903,"&elsdot;"],[8196,"&emsp13;"],[8197,"&emsp14;"],[10723,"&eparsl;"],[61,"&equals;"],[8799,"&equest;"],[64259,"&ffilig;"],[64260,"&ffllig;"],[8704,"&forall;"],[188,"&frac14;"],[190,"&frac34;"],[501,"&gacute;"],[989,"&gammad;"],[287,"&gbreve;"],[10880,"&gesdot;"],[10900,"&gesles;"],[10645,"&gtlPar;"],[8202,"&hairsp;"],[8889,"&hercon;"],[8763,"&homtht;"],[8213,"&horbar;"],[295,"&hstrok;"],[8259,"&hybull;"],[237,"&iacute;"],[236,"&igrave;"],[10716,"&iinfin;"],[8453,"&incare;"],[8890,"&intcal;"],[191,"&iquest;"],[8947,"&isinsv;"],[297,"&itilde;"],[1008,"&kappav;"],[311,"&kcedil;"],[312,"&kgreen;"],[314,"&lacute;"],[955,"&lambda;"],[8617,"&larrhk;"],[8619,"&larrlp;"],[8610,"&larrtl;"],[318,"&lcaron;"],[316,"&lcedil;"],[10879,"&lesdot;"],[10899,"&lesges;"],[320,"&lmidot;"],[10797,"&loplus;"],[8727,"&lowast;"],[95,"&lowbar;"],[10643,"&lparlt;"],[8249,"&lsaquo;"],[322,"&lstrok;"],[8907,"&lthree;"],[8905,"&ltimes;"],[10646,"&ltrPar;"],[10793,"&mcomma;"],[10992,"&midcir;"],[183,"&middot;"],[8863,"&minusb;"],[8760,"&minusd;"],[8871,"&models;"],[8879,"&nVDash;"],[8878,"&nVdash;"],[324,"&nacute;"],[328,"&ncaron;"],[326,"&ncedil;"],[8802,"&nequiv;"],[8708,"&nexist;"],[8940,"&nltrie;"],[8928,"&nprcue;"],[8941,"&nrtrie;"],[8929,"&nsccue;"],[241,"&ntilde;"],[8470,"&numero;"],[8877,"&nvDash;"],[8876,"&nvdash;"],[243,"&oacute;"],[337,"&odblac;"],[10684,"&odsold;"],[242,"&ograve;"],[8854,"&ominus;"],[8886,"&origof;"],[248,"&oslash;"],[245,"&otilde;"],[8855,"&otimes;"],[10995,"&parsim;"],[37,"&percnt;"],[46,"&period;"],[8240,"&permil;"],[8724,"&plusdo;"],[10789,"&plusdu;"],[8936,"&prnsim;"],[8880,"&prurel;"],[8200,"&puncsp;"],[8279,"&qprime;"],[341,"&racute;"],[8618,"&rarrhk;"],[8620,"&rarrlp;"],[8611,"&rarrtl;"],[345,"&rcaron;"],[343,"&rcedil;"],[10798,"&roplus;"],[10644,"&rpargt;"],[8250,"&rsaquo;"],[8908,"&rthree;"],[8906,"&rtimes;"],[347,"&sacute;"],[353,"&scaron;"],[351,"&scedil;"],[8937,"&scnsim;"],[962,"&sigmaf;"],[10858,"&simdot;"],[10803,"&smashp;"],[8849,"&sqsube;"],[8850,"&sqsupe;"],[10941,"&subdot;"],[10951,"&subsim;"],[10965,"&subsub;"],[10963,"&subsup;"],[10942,"&supdot;"],[10952,"&supsim;"],[10964,"&supsub;"],[10966,"&supsup;"],[357,"&tcaron;"],[355,"&tcedil;"],[8756,"&there4;"],[977,"&thetav;"],[8201,"&thinsp;"],[8864,"&timesb;"],[10800,"&timesd;"],[10993,"&topcir;"],[8244,"&tprime;"],[359,"&tstrok;"],[250,"&uacute;"],[365,"&ubreve;"],[369,"&udblac;"],[249,"&ugrave;"],[361,"&utilde;"],[10652,"&vangrt;"],[8891,"&veebar;"],[8942,"&vellip;"],[10847,"&wedbar;"],[8793,"&wedgeq;"],[10753,"&xoplus;"],[10754,"&xotime;"],[10758,"&xsqcup;"],[10756,"&xuplus;"],[253,"&yacute;"],[378,"&zacute;"],[382,"&zcaron;"],[193,"&Aacute;"],[258,"&Abreve;"],[192,"&Agrave;"],[195,"&Atilde;"],[262,"&Cacute;"],[268,"&Ccaron;"],[199,"&Ccedil;"],[10868,"&Colone;"],[8751,"&Conint;"],[8781,"&CupCap;"],[8225,"&Dagger;"],[270,"&Dcaron;"],[272,"&Dstrok;"],[201,"&Eacute;"],[282,"&Ecaron;"],[200,"&Egrave;"],[988,"&Gammad;"],[286,"&Gbreve;"],[290,"&Gcedil;"],[294,"&Hstrok;"],[205,"&Iacute;"],[204,"&Igrave;"],[296,"&Itilde;"],[310,"&Kcedil;"],[313,"&Lacute;"],[923,"&Lambda;"],[317,"&Lcaron;"],[315,"&Lcedil;"],[319,"&Lmidot;"],[321,"&Lstrok;"],[323,"&Nacute;"],[327,"&Ncaron;"],[325,"&Ncedil;"],[209,"&Ntilde;"],[211,"&Oacute;"],[336,"&Odblac;"],[210,"&Ograve;"],[216,"&Oslash;"],[213,"&Otilde;"],[10807,"&Otimes;"],[340,"&Racute;"],[344,"&Rcaron;"],[342,"&Rcedil;"],[346,"&Sacute;"],[352,"&Scaron;"],[350,"&Scedil;"],[356,"&Tcaron;"],[354,"&Tcedil;"],[358,"&Tstrok;"],[218,"&Uacute;"],[364,"&Ubreve;"],[368,"&Udblac;"],[217,"&Ugrave;"],[360,"&Utilde;"],[10982,"&Vdashl;"],[8874,"&Vvdash;"],[221,"&Yacute;"],[377,"&Zacute;"],[381,"&Zcaron;"],[8894,"&angrtvb;"],[10672,"&bemptyv;"],[10832,"&ccupssm;"],[10674,"&cemptyv;"],[10690,"&cirscir;"],[10861,"&congdot;"],[10673,"&demptyv;"],[10662,"&dwangle;"],[10872,"&equivDD;"],[10882,"&gesdoto;"],[10876,"&gtquest;"],[8949,"&isindot;"],[10639,"&lbrksld;"],[10637,"&lbrkslu;"],[10881,"&lesdoto;"],[10804,"&lotimes;"],[10875,"&ltquest;"],[10794,"&minusdu;"],[8951,"&notinvb;"],[8950,"&notinvc;"],[8958,"&notnivb;"],[8957,"&notnivc;"],[10772,"&npolint;"],[8930,"&nsqsube;"],[8931,"&nsqsupe;"],[10718,"&nvinfin;"],[10683,"&olcross;"],[959,"&omicron;"],[10839,"&orslope;"],[8241,"&pertenk;"],[8462,"&planckh;"],[10786,"&pluscir;"],[10790,"&plussim;"],[10791,"&plustwo;"],[10774,"&quatint;"],[10638,"&rbrksld;"],[10640,"&rbrkslu;"],[10805,"&rotimes;"],[10788,"&simplus;"],[10947,"&subedot;"],[10945,"&submult;"],[10943,"&subplus;"],[10968,"&supdsub;"],[10948,"&supedot;"],[10185,"&suphsol;"],[10967,"&suphsub;"],[10946,"&supmult;"],[10944,"&supplus;"],[10970,"&topfork;"],[10809,"&triplus;"],[10811,"&tritime;"],[10663,"&uwangle;"],[10650,"&vzigzag;"],[8669,"&zigrarr;"],[8752,"&Cconint;"],[917,"&Epsilon;"],[927,"&Omicron;"],[933,"&Upsilon;"],[10840,"&andslope;"],[10664,"&angmsdaa;"],[10665,"&angmsdab;"],[10666,"&angmsdac;"],[10667,"&angmsdad;"],[10668,"&angmsdae;"],[10669,"&angmsdaf;"],[10670,"&angmsdag;"],[10671,"&angmsdah;"],[10653,"&angrtvbd;"],[8755,"&awconint;"],[10184,"&bsolhsub;"],[10825,"&capbrcup;"],[10768,"&cirfnint;"],[10824,"&cupbrcap;"],[8754,"&cwconint;"],[10725,"&eqvparsl;"],[10765,"&fpartint;"],[10884,"&gesdotol;"],[10717,"&infintie;"],[10775,"&intlarhk;"],[10676,"&laemptyv;"],[10883,"&lesdotor;"],[8613,"&mapstoup;"],[10806,"&otimesas;"],[10787,"&plusacir;"],[10773,"&pointint;"],[10675,"&raemptyv;"],[10770,"&rppolint;"],[10702,"&rtriltri;"],[10771,"&scpolint;"],[10724,"&smeparsl;"],[10801,"&timesbar;"],[10810,"&triminus;"],[10913,"&LessLess;"],[8813,"&NotCupCap;"],[8615,"&mapstodown;"],[8612,"&mapstoleft;"],[8287,"&MediumSpace;"],[10740,"&RuleDelayed;"],[10914,"&GreaterGreater;"],[10703,"&LeftTriangleBar;"],[10704,"&RightTriangleBar;"]]);
 
-  const cps = Array.isArray(selection.cps) ? selection.cps : [];
-  return cps.some(cp => {
-    const n = Number(cp);
-    return Number.isFinite(n) && ((n >= 0x41 && n <= 0x5A) || (n >= 0x61 && n <= 0x7A));
-  });
+function clipboardAssertNoPrivateUse(text) {
+  const match = CLIPBOARD_PRIVATE_USE.exec(text);
+  if (match) throw new Error(`No Latin ligature encoding for U+${match[0].codePointAt(0).toString(16).toUpperCase()}. Clipboard unchanged.`);
+  return text;
 }
 
-function renderedUnicodeShouldInsertLatinSpaceBetweenSelections(previousSelection, selection) {
-  if (!latestRenderPlan || !previousSelection || !selection) return false;
-  if (!getCopyFontSpecificCodesEnabled()) return false;
+function clipboardRunProperty(run, name) {
+  return run?.[name] ?? run?._element?.[name];
+}
 
-  const previousLineIndex = renderedUnicodeSelectionLineIndex(previousSelection);
-  const lineIndex = renderedUnicodeSelectionLineIndex(selection);
-  if (previousLineIndex !== lineIndex) return false;
+function clipboardCanonicalRunCps(run) {
+  const full = clipboardRunProperty(run, "canonicalFullCps");
+  if (Array.isArray(full) && full.length) return full.slice();
+  return getUnicodeJsonRunCodepoints(run);
+}
 
-  const previousUsesLatin = renderedUnicodeSelectionUsesLatinFontSpecificCodes(previousSelection);
-  const currentUsesLatin = renderedUnicodeSelectionUsesLatinFontSpecificCodes(selection);
-  if (!previousUsesLatin && !currentUsesLatin) return false;
+function clipboardFontRunCps(run) {
+  // Old scientific aliases are private-use encodings of Latin characters.
+  // The renderer explicitly retains their original Latin sequence.
+  const unaliased = clipboardRunProperty(run, "unaliasedRenderCps");
+  if (Array.isArray(unaliased) && unaliased.length) return unaliased.slice();
+  return getFontSpecificRenderedRunCodepoints(run);
+}
 
-  const line = (latestRenderPlan.lines || []).find(candidate => Number(candidate?.lineIndex) === Number(lineIndex));
-  const lineRuns = Array.isArray(line?.runs) ? line.runs.filter(Boolean) : [];
-  if (!lineRuns.length) return previousUsesLatin && currentUsesLatin;
-
-  const previousRuns = Array.isArray(previousSelection.runs) ? previousSelection.runs : [];
-  const currentRuns = Array.isArray(selection.runs) ? selection.runs : [];
-  if (!previousRuns.length || !currentRuns.length) return previousUsesLatin && currentUsesLatin;
-
-  let previousEndIndex = -1;
-  for (const run of previousRuns) previousEndIndex = Math.max(previousEndIndex, lineRuns.indexOf(run));
-
-  let currentStartIndex = lineRuns.length;
-  for (const run of currentRuns) {
-    const index = lineRuns.indexOf(run);
-    if (index >= 0) currentStartIndex = Math.min(currentStartIndex, index);
+function clipboardFractionForGlyph(run, canonicalIndex, renderCps) {
+  const markers = clipboardRunProperty(run, "cartoucheVulgarScaleMarkers");
+  const marker = Array.isArray(markers) ? markers.find(m => m.canonicalIndex === canonicalIndex)?.marker : null;
+  if (UNICODE_JSON_FRACTION_CP_SET.has(marker)) return String.fromCodePoint(marker);
+  const span = clipboardRunProperty(run, "canonicalToRenderSpans")?.[canonicalIndex];
+  if (span && Number.isInteger(span.renderStart) && Number.isInteger(span.renderEnd)) {
+    const text = codepointsToRawUnicodeString(renderCps.slice(span.renderStart, span.renderEnd));
+    const match = /(¼|⅓|½|⅔|¾|1\/4|1\/3|1\/2|2\/3|3\/4)$/.exec(text);
+    if (match) return match[1];
   }
+  return "";
+}
 
-  if (previousEndIndex < 0 || currentStartIndex >= lineRuns.length || currentStartIndex <= previousEndIndex) {
-    return previousUsesLatin && currentUsesLatin;
-  }
-
-  const previousBoundaryRun = lineRuns[previousEndIndex];
-  const currentBoundaryRun = lineRuns[currentStartIndex];
-
-  // Use the exact original source gap whenever source-span metadata is available.
-  // This means ordinary source whitespace becomes one safe ASCII separator for
-  // Latin-ligature clipboard output, while deliberately adjacent constructs stay
-  // adjacent. zz/U+3000 are handled separately by
-  // renderedUnicodeSpacingControlsBetweenSelections().
-  const previousAbsoluteRange = renderedRunAbsoluteSourceRange(previousBoundaryRun, lineIndex);
-  const currentAbsoluteRange = renderedRunAbsoluteSourceRange(currentBoundaryRun, lineIndex);
-  if (previousAbsoluteRange &&
-      currentAbsoluteRange &&
-      previousAbsoluteRange.lineSource === currentAbsoluteRange.lineSource &&
-      currentAbsoluteRange.start >= previousAbsoluteRange.end) {
-    const exactSourceGap = previousAbsoluteRange.lineSource.slice(
-      previousAbsoluteRange.end,
-      currentAbsoluteRange.start
-    );
-    if (/zz/i.test(exactSourceGap) || exactSourceGap.includes("\u3000")) return false;
-    if (!exactSourceGap) return false;
-    if (/^\s+$/.test(exactSourceGap)) return true;
-    return false;
-  }
-
-  const previousSourceKind = String(previousBoundaryRun?.sourceKind ?? previousBoundaryRun?._element?.sourceKind ?? "");
-  const currentSourceKind = String(currentBoundaryRun?.sourceKind ?? currentBoundaryRun?._element?.sourceKind ?? "");
-  const previousSegmentIndex = Number(previousBoundaryRun?.sourceSegmentIndex ?? previousBoundaryRun?._element?.sourceSegmentIndex);
-  const currentSegmentIndex = Number(currentBoundaryRun?.sourceSegmentIndex ?? currentBoundaryRun?._element?.sourceSegmentIndex);
-  const previousSourceEnd = Number(previousBoundaryRun?.sourceEnd ?? previousBoundaryRun?._element?.sourceEnd);
-  const currentSourceStart = Number(currentBoundaryRun?.sourceStart ?? currentBoundaryRun?._element?.sourceStart);
-
-  if (previousSourceKind === currentSourceKind &&
-      Number.isFinite(previousSegmentIndex) &&
-      previousSegmentIndex === currentSegmentIndex &&
-      Number.isFinite(previousSourceEnd) &&
-      Number.isFinite(currentSourceStart) &&
-      currentSourceStart >= previousSourceEnd) {
-    const segmentSource = getUnicodeJsonAstSegmentSourceText(
-      latestRenderPlan,
-      lineIndex,
-      previousSourceKind,
-      previousSegmentIndex
-    );
-    if (segmentSource && currentSourceStart <= segmentSource.length) {
-      const exactSourceGap = segmentSource.slice(previousSourceEnd, currentSourceStart);
-      if (/zz/i.test(exactSourceGap) || exactSourceGap.includes("\u3000")) return false;
-      if (!exactSourceGap) return false;
-      if (/^\s+$/.test(exactSourceGap)) return true;
-      return false;
+const CLIPBOARD_GLYPH_NAMES = new Set([...CLIPBOARD_WORD_BY_CP.values(), "ni02", "ni03", "ni04", "sewi02", "sewi1"]);
+const CLIPBOARD_GLYPH_NAMES_LONGEST = [...CLIPBOARD_GLYPH_NAMES].filter(w=>/^[a-z]/.test(w)).sort((a,b)=>b.length-a.length);
+function clipboardSeparateGlyphWords(token) {
+  if (CLIPBOARD_GLYPH_NAMES.has(token)) return token;
+  // Only split a complete known sequence; do not alter an unknown word or
+  // the user's literal text. Longest match first, with backtracking if needed.
+  const solved = new Map([[token.length, []]]);
+  for (let i=token.length-1;i>=0;i--) {
+    for (const word of CLIPBOARD_GLYPH_NAMES_LONGEST) {
+      if (token.startsWith(word,i) && solved.has(i+word.length)) {
+        solved.set(i,[word,...solved.get(i+word.length)]); break;
+      }
     }
   }
+  return solved.has(0) ? solved.get(0).join(" ") : token;
+}
 
-  // Older/transformed plans can lack usable source spans. At that point the
-  // renderer has already grouped cartouches, compounds and long-pi constructs
-  // into their own atomic selections, so separating two independent Latin
-  // selections is the safest clipboard representation.
-  return previousUsesLatin && currentUsesLatin;
+function clipboardSerializeLiteralSyntax(text) {
+  // Quoted literal payload is not Toki Pona syntax. Keep ASCII spaces,
+  // existing HTML entities, case and escape sequences exactly as supplied.
+  // Normalise separators only outside the quoted sections.
+  let out = "", quoted = false, escaped = false;
+  for (let i = 0; i < text.length;) {
+    const cp = text.codePointAt(i), ch = String.fromCodePoint(cp);
+    i += ch.length;
+    if (escaped) { out += ch; escaped = false; continue; }
+    if (quoted && ch === "\\") { out += ch; escaped = true; continue; }
+    if (ch === '"' || ch === '“' || ch === '”') {
+      if (!quoted && out && !/[\s[(]$/.test(out)) out += " ";
+      out += '"';
+      quoted = !quoted;
+      if (!quoted && /^[a-z]/i.test(text.slice(i))) out += " ";
+      continue;
+    }
+    if (quoted) {
+      out += cp > 127 ? (CLIPBOARD_LITERAL_REFERENCES.get(cp) || ch) : ch;
+    } else if (/\s/u.test(ch)) {
+      if (out && !out.endsWith(" ")) out += " ";
+    } else if (CLIPBOARD_WORD_BY_CP.has(cp) && cp > 127) {
+      const word = CLIPBOARD_WORD_BY_CP.get(cp);
+      if (word !== "," && out && !/[\s[(+&-]$/.test(out)) out += " ";
+      out += word;
+      const next = text.codePointAt(i);
+      if (word !== "," && next != null && ![0xF199E,0xF1991,0x5D,0x2C].includes(next) && !UNICODE_JSON_FRACTION_CP_SET.has(next) && !/^[\s+&-]/.test(text.slice(i))) out += " ";
+    } else if (/[a-z]/.test(ch)) {
+      const token = ch + (/^[a-z]*(?:[0-9]{2}|[<>^])?/.exec(text.slice(i))?.[0] || "");
+      i += token.length - 1;
+      out += clipboardSeparateGlyphWords(token);
+    } else {
+      out += ch;
+    }
+  }
+  return clipboardAssertNoPrivateUse(out);
+}
+
+function clipboardSerializeCanonicalCps(cps, run = null, renderCps = []) {
+  let out = "", needSpace = false, deprecatedPi = false;
+  const manualTallies = clipboardRunProperty(run, "manualTallies");
+  const cartouche = cps[0] === CARTOUCHE_START_CP;
+  const appendGlyph = text => {
+    if (needSpace && out && !/\s$/.test(out)) out += " ";
+    out += text;
+    needSpace = true;
+  };
+  for (let i = 0; i < cps.length; i++) {
+    const cp = Number(cps[i]);
+    if (cp === 0xF1993) { appendGlyph("pi"); out += "("; needSpace = false; deprecatedPi = true; continue; }
+    if (cp === 0xF1994 || cp === 0xF1992 || cp === 0xF1999) continue;
+    if (CLIPBOARD_JOINERS.has(cp)) { out += CLIPBOARD_JOINERS.get(cp); needSpace = false; continue; }
+    if (cp === 0xF1990 || cp === 0xF199A) {
+      if (needSpace) out += " ";
+      out += cp === 0xF1990 ? "[" : "{"; needSpace = false; continue;
+    }
+    if (cp === 0xF1997) { out += "("; needSpace = false; continue; }
+    if (cp === 0xF1991 || cp === 0xF1998 || cp === 0xF199B) {
+      out += cp === 0xF1991 ? "]" : cp === 0xF1998 ? ")" : "}";
+      // A reverse long glyph's closing brace attaches to the following head.
+      needSpace = cp !== 0xF199B; continue;
+    }
+    if (cp === CARTOUCHE_TALLY_CP || (cartouche && cp === 0x2C)) { out += ","; continue; }
+    if (UNICODE_JSON_FRACTION_CP_SET.has(cp)) { out += String.fromCodePoint(cp); continue; }
+    if (cp === 0x22 || cp === 0x201C || cp === 0x201D) {
+      // A mixed canonical sequence can contain literal text between quotes.
+      // Do not interpret that text as words or punctuation.
+      let j = i + 1, escaped = false;
+      for (; j < cps.length; j++) {
+        if (escaped) { escaped = false; continue; }
+        if (cps[j] === 0x5C) { escaped = true; continue; }
+        if ([0x22, 0x201C, 0x201D].includes(cps[j])) break;
+      }
+      if (j < cps.length) {
+        appendGlyph(clipboardSerializeLiteralSyntax(codepointsToRawUnicodeString(cps.slice(i, j + 1))));
+        i = j; continue;
+      }
+    }
+    const word = CLIPBOARD_WORD_BY_CP.get(cp);
+    if (word != null) {
+      const marker = UNICODE_JSON_FRACTION_CP_SET.has(cps[i + 1]) ? "" : clipboardFractionForGlyph(run, i, renderCps);
+      appendGlyph(word + marker);
+      const tallies = cartouche ? Number(manualTallies?.[i - 1]) || 0 : 0;
+      if (tallies > 0) out += ",".repeat(Math.min(8, tallies));
+      continue;
+    }
+    const ch = String.fromCodePoint(cp);
+    clipboardAssertNoPrivateUse(ch);
+    if (/\s/u.test(ch)) { if (out && !out.endsWith(" ")) out += " "; needSpace = false; }
+    else appendGlyph(ch);
+  }
+  if (deprecatedPi) out += ")";
+  return clipboardAssertNoPrivateUse(out);
+}
+
+function clipboardSerializeRun(run) {
+  const canonical = clipboardCanonicalRunCps(run);
+  const renderCps = clipboardFontRunCps(run);
+  const renderText = codepointsToRawUnicodeString(renderCps);
+  const isMixed = !!clipboardRunProperty(run, "isMixedCartouche");
+  const isHtmlQuote = !!clipboardRunProperty(run, "htmlQuotedLiteralsApplied");
+  const role = String(clipboardRunProperty(run, "fontRole") || "").toLowerCase();
+  const isLiteralCartouche = !!clipboardRunProperty(run, "isLiteralCartouche") || role === "literalcartouche";
+  const isContainer = isMixed || canonical.some(cp => [0xF1990,0xF1993,0xF1997,0xF199A].includes(cp));
+
+  // Mixed cartouches already have a Latin font-facing stream with correct
+  // abbreviation, fractional suffixes and named references. Use it in both
+  // modes; canonical numeric glyphs omit the scaling information.
+  if ((isMixed || isHtmlQuote) && renderText && !CLIPBOARD_PRIVATE_USE.test(renderText)) {
+    return clipboardSerializeLiteralSyntax(renderText);
+  }
+  if (isMixed && renderText && renderText.startsWith("[")) {
+    return clipboardSerializeLiteralSyntax(renderText);
+  }
+  if (isLiteralCartouche) {
+    const inner = canonical.filter(cp => ![0xF1990,0xF1991,0xF1992].includes(cp));
+    const text = codepointsToRawUnicodeString(inner).replace(/\\/g,"\\\\").replace(/"/g,'\\"');
+    return clipboardSerializeLiteralSyntax('["' + text + '"]');
+  }
+  if (isRenderedQuotedSectionRun(run) || isRenderedUnknownTextRun(run)) {
+    return clipboardAssertNoPrivateUse(codepointsToRawUnicodeString(canonical));
+  }
+  // Font-specific non-standard Latin encodings for containers (legacy
+  // underscore, plus-prefixed long pi etc.) are intentional. Keep them.
+  // Outside containers use the standard glyph name regardless of the option.
+  if (getCopyFontSpecificCodesEnabled() && isContainer && renderText && !CLIPBOARD_PRIVATE_USE.test(renderText) &&
+      !canonical.includes(0x3000) &&
+      !(Array.isArray(clipboardRunProperty(run,"manualTallies")) && clipboardRunProperty(run,"manualTallies").some(n=>n>0))) {
+    // Normal cartouche/long-pi sequences can be reconstructed from their
+    // glyphs with explicit word boundaries. Preserve unusual adapter syntax.
+    const standard = clipboardSerializeCanonicalCps(canonical, run, renderCps);
+    if (renderText.replace(/\s/g, "") !== standard.replace(/\s/g, "")) return clipboardAssertNoPrivateUse(renderText);
+    return standard;
+  }
+  return clipboardSerializeCanonicalCps(canonical, run, renderCps);
+}
+
+function clipboardSpacingText(cps) {
+  // U+3000 is a visual spacing control, not a word separator. Encode as zz.
+  const text = codepointsToRawUnicodeString(cps).replace(/\u3000/g, "zz");
+  const controls = text.match(/zz/gi) || [];
+  return controls.length ? " " + controls.map(() => "zz").join(" ") + " " : " ";
 }
 
 function renderedUnicodeSelectionClipboardText(selection) {
   if (!selection || !Array.isArray(selection.cps) || !selection.cps.length) return "";
-
-  // Most logical selections are already atomic renderer output (including
-  // cartouches, compounds and long-pi). Keep those byte-for-byte as produced.
-  // The two grouped selection types below intentionally combine several
-  // independent renderer runs, so when those runs use Latin ligature codes we
-  // must also make their internal word boundaries explicit.
-  const groupedType = selection.type === "interpretedQuote" || selection.type === "nasinNanpaPona";
   const runs = Array.isArray(selection.runs) ? selection.runs.filter(Boolean) : [];
-  if (!getCopyFontSpecificCodesEnabled() || !groupedType || runs.length < 2) {
-    return codepointsToRawUnicodeString(selection.cps);
-  }
-
-  let out = "";
-  let previousRunSelection = null;
-  for (const run of runs) {
-    const runCps = getRenderedUnicodeCopyRunCodepoints(run);
-    if (!Array.isArray(runCps) || !runCps.length) continue;
-
-    const runSelection = {
-      type: "run",
-      runs: [run],
-      cps: runCps
-    };
-
-    if (previousRunSelection) {
-      const spacingCps = renderedUnicodeSpacingControlsBetweenSelections(previousRunSelection, runSelection);
-      if (spacingCps.length) {
-        out += codepointsToRawUnicodeString(spacingCps);
-      } else if (renderedUnicodeShouldInsertLatinSpaceBetweenSelections(previousRunSelection, runSelection)) {
-        out += " ";
-      }
+  if (selection.type === "literal") {
+    // A native HTML quote run already contains its delimiters. Avoid adding
+    // a duplicate pair from renderedLiteralCodepoints(). Other literal
+    // sections retain the exact existing selection, including whitespace.
+    if (runs.length && runs.every(run => clipboardRunProperty(run,"htmlQuotedLiteralsApplied"))) {
+      return runs.map(clipboardSerializeRun).join("");
     }
-
-    out += codepointsToRawUnicodeString(runCps);
-    previousRunSelection = runSelection;
+    return clipboardAssertNoPrivateUse(codepointsToRawUnicodeString(selection.cps));
   }
-
-  return out || codepointsToRawUnicodeString(selection.cps);
+  if (selection.type === "unknown") return clipboardAssertNoPrivateUse(codepointsToRawUnicodeString(selection.cps));
+  if (!runs.length) return clipboardSerializeCanonicalCps(selection.cps);
+  let out = "", previous = null;
+  for (const run of runs) {
+    const text = clipboardSerializeRun(run);
+    if (!text) continue;
+    const current = { type: "run", runs: [run], cps: getRenderedUnicodeCopyRunCodepoints(run) };
+    if (previous) {
+      const spacing = renderedUnicodeSpacingControlsBetweenSelections(previous, current);
+      out += spacing.length ? clipboardSpacingText(spacing) : " ";
+    }
+    out += text;
+    previous = current;
+  }
+  return out;
 }
 
 function buildRenderedUnicodeSelectionClipboardText(selections) {
   const ordered = Array.from(selections || []).filter(selection =>
     selection && Array.isArray(selection.cps) && selection.cps.length
   );
-  if (!ordered.length) return "";
-
-  let previousSelection = null;
-  let previousLineIndex = null;
-  let out = "";
+  let previousSelection = null, previousLineIndex = null, out = "";
   for (const selection of ordered) {
+    const text = renderedUnicodeSelectionClipboardText(selection);
+    if (!text) continue;
     const lineIndex = renderedUnicodeSelectionLineIndex(selection);
     if (previousLineIndex != null && lineIndex !== previousLineIndex) {
-      const lineBreakCount = Math.max(1, Math.round(Number(lineIndex) - Number(previousLineIndex)));
-      out += "\n".repeat(lineBreakCount);
+      out += "\n".repeat(Math.max(1, Math.round(Number(lineIndex) - Number(previousLineIndex))));
     } else if (previousSelection) {
-      const spacingCps = renderedUnicodeSpacingControlsBetweenSelections(previousSelection, selection);
-      if (spacingCps.length) {
-        out += codepointsToRawUnicodeString(spacingCps);
-      } else if (renderedUnicodeShouldInsertLatinSpaceBetweenSelections(previousSelection, selection)) {
-        out += " ";
-      }
+      const spacing = renderedUnicodeSpacingControlsBetweenSelections(previousSelection, selection);
+      out += spacing.length ? clipboardSpacingText(spacing) : " ";
     }
-    out += renderedUnicodeSelectionClipboardText(selection);
+    out += text;
     previousSelection = selection;
     previousLineIndex = lineIndex;
   }
-  return out;
+  return clipboardAssertNoPrivateUse(out);
 }
 
 function renderedUnicodeSelectionLineCount(selections) {
@@ -8632,14 +8745,14 @@ async function handleRenderedUnicodePointerUp(event) {
     return;
   }
 
-  const unicodeText = buildRenderedUnicodeSelectionClipboardText(selectedSelections);
   const canonicalDescriptionCps = getUnicodeJsonRunCodepoints(run);
   const description = renderedUnicodeSelectionDescription(run, canonicalDescriptionCps, selection);
 
   try {
+    const unicodeText = buildRenderedUnicodeSelectionClipboardText(selectedSelections);
     await copyRenderedUnicodeText(unicodeText);
     if (selectedSelections.length === 1) {
-      announceStatus(`Copied ${description}: ${formatCodepointsUPlus(selectedSelections[0].cps)}`);
+      announceStatus(`Copied ${description}: ${formatCodepointsUPlus(stringToCodepoints(unicodeText))}`);
     } else {
       const lineCount = renderedUnicodeSelectionLineCount(selectedSelections);
       announceStatus(`Copied ${selectedSelections.length} rendered selections${lineCount > 1 ? ` across ${lineCount} lines` : ""}.`);

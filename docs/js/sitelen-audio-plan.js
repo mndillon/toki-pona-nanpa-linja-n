@@ -15,6 +15,8 @@
  * renderer, CartoucheApi, or voice API, and it does not mutate page state.
  */
 
+import { REFERENCE_AUDIO_MANIFEST } from './audio-manifest.js?v=40';
+
 const TP_CONS = new Set(['p', 't', 'k', 'm', 'n', 's', 'w', 'l', 'j']);
 const TP_VOWS = new Set(['a', 'e', 'i', 'o', 'u']);
 
@@ -1101,6 +1103,162 @@ function phonotacticUnknownSpeechText(sourceText) {
   return compactSpeechWhitespace(candidate);
 }
 
+// Mixed numeric cartouches are contextual font runs, not legacy cartouche
+// elements. The renderer has already decoded HTML references, validated the
+// number and produced its canonical literal-headed proper name.
+function isLiteralNumericCartoucheRun(run) {
+  const el = run?._element || run?.element;
+  return (run?.isMixedCartouche === true || el?.isMixedCartouche === true) &&
+    (run?.isNumericCartouche === true || el?.isNumericCartouche === true);
+}
+
+function literalNumericBodySpeech(run) {
+  const el = run?._element || run?.element;
+  const parsed = run?.numericSemantic || el?.numericSemantic;
+  if (parsed?.isLiteralTail === true) {
+    const name=compactSpeechWhitespace(parsed.numericProperName || '');
+    const span=run?.literalTailSpan || el?.literalTailSpan;
+    const source=run?.numericSourceIndices || el?.numericSourceIndices || [];
+    // Legacy headed plans retain their original spoken head. New compact
+    // plans speak exactly the proper-name payload, as for literal heads.
+    const compact=span && span.start===source.length-1;
+    const phrase=compact ? name.replace(/^Nanpa\s+/,'') : name;
+    return isCapitalizedAudioProperNamePhraseText(phrase) ? phrase : '';
+  }
+  if (parsed?.isLiteralHead !== true) return '';
+  const head = String(parsed.headGlyph || '');
+  const name = String(parsed.properName || '');
+  const prefix = `${head}:(`;
+  if (!head || !name.startsWith(prefix) || !name.endsWith(')')) return '';
+  // Speak the exact parser-generated numeric body; the head is resolved separately.
+  const body = compactSpeechWhitespace(name.slice(prefix.length, -1));
+  return isCapitalizedAudioProperNamePhraseText(body) ? body : '';
+}
+
+// Renderer supplies already-decoded literal text. Never decode it twice.
+// A dictionary match is exact and case-sensitive. An unmatched expression is
+// spelled out using the independent character bank, not the unit dictionary.
+export function resolveLiteralHeadAudio(literal, manifest = REFERENCE_AUDIO_MANIFEST) {
+  const text = String(literal ?? '');
+  const chars = Array.from(text);
+  const exact = manifest.literal_pronunciations || {};
+  const characters = manifest.character_pronunciations || {};
+  const own = (bank, key) => Object.prototype.hasOwnProperty.call(bank, key);
+  const make = (key, entry, bank, start, end) => {
+    const spoken = compactSpeechWhitespace(typeof entry === 'string' ? entry : entry?.spoken || '');
+    const valid = !!spoken && spoken.split(' ').every(isAudioTpPhonotacticWord);
+    return { key, bank, start, end, spoken:valid ? spoken : '',
+      unknown:!valid && !(entry === '' && /^\s+$/u.test(key)) };
+  };
+  if (text && own(exact, text)) return [make(text, exact[text], 'literal_pronunciations', 0, chars.length)];
+  return chars.map((ch, index) => {
+    if (/^\s$/u.test(ch) && !own(characters,ch)) return make(ch,'','character_pronunciations',index,index+1);
+    const key = own(characters,ch) ? ch : /^[a-z]$/.test(ch) && own(characters,ch.toUpperCase()) ? ch.toUpperCase() : ch;
+    return make(key, own(characters,key) ? characters[key] : undefined, 'character_pronunciations', index, index+1);
+  });
+}
+
+function literalHeadAudioComponents(run, options = {}) {
+  const el = run?._element || run?.element;
+  const parsed = run?.numericSemantic || el?.numericSemantic;
+  return resolveLiteralHeadAudio(parsed?.literalTail ?? run?.literalTail ?? el?.literalTail ?? parsed?.literalHead ?? run?.literalHead ?? el?.literalHead,
+    options.audioManifest || REFERENCE_AUDIO_MANIFEST);
+}
+
+function buildLiteralNumericCartoucheSpeechUnits(run, speech, fallbackRunIndex, lineIndex, options = {}) {
+  const phrase = literalNumericBodySpeech(run);
+  if (!phrase) return [];
+  const el = run?._element || run?.element;
+  const parsed = run?.numericSemantic || el?.numericSemantic;
+  const runId = runIdForAudio(run, fallbackRunIndex, lineIndex);
+  const units = [];
+  if (parsed?.isLiteralTail === true) {
+    const tailSpan=run?.literalTailSpan || el?.literalTailSpan;
+    const full=Array.from(parsed.numericBodyCodepoints || []);
+    const sourceIndices=Array.from(run?.numericSourceIndices || el?.numericSourceIndices || []);
+    const canonical=runCodepointsForAudio(run);
+    if (!tailSpan || full.length<3) return [];
+    const compact=tailSpan.start===sourceIndices.length-1;
+    if (!compact && tailSpan.start!==sourceIndices.length+1) return [];
+    const payload=canonical.slice(1,tailSpan.start);
+    const virtualCps=compact ? [full[0],full[1],...payload] : payload;
+    const virtualPhrase=compact ? `Nanpa ${phrase}` : phrase;
+    const virtualRun={id:runId,runIndex:run?.runIndex,kind:'cartouche',isNumericCartouche:true,
+      cps:virtualCps,audioSourceCps:full,audioSourceIndices:sourceIndices};
+    const mapped=buildCartoucheSpeechUnits(virtualRun,virtualPhrase,fallbackRunIndex,lineIndex,
+      {...options,nanpaColonRendering:true,cartoucheAudioMode:'numeric'},virtualPhrase);
+    for (const unit of mapped) {
+      if (compact && unit.wordIndex===0) continue;
+      const indices=(unit.visualTargets?.[0]?.componentIndices || [])
+        .filter(i=>i>=(compact?2:0) && i<virtualCps.length).map(i=>i+(compact?-1:1));
+      units.push({...unit,wordIndex:unit.wordIndex-(compact?1:0),unitIndex:units.length,numericCartouchePhrase:phrase,
+        literalNumericBody:compact,visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)]});
+    }
+    let wordOffset=units.reduce((n,u)=>Math.max(n,(u.wordIndex ?? -1)+1),0);
+    const spans=run?.literalCharacterSpans || el?.literalCharacterSpans || [];
+    for(const component of literalHeadAudioComponents(run,options).filter(c=>c.spoken)) {
+      const indices=spans.slice(component.start,component.end).flatMap(span=>
+        Array.from({length:span.end-span.start},(_,i)=>span.start+i));
+      units.push({text:component.spoken.toLowerCase(),timingText:component.spoken.toLowerCase(),
+        timingSyllables:[],kind:'cartouche-word',word:component.spoken,wordIndex:wordOffset,
+        unitIndex:units.length,unitIndexInWord:0,cartoucheAudioGroupId:options.cartoucheAudioGroupId || null,
+        cartoucheAudioMode:'literal',audioBank:component.bank,audioUnitKey:component.key,
+        visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)]});
+      wordOffset+=spokenWordTokens(component.spoken).length;
+    }
+    return units;
+  }
+  const headComponents = literalHeadAudioComponents(run, options).filter(c => c.spoken);
+  const spans = run?.literalCharacterSpans || el?.literalCharacterSpans || [];
+  const canonical = runCodepointsForAudio(run);
+  const legacyHeadAndColon = run?.headAndColonSpan || el?.headAndColonSpan;
+  const headSpan = run?.literalHeadSpan || el?.literalHeadSpan ||
+    (legacyHeadAndColon ? {start:legacyHeadAndColon.start,end:legacyHeadAndColon.end-1} : null);
+  const headEnd = Number(headSpan?.end);
+  // Older render plans can still contain the separator. New ones never do.
+  const colon = canonical[headEnd] === 0xF199D && legacyHeadAndColon?.end === headEnd+1 ? headEnd : null;
+  let wordOffset = 0;
+  for (const [componentIndex, component] of headComponents.entries()) {
+    const indices = spans.slice(component.start, component.end).flatMap(span =>
+      Array.from({length:span.end-span.start}, (_,i)=>span.start+i));
+    if (componentIndex === headComponents.length-1 && component.end === Array.from(parsed?.literalHead || '').length && Number.isInteger(colon)) indices.push(colon);
+    units.push({ text:component.spoken.toLowerCase(), timingText:component.spoken.toLowerCase(),
+      timingSyllables:[], kind:'cartouche-word', word:component.spoken,
+      wordIndex:wordOffset, unitIndex:units.length, unitIndexInWord:0,
+      cartoucheAudioGroupId:options.cartoucheAudioGroupId || null,
+      cartoucheAudioMode:'literal', audioBank:component.bank, audioUnitKey:component.key,
+      visualTargets:[visualTargetForComponentIndices(run,indices,fallbackRunIndex,lineIndex)] });
+    wordOffset += spokenWordTokens(component.spoken).length;
+  }
+  // The number was parsed by the ordinary decimal grammar. Reconstruct its
+  // ordinary displayed/expanded source map and reuse the established numeric
+  // syllable-to-glyph mapper, then translate its indices into this mixed run.
+  const full = Array.from(parsed?.numericBodyCodepoints || []);
+  const displaySource = Array.from(run?.numericSourceIndices || el?.numericSourceIndices || []);
+  if (full.length < 3 || !displaySource.length || !Number.isInteger(headEnd)) return units;
+  const payloadStart = headEnd + (colon == null ? 0 : 1);
+  // Reinsert the two invisible ordinary numeric cells solely for mapping.
+  const virtualCps = [full[0], full[1], ...canonical.slice(payloadStart, -1)];
+  if (virtualCps.length !== displaySource.length) return units;
+  const virtualRun = {
+    id: runId, runIndex: run?.runIndex, kind: 'cartouche', isNumericCartouche: true,
+    cps: virtualCps, audioSourceCps: full, audioSourceIndices: displaySource
+  };
+  const mapped = buildCartoucheSpeechUnits(virtualRun, `Nanpa ${phrase}`,
+    fallbackRunIndex, lineIndex, { ...options, nanpaColonRendering: true,
+      cartoucheAudioMode: 'numeric' }, `Nanpa ${phrase}`);
+  for (const unit of mapped) {
+    if (unit.wordIndex === 0) continue; // replaced by spoken literal head
+    const indices = (unit.visualTargets?.[0]?.componentIndices || [])
+      .filter(index => index >= 2 && index < virtualCps.length)
+      .map(index => payloadStart - 2 + index);
+    units.push({ ...unit, wordIndex: wordOffset + unit.wordIndex - 1,
+      unitIndex: units.length, numericCartouchePhrase: phrase, literalNumericBody: true,
+      visualTargets: [visualTargetForComponentIndices(run, indices, fallbackRunIndex, lineIndex)] });
+  }
+  return units;
+}
+
 export function speechTextForRenderRun(run, skipped = [], options = {}) {
   if (!run) return '';
 
@@ -1117,6 +1275,21 @@ export function speechTextForRenderRun(run, skipped = [], options = {}) {
   if (sourceKind === 'image' || kind === 'image') {
     skipped.push({ kind: 'image', text: sourceText });
     return '';
+  }
+
+  if (isLiteralNumericCartoucheRun(run)) {
+    const body = literalNumericBodySpeech(run);
+    if (!body) {
+      skipped.push({kind:'literal-numeric-cartouche',text:sourceText});
+      return '';
+    }
+    const components = literalHeadAudioComponents(run, options);
+    for (const component of components) if (component.unknown) {
+      skipped.push({kind:'literal-character-pronunciation-missing',text:component.key});
+    }
+    const spoken=components.filter(c=>c.spoken).map(c=>c.spoken.toLowerCase());
+    const parsed=run?.numericSemantic || run?._element?.numericSemantic || run?.element?.numericSemantic;
+    return compactSpeechWhitespace((parsed?.isLiteralTail ? [body,...spoken] : [...spoken,body]).join(' '));
   }
 
   if (run.isQuoted || sourceKind === 'quote') {
@@ -1334,7 +1507,8 @@ export async function buildSitelenAudioPlan({
   silenceTeToAudio = false,
   soundOutPhonotacticUnknownWords = false,
   interpretDoubleQuotesAsTeTo = false,
-  normalizeNonDrawableSourceTokens = true
+  normalizeNonDrawableSourceTokens = true,
+  audioManifest = REFERENCE_AUDIO_MANIFEST
 } = {}) {
   const originalRaw = String(rawText ?? '');
   const raw = normalizeNonDrawableSourceTokens
@@ -1368,9 +1542,10 @@ export async function buildSitelenAudioPlan({
   }
 
   const audioPlan = await buildRendererPlanForAudioInput(renderer, audioInput, effectiveRendererConfig);
-  const extracted = extractSpeechLinesFromRenderPlan(audioPlan, {
+  const extractionOptions = {
     sourceInput: audioInput,
     rawInput: raw,
+    audioManifest,
     NanpaParser: NanpaParser || nanpaParser,
     nanpaParser: nanpaParser || NanpaParser,
     nanpaLinjanMode,
@@ -1385,7 +1560,10 @@ export async function buildSitelenAudioPlan({
     silenceTeToAudio,
     soundOutPhonotacticUnknownWords,
     interpretDoubleQuotesAsTeTo
-  });
+  };
+  const extracted = extractSpeechLinesFromRenderPlan(audioPlan, extractionOptions);
+  const hasLiteralHeads = audioPlan?.lines?.some(line=>line.runs?.some(isLiteralNumericCartoucheRun));
+  const literalSegments = hasLiteralHeads ? extractSpeechSegmentsFromRenderPlan(audioPlan,extractionOptions).segments : null;
 
   return {
     rawText: raw,
@@ -1393,6 +1571,7 @@ export async function buildSitelenAudioPlan({
     audioInput,
     audioPlan,
     speechLines: extracted.lines,
+    ...(literalSegments ? {literalSpeechSegments:literalSegments} : {}),
     lines: extracted.lines,
     skipped: extracted.skipped,
     warnings: extracted.warnings || []
@@ -1470,6 +1649,7 @@ function countSentenceBoundariesInSourceText(text, run = null) {
   // Numeric/ordinary cartouches, quoted text, and unknown text are not prose
   // sentence boundaries for audio/highlight alignment.
   if (
+    isLiteralNumericCartoucheRun(run) ||
     kind === 'cartouche' ||
     sourceKind === 'bracket' ||
     sourceKind === 'quote' ||
@@ -2631,7 +2811,7 @@ function numericSpacerVisualComponentGroups(run) {
 
 function isCartoucheRenderRunForAudio(run) {
   const kind = String(run?.kind ?? run?.type ?? run?._element?.type ?? '').toLowerCase();
-  return kind === 'cartouche' || kind === 'cartoucheimg';
+  return isLiteralNumericCartoucheRun(run) || kind === 'cartouche' || kind === 'cartoucheimg';
 }
 
 function isConfirmedNumericCartoucheRun(run, options = {}) {
@@ -3089,36 +3269,39 @@ function buildBinaryCartoucheSpeechUnits(run, parsed, fallbackRunIndex, lineInde
   return unitsOut;
 }
 
-function buildCartoucheSpeechUnits(run, speech, fallbackRunIndex, lineIndex, options = {}) {
+function buildCartoucheSpeechUnits(run, speech, fallbackRunIndex, lineIndex, options = {}, confirmedNumericPhrase = null) {
   const sourceText = String(run?.sourceText ?? run?.encodedText ?? '').trim();
 
-  const renderedBinaryParsed = tryRenderedBinaryCartoucheToParsed(run, options);
-  const sourceBinaryParsed = renderedBinaryParsed ? null : trySourceTextToBinaryParsed(sourceText, options);
-  const binaryParsed = renderedBinaryParsed || sourceBinaryParsed;
-  if (binaryParsed) {
-    const binaryUnits = buildBinaryCartoucheSpeechUnits(run, binaryParsed, fallbackRunIndex, lineIndex, options);
-    if (binaryUnits.length) return binaryUnits;
+  let renderedNumericProperName = '', sourceNumericProperName = '';
+  if (!confirmedNumericPhrase) {
+    const renderedBinaryParsed = tryRenderedBinaryCartoucheToParsed(run, options);
+    const sourceBinaryParsed = renderedBinaryParsed ? null : trySourceTextToBinaryParsed(sourceText, options);
+    const binaryParsed = renderedBinaryParsed || sourceBinaryParsed;
+    if (binaryParsed) {
+      const binaryUnits = buildBinaryCartoucheSpeechUnits(run, binaryParsed, fallbackRunIndex, lineIndex, options);
+      if (binaryUnits.length) return binaryUnits;
+    }
+
+    const renderedHexParsed = tryRenderedHexCartoucheToParsed(run, options);
+    const sourceHexParsed = renderedHexParsed ? null : trySourceTextToHexParsed(sourceText, options);
+    const hexParsed = renderedHexParsed || sourceHexParsed;
+    if (hexParsed) {
+      const hexUnits = buildHexCartoucheSpeechUnits(run, hexParsed, fallbackRunIndex, lineIndex, options);
+      if (hexUnits.length) return hexUnits;
+    }
+
+    const coordinateUnits = buildCoordinateCartoucheSpeechUnits(
+      run,
+      fallbackRunIndex,
+      lineIndex,
+      options
+    );
+    if (coordinateUnits.length) return coordinateUnits;
+
+    renderedNumericProperName = tryRenderedNumericCartoucheToProperName(run, options);
+    sourceNumericProperName = trySourceTextToNanpaProperName(sourceText, options);
   }
-
-  const renderedHexParsed = tryRenderedHexCartoucheToParsed(run, options);
-  const sourceHexParsed = renderedHexParsed ? null : trySourceTextToHexParsed(sourceText, options);
-  const hexParsed = renderedHexParsed || sourceHexParsed;
-  if (hexParsed) {
-    const hexUnits = buildHexCartoucheSpeechUnits(run, hexParsed, fallbackRunIndex, lineIndex, options);
-    if (hexUnits.length) return hexUnits;
-  }
-
-  const coordinateUnits = buildCoordinateCartoucheSpeechUnits(
-    run,
-    fallbackRunIndex,
-    lineIndex,
-    options
-  );
-  if (coordinateUnits.length) return coordinateUnits;
-
-  const renderedNumericProperName = tryRenderedNumericCartoucheToProperName(run, options);
-  const sourceNumericProperName = trySourceTextToNanpaProperName(sourceText, options);
-  const numericProperName = renderedNumericProperName || sourceNumericProperName;
+  const numericProperName = confirmedNumericPhrase || renderedNumericProperName || sourceNumericProperName;
   const recognizedNumericCartouche = !!numericProperName || isConfirmedNumericCartoucheRun(run, options);
   const forceOrdinaryCartoucheAudio = options?.cartoucheAudioMode === 'ordinary';
   const numericCartouche = recognizedNumericCartouche && !forceOrdinaryCartoucheAudio;
@@ -3156,7 +3339,7 @@ function buildCartoucheSpeechUnits(run, speech, fallbackRunIndex, lineIndex, opt
   // glyphs, so its renderer metadata has an identity source map. Reconstruct
   // the same expanded numeric source used by an equivalent decimal/#~ input;
   // this makes syllable-to-glyph highlighting identical for both spellings.
-  const expandedAbbreviatedSource = expandedAudioSourceForAbbreviatedNumericCartouche(
+  const expandedAbbreviatedSource = confirmedNumericPhrase ? null : expandedAudioSourceForAbbreviatedNumericCartouche(
     run,
     options,
     displayedCps
@@ -3636,6 +3819,10 @@ export function speechUnitsForRenderRun(run, speech, {
 
   const kind = String(run?.kind ?? '').toLowerCase();
   const sourceKind = String(run?.sourceKind ?? '').toLowerCase();
+  if (isLiteralNumericCartoucheRun(run)) {
+    return buildLiteralNumericCartoucheSpeechUnits(run, text, fallbackRunIndex, lineIndex, audioOptions);
+  }
+
   if (run?.isQuoted || sourceKind === 'quote') return [];
 
   if (isExplicitRawCodepointAudioRun(run)) {
@@ -3812,6 +3999,7 @@ export async function buildSitelenSentenceAudioPlan(options = {}) {
   const extracted = extractSpeechSegmentsFromRenderPlan(base.audioPlan, {
     sourceInput: base.audioInput,
     rawInput: base.rawText,
+    audioManifest: options.audioManifest || REFERENCE_AUDIO_MANIFEST,
     NanpaParser: options.NanpaParser || options.nanpaParser,
     nanpaParser: options.nanpaParser || options.NanpaParser,
     nanpaLinjanMode: options.nanpaLinjanMode,
@@ -4031,6 +4219,7 @@ async function renderExactSpeechUnitEntry({
     forceOrdinarySyllableAudio: forceOrdinarySyllables,
     audioBank: audioBank || null,
     audioUnitKey: audioUnitKey || null,
+    warnings: Array.from(rendered.warnings || []),
     visualTargets: cloneAudioVisualTargets(unit?.visualTargets),
     sourceSegmentIndex: segmentIndex,
     renderText,
@@ -4057,7 +4246,7 @@ function isNumericCartoucheAudioUnit(unit) {
   return !!unit?.numericCartouche && !!unit?.numericCartoucheRunId;
 }
 
-export const SITELEN_AUDIO_PLAN_BUILD = '20261104-hex-v11-sa-syllable-v17';
+export const SITELEN_AUDIO_PLAN_BUILD = '20261209-compact-literal-tail-audio-v5';
 
 function numericCartoucheUnitOrdinal(unit) {
   const value = Number(unit?.unitIndex);
@@ -4161,7 +4350,7 @@ async function renderExactNumericCartoucheEntries({
     // Typed numeric heads use their dedicated whole-word nanpa reference units,
     // never the ordinary words/ recordings. The
     // legacy private option name is retained to avoid changing external callers.
-    numericTypedHeadSyllableAudio: true
+    numericTypedHeadSyllableAudio: groupUnits[0]?.literalNumericBody !== true
   });
 
   if (!rendered?.samples?.length || !rendered?.sampleRate) {
@@ -4433,6 +4622,7 @@ export async function buildSitelenSentenceAudioBuffersFromRawText({
   soundOutPhonotacticUnknownWords = false,
   interpretDoubleQuotesAsTeTo = false,
   normalizeNonDrawableSourceTokens = true,
+  audioManifest = null,
   voice = null,
   getVoice = null,
   renderOptions = {},
@@ -4459,7 +4649,8 @@ export async function buildSitelenSentenceAudioBuffersFromRawText({
     silenceTeToAudio,
     soundOutPhonotacticUnknownWords,
     interpretDoubleQuotesAsTeTo,
-    normalizeNonDrawableSourceTokens
+    normalizeNonDrawableSourceTokens,
+    audioManifest: audioManifest || voice?.manifest || REFERENCE_AUDIO_MANIFEST
   });
 
   const segments = Array.isArray(audioPlan?.speechSegments) ? audioPlan.speechSegments : [];
@@ -4635,13 +4826,20 @@ export async function playSitelenAudioPlan({
     return { status: 'cancelled', played: false, hasSpeech, audioPlan, lines, skipped, cancelled: true };
   }
 
-  const rendered = await renderSpeechLinesToAudioSamples({
-    lines,
-    voice: resolvedVoice,
-    renderOptions,
-    linePauseSeconds,
-    shouldCancel
-  });
+  let rendered;
+  if (Array.isArray(audioPlan?.literalSpeechSegments)) {
+    const structured = await renderSpeechSegmentsToAudioBuffers({
+      segments:audioPlan.literalSpeechSegments, voice:resolvedVoice,
+      renderOptions,linePauseSeconds,shouldCancel
+    });
+    const chunks = structured.entries.flatMap(entry => [entry.samples,
+      ...(entry.pauseAfterSeconds > 0 ? [makeSilenceSamples(entry.pauseAfterSeconds,structured.sampleRate)] : [])]);
+    rendered = {...structured,chunks,
+      samples:!structured.cancelled && structured.sampleRate && chunks.length ? concatAudioSampleChunks(chunks) : null,
+      spokenLineCount:new Set(structured.entries.map(entry=>entry.lineIndex)).size};
+  } else {
+    rendered = await renderSpeechLinesToAudioSamples({lines,voice:resolvedVoice,renderOptions,linePauseSeconds,shouldCancel});
+  }
 
   if (rendered.cancelled) {
     return { status: 'cancelled', played: false, hasSpeech, audioPlan, lines, skipped, ...rendered };
@@ -4690,6 +4888,7 @@ export async function buildAndPlaySitelenAudioFromRawText({
   soundOutPhonotacticUnknownWords = false,
   interpretDoubleQuotesAsTeTo = false,
   normalizeNonDrawableSourceTokens = true,
+  audioManifest = null,
   voice = null,
   getVoice = null,
   renderOptions = {},
@@ -4717,7 +4916,8 @@ export async function buildAndPlaySitelenAudioFromRawText({
     silenceTeToAudio,
     soundOutPhonotacticUnknownWords,
     interpretDoubleQuotesAsTeTo,
-    normalizeNonDrawableSourceTokens
+    normalizeNonDrawableSourceTokens,
+    audioManifest: audioManifest || voice?.manifest || REFERENCE_AUDIO_MANIFEST
   });
 
   if (isSitelenAudioCancelled(shouldCancel)) {
@@ -4762,6 +4962,7 @@ export function summarizeSkippedAudio(skipped, { limit = 4, textLimit = 40 } = {
 }
 
 export default {
+  resolveLiteralHeadAudio,
   buildSitelenAudioPlan,
   buildAndPlaySitelenAudioFromRawText,
   playSitelenAudioPlan,

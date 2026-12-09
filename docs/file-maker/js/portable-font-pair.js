@@ -77,7 +77,8 @@ export async function createPortableFontPairZip({project,normal,literal,filename
       originalSourceName:project.sourceFont?.name||null,
     },
     renderer:{parserMode:'sitelen-pona-ascii-extended',renderAdapterId:'identity',
-      cartoucheTallyMode:'ucsur',cartoucheVulgarFractions:true,literalCartoucheEncoding:'ascii-quoted'},
+      cartoucheTallyMode:'ucsur',cartoucheVulgarFractions:true,literalCartoucheEncoding:'ascii-quoted',
+      mixedCartouches:true,htmlCartoucheReferences:true,htmlQuotedLiterals:true,textRendering:'geometricPrecision'},
     files,
   };
   return {manifest,blob:makeZip([...entries.map(({path,bytes})=>[path,bytes]),['manifest.json',JSON.stringify(manifest,null,2)+'\n']])};
@@ -136,7 +137,13 @@ export async function readPortableFontPairZip(file){
     parser.cartoucheTallyMode!=='ucsur'||parser.cartoucheVulgarFractions!==true||parser.literalCartoucheEncoding!=='ascii-quoted'){
     throw new Error('Unsupported font package: renderer settings do not match the Font Maker font-pair format.');
   }
+  // Old v1 manifests have no mixed-quote capabilities. Never silently
+  // advertise V6 support for an already-compiled legacy pair.
+  const capabilities=['mixedCartouches','htmlCartoucheReferences','htmlQuotedLiterals'];
+  if(capabilities.some(k=>parser[k]!=null&&typeof parser[k]!=='boolean'))throw new Error('Invalid font package: renderer capabilities must be boolean.');
+  const rendererCapabilities=Object.fromEntries(capabilities.map(k=>[k,parser[k]===true]));
   const packageInfo={
+    rendererCapabilities,
     manifestVersion:FONT_PAIR_PACKAGE_VERSION,
     licenceFiles:[...filesByPath.keys()].filter(p=>p.startsWith('LICENSES/')||p==='licence-manifest.json'||p==='FONT-INFORMATION.txt'),
     exportedAt:typeof manifest.createdAt==='string'?manifest.createdAt.slice(0,40):'',

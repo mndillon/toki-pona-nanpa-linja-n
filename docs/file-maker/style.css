@@ -440,3 +440,19 @@ body.editor-expanded #pane-glyph .editor-palette-window .inspector{display:flex!
 .typography-live-block svg{display:block;width:100%;height:auto;min-height:120px;max-height:205px;background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:8px}
 .typography-live-block strong{font-size:.9rem}
 .typography-live-block small{display:block}
+
+/* Installed site font pairs: compact second column in Build & export. */
+.font-export-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px;align-items:start}
+.font-export-main,.installed-site-fonts{min-width:0}
+.installed-site-fonts{border-left:1px solid var(--line);padding-left:18px}
+.installed-site-fonts-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.installed-site-fonts-heading h3{margin:0;flex:1;min-width:9rem}
+.installed-site-fonts .mini{margin:0;flex:none}
+#installedSiteFontsMessage{margin:4px 0}
+#installedSiteFontsMessage:empty{display:none}
+#installedSiteFontsList{list-style:none;padding:0;margin:0;max-height:168px;overflow:auto;overscroll-behavior:contain}
+.installed-site-font-row{display:flex;align-items:center;gap:10px;padding:7px 4px 7px 0;border-bottom:1px solid var(--line)}
+.installed-site-font-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-size:.83rem;overflow-wrap:anywhere}
+.installed-site-font-info strong{font-weight:600}
+.installed-site-fonts-help{margin:8px 0 0!important}
+@media(max-width:1100px){.font-export-layout{grid-template-columns:1fr;gap:14px}.installed-site-fonts{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}

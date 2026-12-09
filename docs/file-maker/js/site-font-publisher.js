@@ -48,6 +48,9 @@ export function buildSiteFontPairRecord({ project, normal, literal, previous = n
   const ligaturesBlob = new Blob([normal], { type: 'font/ttf' });
   const literalBlob = new Blob([literal], { type: 'font/ttf' });
   const familyBase = `SPFM_${identifier}`;
+  const capabilities=Object.fromEntries(['mixedCartouches','htmlCartoucheReferences','htmlQuotedLiterals'].map(key=>[
+    key,packageInfo ? packageInfo.rendererCapabilities?.[key]===true : true
+  ]));
   const ligaturesFilename = `${nonempty(fontIdentity.postScriptName, 'FontMaker')}-Ligatures.ttf`;
   const literalFilename = `${nonempty(fontIdentity.postScriptName, 'FontMaker')}-Literal.ttf`;
   return {
@@ -90,6 +93,8 @@ export function buildSiteFontPairRecord({ project, normal, literal, previous = n
       cartoucheVulgarFractions: true,
       emulateLegacyCartoucheScaling: false,
       literalCartoucheEncoding: 'ascii-quoted',
+      ...capabilities,
+      ...(capabilities.mixedCartouches ? {textRendering:'geometricPrecision'} : {}),
     },
     support: {
       origin: 'sitelen-pona-font-maker',
@@ -184,4 +189,107 @@ export async function getSiteFontForProject(projectId){
     if(!record)return null;
     return {fontKey,label:record.label,origin:record?.support?.origin||''};
   }finally{db.close();}
+}
+
+// The site controller caches its predefined manifest fonts in the very same
+// store, with sourceType=indexeddb and editable=true. Neither flag alone can
+// distinguish those caches from user installations. Never remove a cache.
+const MANIFEST_MARKERS = ['manifestRev','preloadedRev','preloadedManifestUrl',
+  'preloadedFontRev','preloadedSettingsRev','fontRev','settingsRev'];
+export function isInstalledSiteFont(record) {
+  return !!(record && typeof record.fontKey === 'string' && record.fontKey.trim() &&
+    record.sourceType === 'indexeddb' && record.editable !== false &&
+    record.baseBlob instanceof Blob && record.companionBlob instanceof Blob &&
+    !MANIFEST_MARKERS.some(key => nonempty(record[key])) &&
+    // Positive provenance protects older preserved manifest caches whose
+    // revision metadata may be missing. These are storage identifiers, not
+    // display-name conventions: the publisher and controller allocate them.
+    ((record.fontKey.startsWith(SITE_FONT_KEY_PREFIX) &&
+      record.support?.origin === 'sitelen-pona-font-maker') ||
+      record.fontKey.startsWith('user-')));
+}
+
+// Read the actual OpenType version (name ID 5), not the portable ZIP schema
+// version or the current project version. Read only the necessary Blob slices.
+async function readFontVersion(blob) {
+  try {
+    const header = new DataView(await blob.slice(0,12).arrayBuffer());
+    const count = header.getUint16(4);
+    if (!count || count > 4096 || 12+16*count > blob.size) return '';
+    const directory = new DataView(await blob.slice(12,12+16*count).arrayBuffer());
+    for (let i=0;i<count;i++) {
+      const p=i*16;
+      if(directory.getUint32(p)!==0x6e616d65) continue;
+      const offset=directory.getUint32(p+8), length=directory.getUint32(p+12);
+      if(length<6 || length>1024*1024 || offset+length>blob.size) return '';
+      const data=new Uint8Array(await blob.slice(offset,offset+length).arrayBuffer());
+      const view=new DataView(data.buffer), n=view.getUint16(2), start=view.getUint16(4);
+      let best='', rank=0;
+      if(6+12*n>length || start>length) return '';
+      for(let j=0;j<n;j++) {
+        const q=6+j*12, platform=view.getUint16(q), language=view.getUint16(q+4);
+        if(view.getUint16(q+6)!==5)continue;
+        const size=view.getUint16(q+8), from=start+view.getUint16(q+10);
+        if(!size || from+size>length)continue;
+        const unicode=platform===0||platform===3;
+        if(!unicode && platform!==1)continue;
+        const score=unicode?(language===0x0409?3:2):1;
+        if(score<=rank)continue;
+        const text=new TextDecoder(unicode?'utf-16be':'macintosh').decode(data.subarray(from,from+size)).trim();
+        if(text){best=text.replace(/^version\s+/i,'').slice(0,150);rank=score;}
+      }
+      return best;
+    }
+  } catch (_) { /* malformed or unsupported older name table: show unknown */ }
+  return '';
+}
+
+export async function listInstalledSiteFonts() {
+  const db=await openSiteFontDb();
+  try {
+    if(!db.objectStoreNames.contains(SITE_FONT_STORE))return [];
+    const records=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(SITE_FONT_STORE,'readonly');
+      const request=tx.objectStore(SITE_FONT_STORE).getAll();
+      tx.oncomplete=()=>resolve(request.result||[]);
+      tx.onerror=tx.onabort=()=>reject(tx.error||request.error||new Error('Could not read installed site fonts.'));
+    });
+    return await Promise.all(records.filter(isInstalledSiteFont)
+      .sort((a,b)=>nonempty(a.label,a.fontKey).localeCompare(nonempty(b.label,b.fontKey)) || a.fontKey.localeCompare(b.fontKey))
+      .map(async record=>({fontKey:record.fontKey,label:nonempty(record.label,nonempty(record.fontLabel,record.fontKey)),
+        version:await readFontVersion(record.baseBlob),updatedAt:record.updatedAt||''})));
+  } finally {db.close();}
+}
+
+/** Recheck the record inside the same read/write transaction as deletion.
+ * Do not delete an updated/replaced record based on a stale list entry. */
+export async function deleteInstalledSiteFont(fontKey, expectedUpdatedAt) {
+  if(typeof fontKey!=='string'||!fontKey.trim())throw new Error('A site font key is required.');
+  const db=await openSiteFontDb();
+  let deleted=false;
+  try {
+    if(!db.objectStoreNames.contains(SITE_FONT_STORE))return false;
+    deleted=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(SITE_FONT_STORE,'readwrite'), store=tx.objectStore(SITE_FONT_STORE);
+      const request=store.get(fontKey);
+      let removed=false, failure=null;
+      tx.oncomplete=()=>resolve(removed);
+      tx.onerror=tx.onabort=()=>reject(failure||tx.error||new Error('Could not delete the installed site font.'));
+      request.onsuccess=()=>{
+        const record=request.result;
+        if(!record)return;
+        if(!isInstalledSiteFont(record)){
+          failure=new Error('This font is not a user-installed site font.');tx.abort();return;
+        }
+        if(expectedUpdatedAt!==undefined && (record.updatedAt||'')!==expectedUpdatedAt){
+          failure=new Error('This font changed since the list was loaded. Refresh and try again.');tx.abort();return;
+        }
+        store.delete(fontKey);removed=true;
+      };
+    });
+  } finally {db.close();}
+  if(deleted){
+    try{window.dispatchEvent(new CustomEvent(SITE_FONT_CHANGED_EVENT,{detail:{key:fontKey,fontKey,type:'delete',controller:'sitelen-pona-font-maker'}}));}catch(_){}
+  }
+  return deleted;
 }

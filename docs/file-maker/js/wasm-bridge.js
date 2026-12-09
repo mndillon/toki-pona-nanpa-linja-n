@@ -19,6 +19,7 @@ export async function initializeGeometry(){
     const wasm=await import(`../wasm/pkg/sp_font_core.js?v=${version}`);
     await wasm.default(new URL(`../wasm/pkg/sp_font_core_bg.wasm?v=${version}`,import.meta.url));
     if(typeof wasm.compile_project!=='function')throw Error('WASM module has no compile_project()');
+    if(typeof wasm.font_template_profile!=='function'||wasm.font_template_profile()!=='fairfax-v6')throw Error('Old font compiler: rebuild Font Maker for the Fairfax V6 template.');
     core=wasm;wasmError='';return true;
   }catch(error){wasmError=String(error?.message||error);console.warn('Rust/WASM not loaded:',error);return false;}
 }

@@ -4,6 +4,7 @@ const SitelenRenderer = (() => {
 
   // Bridge references to helpers defined inside the preserved core scope
   let __bridgeGetFontPx = null;
+  let __bridgeMixedNumericDisplay = null;
   let __bridgeWordGapForPx = null;
   let __bridgePushGapIfNeeded = null;
   let __bridgeMakeRunElementFromCodepoints = null;
@@ -252,6 +253,154 @@ const SitelenRenderer = (() => {
     return (count % 2) === 1;
   }
 
+  // Mixed-cartouche syntax (Fairfax V3). Quotation delimiters are lexical,
+  // not part of the spoken head. Canonical stored heads retain ASCII quotes.
+  // Fixed V5 supported WHATWG repertoire. No network or DOM HTML decoding.
+  const HTML_CARTOUCHE_REFERENCES = new Map([["&AElig;",198],["&AMP;",38],["&Aacute;",193],["&Abreve;",258],["&Acirc;",194],["&Agrave;",192],["&Alpha;",913],["&Amacr;",256],["&And;",10835],["&Aogon;",260],["&Aopf;",120120],["&Aring;",197],["&Assign;",8788],["&Atilde;",195],["&Auml;",196],["&Backslash;",8726],["&Barv;",10983],["&Because;",8757],["&Bernoullis;",8492],["&Beta;",914],["&Bopf;",120121],["&Bscr;",8492],["&Bumpeq;",8782],["&COPY;",169],["&Cacute;",262],["&Cap;",8914],["&CapitalDifferentialD;",8517],["&Cayleys;",8493],["&Ccaron;",268],["&Ccedil;",199],["&Ccirc;",264],["&Cconint;",8752],["&Cdot;",266],["&Cedilla;",184],["&CenterDot;",183],["&Cfr;",8493],["&Chi;",935],["&CircleDot;",8857],["&CircleMinus;",8854],["&CirclePlus;",8853],["&CircleTimes;",8855],["&ClockwiseContourIntegral;",8754],["&CloseCurlyDoubleQuote;",8221],["&CloseCurlyQuote;",8217],["&Colon;",8759],["&Colone;",10868],["&Congruent;",8801],["&Conint;",8751],["&ContourIntegral;",8750],["&Copf;",8450],["&Coproduct;",8720],["&CounterClockwiseContourIntegral;",8755],["&Cross;",10799],["&Cup;",8915],["&CupCap;",8781],["&DD;",8517],["&Dagger;",8225],["&Darr;",8609],["&Dashv;",10980],["&Dcaron;",270],["&Del;",8711],["&Delta;",916],["&DiacriticalAcute;",180],["&DiacriticalGrave;",96],["&Diamond;",8900],["&DifferentialD;",8518],["&Dopf;",120123],["&Dot;",168],["&DotEqual;",8784],["&DoubleContourIntegral;",8751],["&DoubleDot;",168],["&DoubleDownArrow;",8659],["&DoubleLeftArrow;",8656],["&DoubleLeftRightArrow;",8660],["&DoubleLeftTee;",10980],["&DoubleRightArrow;",8658],["&DoubleRightTee;",8872],["&DoubleUpArrow;",8657],["&DoubleUpDownArrow;",8661],["&DoubleVerticalBar;",8741],["&DownArrow;",8595],["&DownArrowUpArrow;",8693],["&DownLeftVector;",8637],["&DownRightVector;",8641],["&DownTee;",8868],["&DownTeeArrow;",8615],["&Downarrow;",8659],["&Dstrok;",272],["&ENG;",330],["&ETH;",208],["&Eacute;",201],["&Ecaron;",282],["&Ecirc;",202],["&Edot;",278],["&Egrave;",200],["&Element;",8712],["&Emacr;",274],["&Eogon;",280],["&Eopf;",120124],["&Epsilon;",917],["&Equal;",10869],["&EqualTilde;",8770],["&Equilibrium;",8652],["&Escr;",8496],["&Esim;",10867],["&Eta;",919],["&Euml;",203],["&Exists;",8707],["&ExponentialE;",8519],["&Fopf;",120125],["&ForAll;",8704],["&Fouriertrf;",8497],["&Fscr;",8497],["&GT;",62],["&Gamma;",915],["&Gammad;",988],["&Gbreve;",286],["&Gcedil;",290],["&Gcirc;",284],["&Gdot;",288],["&Gg;",8921],["&Gopf;",120126],["&GreaterEqual;",8805],["&GreaterEqualLess;",8923],["&GreaterFullEqual;",8807],["&GreaterGreater;",10914],["&GreaterLess;",8823],["&GreaterSlantEqual;",10878],["&GreaterTilde;",8819],["&Gt;",8811],["&Hat;",94],["&Hcirc;",292],["&Hfr;",8460],["&HilbertSpace;",8459],["&Hopf;",8461],["&Hscr;",8459],["&Hstrok;",294],["&HumpDownHump;",8782],["&HumpEqual;",8783],["&IJlig;",306],["&Iacute;",205],["&Icirc;",206],["&Idot;",304],["&Ifr;",8465],["&Igrave;",204],["&Im;",8465],["&Imacr;",298],["&ImaginaryI;",8520],["&Implies;",8658],["&Int;",8748],["&Integral;",8747],["&Intersection;",8898],["&Iogon;",302],["&Iopf;",120128],["&Iota;",921],["&Iscr;",8464],["&Itilde;",296],["&Iuml;",207],["&Jcirc;",308],["&Jopf;",120129],["&Kappa;",922],["&Kcedil;",310],["&Kopf;",120130],["&LT;",60],["&Lacute;",313],["&Lambda;",923],["&Lang;",10218],["&Laplacetrf;",8466],["&Larr;",8606],["&Lcaron;",317],["&Lcedil;",315],["&LeftAngleBracket;",10216],["&LeftArrow;",8592],["&LeftArrowBar;",8676],["&LeftArrowRightArrow;",8646],["&LeftDoubleBracket;",10214],["&LeftDownVector;",8643],["&LeftRightArrow;",8596],["&LeftTee;",8867],["&LeftTeeArrow;",8612],["&LeftTriangle;",8882],["&LeftTriangleBar;",10703],["&LeftTriangleEqual;",8884],["&LeftUpVector;",8639],["&LeftVector;",8636],["&Leftarrow;",8656],["&Leftrightarrow;",8660],["&LessEqualGreater;",8922],["&LessFullEqual;",8806],["&LessGreater;",8822],["&LessLess;",10913],["&LessSlantEqual;",10877],["&LessTilde;",8818],["&Ll;",8920],["&Lleftarrow;",8666],["&Lmidot;",319],["&Lopf;",120131],["&LowerLeftArrow;",8601],["&LowerRightArrow;",8600],["&Lscr;",8466],["&Lsh;",8624],["&Lstrok;",321],["&Lt;",8810],["&MediumSpace;",8287],["&Mellintrf;",8499],["&MinusPlus;",8723],["&Mopf;",120132],["&Mscr;",8499],["&Mu;",924],["&Nacute;",323],["&Ncaron;",327],["&Ncedil;",325],["&NestedGreaterGreater;",8811],["&NestedLessLess;",8810],["&NonBreakingSpace;",160],["&Nopf;",8469],["&Not;",10988],["&NotCongruent;",8802],["&NotCupCap;",8813],["&NotDoubleVerticalBar;",8742],["&NotElement;",8713],["&NotEqual;",8800],["&NotExists;",8708],["&NotGreater;",8815],["&NotGreaterEqual;",8817],["&NotGreaterLess;",8825],["&NotGreaterTilde;",8821],["&NotLeftTriangle;",8938],["&NotLeftTriangleEqual;",8940],["&NotLess;",8814],["&NotLessEqual;",8816],["&NotLessGreater;",8824],["&NotLessTilde;",8820],["&NotPrecedes;",8832],["&NotPrecedesSlantEqual;",8928],["&NotReverseElement;",8716],["&NotRightTriangle;",8939],["&NotRightTriangleEqual;",8941],["&NotSquareSubsetEqual;",8930],["&NotSquareSupersetEqual;",8931],["&NotSubsetEqual;",8840],["&NotSucceeds;",8833],["&NotSucceedsSlantEqual;",8929],["&NotSupersetEqual;",8841],["&NotTilde;",8769],["&NotTildeEqual;",8772],["&NotTildeFullEqual;",8775],["&NotTildeTilde;",8777],["&NotVerticalBar;",8740],["&Ntilde;",209],["&Nu;",925],["&OElig;",338],["&Oacute;",211],["&Ocirc;",212],["&Odblac;",336],["&Ograve;",210],["&Omacr;",332],["&Omega;",937],["&Omicron;",927],["&Oopf;",120134],["&OpenCurlyDoubleQuote;",8220],["&OpenCurlyQuote;",8216],["&Or;",10836],["&Oslash;",216],["&Otilde;",213],["&Otimes;",10807],["&Ouml;",214],["&OverBar;",8254],["&PartialD;",8706],["&Phi;",934],["&Pi;",928],["&PlusMinus;",177],["&Poincareplane;",8460],["&Popf;",8473],["&Pr;",10939],["&Precedes;",8826],["&PrecedesEqual;",10927],["&PrecedesSlantEqual;",8828],["&PrecedesTilde;",8830],["&Prime;",8243],["&Product;",8719],["&Proportion;",8759],["&Proportional;",8733],["&Psi;",936],["&QUOT;",34],["&Qopf;",8474],["&REG;",174],["&Racute;",340],["&Rang;",10219],["&Rarr;",8608],["&Rcaron;",344],["&Rcedil;",342],["&Re;",8476],["&ReverseElement;",8715],["&ReverseEquilibrium;",8651],["&Rfr;",8476],["&Rho;",929],["&RightAngleBracket;",10217],["&RightArrow;",8594],["&RightArrowBar;",8677],["&RightArrowLeftArrow;",8644],["&RightDoubleBracket;",10215],["&RightDownVector;",8642],["&RightTee;",8866],["&RightTeeArrow;",8614],["&RightTriangle;",8883],["&RightTriangleBar;",10704],["&RightTriangleEqual;",8885],["&RightUpVector;",8638],["&RightVector;",8640],["&Rightarrow;",8658],["&Ropf;",8477],["&Rrightarrow;",8667],["&Rscr;",8475],["&Rsh;",8625],["&RuleDelayed;",10740],["&Sacute;",346],["&Sc;",10940],["&Scaron;",352],["&Scedil;",350],["&Scirc;",348],["&ShortDownArrow;",8595],["&ShortLeftArrow;",8592],["&ShortRightArrow;",8594],["&ShortUpArrow;",8593],["&Sigma;",931],["&SmallCircle;",8728],["&Sopf;",120138],["&Sqrt;",8730],["&SquareIntersection;",8851],["&SquareSubset;",8847],["&SquareSubsetEqual;",8849],["&SquareSuperset;",8848],["&SquareSupersetEqual;",8850],["&SquareUnion;",8852],["&Star;",8902],["&Sub;",8912],["&Subset;",8912],["&SubsetEqual;",8838],["&Succeeds;",8827],["&SucceedsEqual;",10928],["&SucceedsSlantEqual;",8829],["&SucceedsTilde;",8831],["&SuchThat;",8715],["&Sum;",8721],["&Sup;",8913],["&Superset;",8835],["&SupersetEqual;",8839],["&Supset;",8913],["&THORN;",222],["&TRADE;",8482],["&Tau;",932],["&Tcaron;",356],["&Tcedil;",354],["&Therefore;",8756],["&Theta;",920],["&ThinSpace;",8201],["&Tilde;",8764],["&TildeEqual;",8771],["&TildeFullEqual;",8773],["&TildeTilde;",8776],["&Topf;",120139],["&Tstrok;",358],["&Uacute;",218],["&Uarr;",8607],["&Ubreve;",364],["&Ucirc;",219],["&Udblac;",368],["&Ugrave;",217],["&Umacr;",362],["&UnderBar;",95],["&Union;",8899],["&UnionPlus;",8846],["&Uogon;",370],["&Uopf;",120140],["&UpArrow;",8593],["&UpArrowDownArrow;",8645],["&UpDownArrow;",8597],["&UpTee;",8869],["&UpTeeArrow;",8613],["&Uparrow;",8657],["&Updownarrow;",8661],["&UpperLeftArrow;",8598],["&UpperRightArrow;",8599],["&Upsi;",978],["&Upsilon;",933],["&Uring;",366],["&Utilde;",360],["&Uuml;",220],["&VDash;",8875],["&Vbar;",10987],["&Vdash;",8873],["&Vdashl;",10982],["&Vee;",8897],["&Verbar;",8214],["&Vert;",8214],["&VerticalBar;",8739],["&VerticalLine;",124],["&VerticalTilde;",8768],["&VeryThinSpace;",8202],["&Vopf;",120141],["&Vvdash;",8874],["&Wcirc;",372],["&Wedge;",8896],["&Wopf;",120142],["&Xi;",926],["&Xopf;",120143],["&Yacute;",221],["&Ycirc;",374],["&Yopf;",120144],["&Yuml;",376],["&Zacute;",377],["&Zcaron;",381],["&Zdot;",379],["&Zeta;",918],["&Zfr;",8488],["&Zopf;",8484],["&aacute;",225],["&abreve;",259],["&ac;",8766],["&acd;",8767],["&acirc;",226],["&acute;",180],["&aelig;",230],["&agrave;",224],["&alefsym;",8501],["&aleph;",8501],["&alpha;",945],["&amacr;",257],["&amalg;",10815],["&amp;",38],["&and;",8743],["&andand;",10837],["&andd;",10844],["&andslope;",10840],["&andv;",10842],["&ang;",8736],["&ange;",10660],["&angle;",8736],["&angmsd;",8737],["&angmsdaa;",10664],["&angmsdab;",10665],["&angmsdac;",10666],["&angmsdad;",10667],["&angmsdae;",10668],["&angmsdaf;",10669],["&angmsdag;",10670],["&angmsdah;",10671],["&angrt;",8735],["&angrtvb;",8894],["&angrtvbd;",10653],["&angsph;",8738],["&angst;",197],["&aogon;",261],["&aopf;",120146],["&ap;",8776],["&apE;",10864],["&apacir;",10863],["&ape;",8778],["&apid;",8779],["&apos;",39],["&approx;",8776],["&approxeq;",8778],["&aring;",229],["&ast;",42],["&asymp;",8776],["&asympeq;",8781],["&atilde;",227],["&auml;",228],["&awconint;",8755],["&awint;",10769],["&bNot;",10989],["&backcong;",8780],["&backepsilon;",1014],["&backprime;",8245],["&backsim;",8765],["&backsimeq;",8909],["&barvee;",8893],["&bcong;",8780],["&bdquo;",8222],["&becaus;",8757],["&because;",8757],["&bemptyv;",10672],["&bepsi;",1014],["&bernou;",8492],["&beta;",946],["&beth;",8502],["&between;",8812],["&bigcap;",8898],["&bigcup;",8899],["&bigodot;",10752],["&bigoplus;",10753],["&bigotimes;",10754],["&bigsqcup;",10758],["&biguplus;",10756],["&bigvee;",8897],["&bigwedge;",8896],["&blacklozenge;",10731],["&bopf;",120147],["&bot;",8869],["&bottom;",8869],["&bowtie;",8904],["&boxbox;",10697],["&boxminus;",8863],["&boxplus;",8862],["&boxtimes;",8864],["&bprime;",8245],["&brvbar;",166],["&bsemi;",8271],["&bsim;",8765],["&bsime;",8909],["&bsol;",92],["&bsolb;",10693],["&bsolhsub;",10184],["&bull;",8226],["&bullet;",8226],["&bump;",8782],["&bumpE;",10926],["&bumpe;",8783],["&bumpeq;",8783],["&cacute;",263],["&cap;",8745],["&capand;",10820],["&capbrcup;",10825],["&capcap;",10827],["&capcup;",10823],["&capdot;",10816],["&caret;",8257],["&ccaps;",10829],["&ccaron;",269],["&ccedil;",231],["&ccirc;",265],["&ccups;",10828],["&ccupssm;",10832],["&cdot;",267],["&cedil;",184],["&cemptyv;",10674],["&cent;",162],["&centerdot;",183],["&chi;",967],["&cirE;",10691],["&circeq;",8791],["&circlearrowleft;",8634],["&circlearrowright;",8635],["&circledR;",174],["&circledast;",8859],["&circledcirc;",8858],["&circleddash;",8861],["&cire;",8791],["&cirfnint;",10768],["&cirmid;",10991],["&cirscir;",10690],["&colon;",58],["&colone;",8788],["&coloneq;",8788],["&comma;",44],["&commat;",64],["&comp;",8705],["&compfn;",8728],["&complement;",8705],["&complexes;",8450],["&cong;",8773],["&congdot;",10861],["&conint;",8750],["&copf;",120148],["&coprod;",8720],["&copy;",169],["&copysr;",8471],["&crarr;",8629],["&csub;",10959],["&csube;",10961],["&csup;",10960],["&csupe;",10962],["&ctdot;",8943],["&cuepr;",8926],["&cuesc;",8927],["&cularr;",8630],["&cup;",8746],["&cupbrcap;",10824],["&cupcap;",10822],["&cupcup;",10826],["&cupdot;",8845],["&cupor;",10821],["&curarr;",8631],["&curlyeqprec;",8926],["&curlyeqsucc;",8927],["&curlyvee;",8910],["&curlywedge;",8911],["&curren;",164],["&curvearrowleft;",8630],["&curvearrowright;",8631],["&cuvee;",8910],["&cuwed;",8911],["&cwconint;",8754],["&cwint;",8753],["&dArr;",8659],["&dagger;",8224],["&daleth;",8504],["&darr;",8595],["&dash;",8208],["&dashv;",8867],["&dcaron;",271],["&dd;",8518],["&ddagger;",8225],["&ddarr;",8650],["&ddotseq;",10871],["&deg;",176],["&delta;",948],["&demptyv;",10673],["&dharl;",8643],["&dharr;",8642],["&diam;",8900],["&diamond;",8900],["&die;",168],["&digamma;",989],["&disin;",8946],["&div;",247],["&divide;",247],["&divideontimes;",8903],["&divonx;",8903],["&dollar;",36],["&dopf;",120149],["&doteq;",8784],["&doteqdot;",8785],["&dotminus;",8760],["&dotplus;",8724],["&dotsquare;",8865],["&downarrow;",8595],["&downdownarrows;",8650],["&downharpoonleft;",8643],["&downharpoonright;",8642],["&dsol;",10742],["&dstrok;",273],["&dtdot;",8945],["&duarr;",8693],["&dwangle;",10662],["&eDDot;",10871],["&eDot;",8785],["&eacute;",233],["&easter;",10862],["&ecaron;",283],["&ecir;",8790],["&ecirc;",234],["&ecolon;",8789],["&edot;",279],["&ee;",8519],["&efDot;",8786],["&eg;",10906],["&egrave;",232],["&egs;",10902],["&egsdot;",10904],["&el;",10905],["&ell;",8467],["&els;",10901],["&elsdot;",10903],["&emacr;",275],["&empty;",8709],["&emptyset;",8709],["&emptyv;",8709],["&emsp13;",8196],["&emsp14;",8197],["&emsp;",8195],["&eng;",331],["&ensp;",8194],["&eogon;",281],["&eopf;",120150],["&epar;",8917],["&eparsl;",10723],["&eplus;",10865],["&epsi;",949],["&epsilon;",949],["&epsiv;",1013],["&eqcirc;",8790],["&eqcolon;",8789],["&eqsim;",8770],["&eqslantgtr;",10902],["&eqslantless;",10901],["&equals;",61],["&equest;",8799],["&equiv;",8801],["&equivDD;",10872],["&eqvparsl;",10725],["&erDot;",8787],["&escr;",8495],["&esdot;",8784],["&esim;",8770],["&eta;",951],["&eth;",240],["&euml;",235],["&euro;",8364],["&excl;",33],["&exist;",8707],["&expectation;",8496],["&exponentiale;",8519],["&fallingdotseq;",8786],["&ffilig;",64259],["&fflig;",64256],["&ffllig;",64260],["&filig;",64257],["&fllig;",64258],["&fnof;",402],["&fopf;",120151],["&forall;",8704],["&fork;",8916],["&forkv;",10969],["&fpartint;",10765],["&frac12;",189],["&frac14;",188],["&frac34;",190],["&frasl;",8260],["&gE;",8807],["&gEl;",10892],["&gacute;",501],["&gamma;",947],["&gammad;",989],["&gap;",10886],["&gbreve;",287],["&gcirc;",285],["&gdot;",289],["&ge;",8805],["&gel;",8923],["&geq;",8805],["&geqq;",8807],["&geqslant;",10878],["&ges;",10878],["&gescc;",10921],["&gesdot;",10880],["&gesdoto;",10882],["&gesdotol;",10884],["&gesles;",10900],["&gg;",8811],["&ggg;",8921],["&gimel;",8503],["&gl;",8823],["&glE;",10898],["&gla;",10917],["&glj;",10916],["&gnE;",8809],["&gnap;",10890],["&gnapprox;",10890],["&gne;",10888],["&gneq;",10888],["&gneqq;",8809],["&gnsim;",8935],["&gopf;",120152],["&grave;",96],["&gscr;",8458],["&gsim;",8819],["&gsime;",10894],["&gsiml;",10896],["&gt;",62],["&gtcc;",10919],["&gtcir;",10874],["&gtdot;",8919],["&gtlPar;",10645],["&gtquest;",10876],["&gtrapprox;",10886],["&gtrdot;",8919],["&gtreqless;",8923],["&gtreqqless;",10892],["&gtrless;",8823],["&gtrsim;",8819],["&hArr;",8660],["&hairsp;",8202],["&half;",189],["&hamilt;",8459],["&harr;",8596],["&harrw;",8621],["&hbar;",8463],["&hcirc;",293],["&hellip;",8230],["&hercon;",8889],["&hoarr;",8703],["&homtht;",8763],["&hookleftarrow;",8617],["&hookrightarrow;",8618],["&hopf;",120153],["&horbar;",8213],["&hslash;",8463],["&hstrok;",295],["&hybull;",8259],["&hyphen;",8208],["&iacute;",237],["&icirc;",238],["&iexcl;",161],["&iff;",8660],["&igrave;",236],["&ii;",8520],["&iiiint;",10764],["&iiint;",8749],["&iinfin;",10716],["&iiota;",8489],["&ijlig;",307],["&imacr;",299],["&image;",8465],["&imagline;",8464],["&imagpart;",8465],["&imath;",305],["&imof;",8887],["&imped;",437],["&in;",8712],["&incare;",8453],["&infin;",8734],["&infintie;",10717],["&inodot;",305],["&int;",8747],["&intcal;",8890],["&integers;",8484],["&intercal;",8890],["&intlarhk;",10775],["&intprod;",10812],["&iogon;",303],["&iopf;",120154],["&iota;",953],["&iprod;",10812],["&iquest;",191],["&isin;",8712],["&isinE;",8953],["&isindot;",8949],["&isins;",8948],["&isinsv;",8947],["&isinv;",8712],["&itilde;",297],["&iuml;",239],["&jcirc;",309],["&jmath;",567],["&jopf;",120155],["&kappa;",954],["&kappav;",1008],["&kcedil;",311],["&kgreen;",312],["&kopf;",120156],["&lAarr;",8666],["&lArr;",8656],["&lE;",8806],["&lEg;",10891],["&lacute;",314],["&laemptyv;",10676],["&lagran;",8466],["&lambda;",955],["&lang;",10216],["&langd;",10641],["&langle;",10216],["&lap;",10885],["&laquo;",171],["&larr;",8592],["&larrb;",8676],["&larrhk;",8617],["&larrlp;",8619],["&larrtl;",8610],["&lat;",10923],["&late;",10925],["&lbrace;",123],["&lbrack;",91],["&lbrke;",10635],["&lbrksld;",10639],["&lbrkslu;",10637],["&lcaron;",318],["&lcedil;",316],["&lcub;",123],["&ldquo;",8220],["&ldquor;",8222],["&ldsh;",8626],["&le;",8804],["&leftarrow;",8592],["&leftarrowtail;",8610],["&leftharpoondown;",8637],["&leftharpoonup;",8636],["&leftleftarrows;",8647],["&leftrightarrow;",8596],["&leftrightarrows;",8646],["&leftrightharpoons;",8651],["&leftrightsquigarrow;",8621],["&leftthreetimes;",8907],["&leg;",8922],["&leq;",8804],["&leqq;",8806],["&leqslant;",10877],["&les;",10877],["&lescc;",10920],["&lesdot;",10879],["&lesdoto;",10881],["&lesdotor;",10883],["&lesges;",10899],["&lessapprox;",10885],["&lessdot;",8918],["&lesseqgtr;",8922],["&lesseqqgtr;",10891],["&lessgtr;",8822],["&lesssim;",8818],["&lg;",8822],["&lgE;",10897],["&lhard;",8637],["&lharu;",8636],["&ll;",8810],["&llarr;",8647],["&lmidot;",320],["&lnE;",8808],["&lnap;",10889],["&lnapprox;",10889],["&lne;",10887],["&lneq;",10887],["&lneqq;",8808],["&lnsim;",8934],["&loang;",10220],["&loarr;",8701],["&lobrk;",10214],["&looparrowleft;",8619],["&looparrowright;",8620],["&lopar;",10629],["&lopf;",120157],["&loplus;",10797],["&lotimes;",10804],["&lowast;",8727],["&lowbar;",95],["&lozf;",10731],["&lpar;",40],["&lparlt;",10643],["&lrarr;",8646],["&lrhar;",8651],["&lrtri;",8895],["&lsaquo;",8249],["&lsh;",8624],["&lsim;",8818],["&lsime;",10893],["&lsimg;",10895],["&lsqb;",91],["&lsquo;",8216],["&lsquor;",8218],["&lstrok;",322],["&lt;",60],["&ltcc;",10918],["&ltcir;",10873],["&ltdot;",8918],["&lthree;",8907],["&ltimes;",8905],["&ltquest;",10875],["&ltrPar;",10646],["&ltrie;",8884],["&mDDot;",8762],["&macr;",175],["&map;",8614],["&mapsto;",8614],["&mapstodown;",8615],["&mapstoleft;",8612],["&mapstoup;",8613],["&mcomma;",10793],["&mdash;",8212],["&measuredangle;",8737],["&mho;",8487],["&micro;",181],["&mid;",8739],["&midast;",42],["&midcir;",10992],["&middot;",183],["&minus;",8722],["&minusb;",8863],["&minusd;",8760],["&minusdu;",10794],["&mlcp;",10971],["&mldr;",8230],["&mnplus;",8723],["&models;",8871],["&mopf;",120158],["&mp;",8723],["&mstpos;",8766],["&mu;",956],["&multimap;",8888],["&mumap;",8888],["&nLeftarrow;",8653],["&nLeftrightarrow;",8654],["&nRightarrow;",8655],["&nVDash;",8879],["&nVdash;",8878],["&nabla;",8711],["&nacute;",324],["&nap;",8777],["&napos;",329],["&napprox;",8777],["&naturals;",8469],["&nbsp;",160],["&ncap;",10819],["&ncaron;",328],["&ncedil;",326],["&ncong;",8775],["&ncup;",10818],["&ndash;",8211],["&ne;",8800],["&neArr;",8663],["&nearr;",8599],["&nearrow;",8599],["&nequiv;",8802],["&nexist;",8708],["&nexists;",8708],["&nge;",8817],["&ngeq;",8817],["&ngsim;",8821],["&ngt;",8815],["&ngtr;",8815],["&nhArr;",8654],["&nharr;",8622],["&nhpar;",10994],["&ni;",8715],["&nis;",8956],["&nisd;",8954],["&niv;",8715],["&nlArr;",8653],["&nlarr;",8602],["&nldr;",8229],["&nle;",8816],["&nleftarrow;",8602],["&nleftrightarrow;",8622],["&nleq;",8816],["&nless;",8814],["&nlsim;",8820],["&nlt;",8814],["&nltri;",8938],["&nltrie;",8940],["&nmid;",8740],["&nopf;",120159],["&not;",172],["&notin;",8713],["&notinva;",8713],["&notinvb;",8951],["&notinvc;",8950],["&notni;",8716],["&notniva;",8716],["&notnivb;",8958],["&notnivc;",8957],["&npar;",8742],["&nparallel;",8742],["&npolint;",10772],["&npr;",8832],["&nprcue;",8928],["&nprec;",8832],["&nrArr;",8655],["&nrarr;",8603],["&nrightarrow;",8603],["&nrtri;",8939],["&nrtrie;",8941],["&nsc;",8833],["&nsccue;",8929],["&nshortmid;",8740],["&nshortparallel;",8742],["&nsim;",8769],["&nsime;",8772],["&nsimeq;",8772],["&nsmid;",8740],["&nspar;",8742],["&nsqsube;",8930],["&nsqsupe;",8931],["&nsub;",8836],["&nsube;",8840],["&nsubseteq;",8840],["&nsucc;",8833],["&nsup;",8837],["&nsupe;",8841],["&nsupseteq;",8841],["&ntgl;",8825],["&ntilde;",241],["&ntlg;",8824],["&ntriangleleft;",8938],["&ntrianglelefteq;",8940],["&ntriangleright;",8939],["&ntrianglerighteq;",8941],["&nu;",957],["&num;",35],["&numero;",8470],["&numsp;",8199],["&nvDash;",8877],["&nvdash;",8876],["&nvinfin;",10718],["&nwArr;",8662],["&nwarr;",8598],["&nwarrow;",8598],["&oacute;",243],["&oast;",8859],["&ocir;",8858],["&ocirc;",244],["&odash;",8861],["&odblac;",337],["&odiv;",10808],["&odot;",8857],["&odsold;",10684],["&oelig;",339],["&ofcir;",10687],["&ograve;",242],["&ogt;",10689],["&ohbar;",10677],["&ohm;",937],["&oint;",8750],["&olarr;",8634],["&olcir;",10686],["&olcross;",10683],["&oline;",8254],["&olt;",10688],["&omacr;",333],["&omega;",969],["&omicron;",959],["&omid;",10678],["&ominus;",8854],["&oopf;",120160],["&opar;",10679],["&operp;",10681],["&oplus;",8853],["&or;",8744],["&orarr;",8635],["&ord;",10845],["&order;",8500],["&orderof;",8500],["&ordf;",170],["&ordm;",186],["&origof;",8886],["&oror;",10838],["&orslope;",10839],["&orv;",10843],["&oscr;",8500],["&oslash;",248],["&osol;",8856],["&otilde;",245],["&otimes;",8855],["&otimesas;",10806],["&ouml;",246],["&par;",8741],["&para;",182],["&parallel;",8741],["&parsim;",10995],["&parsl;",11005],["&part;",8706],["&percnt;",37],["&period;",46],["&permil;",8240],["&perp;",8869],["&pertenk;",8241],["&phi;",966],["&phiv;",981],["&phmmat;",8499],["&pi;",960],["&pitchfork;",8916],["&piv;",982],["&planck;",8463],["&planckh;",8462],["&plankv;",8463],["&plus;",43],["&plusacir;",10787],["&plusb;",8862],["&pluscir;",10786],["&plusdo;",8724],["&plusdu;",10789],["&pluse;",10866],["&plusmn;",177],["&plussim;",10790],["&plustwo;",10791],["&pm;",177],["&pointint;",10773],["&popf;",120161],["&pound;",163],["&pr;",8826],["&prE;",10931],["&prap;",10935],["&prcue;",8828],["&pre;",10927],["&prec;",8826],["&precapprox;",10935],["&preccurlyeq;",8828],["&preceq;",10927],["&precnapprox;",10937],["&precneqq;",10933],["&precnsim;",8936],["&precsim;",8830],["&prime;",8242],["&primes;",8473],["&prnE;",10933],["&prnap;",10937],["&prnsim;",8936],["&prod;",8719],["&prop;",8733],["&propto;",8733],["&prsim;",8830],["&prurel;",8880],["&psi;",968],["&puncsp;",8200],["&qint;",10764],["&qopf;",120162],["&qprime;",8279],["&quaternions;",8461],["&quatint;",10774],["&quest;",63],["&questeq;",8799],["&quot;",34],["&rAarr;",8667],["&rArr;",8658],["&racute;",341],["&radic;",8730],["&raemptyv;",10675],["&rang;",10217],["&rangd;",10642],["&range;",10661],["&rangle;",10217],["&raquo;",187],["&rarr;",8594],["&rarrb;",8677],["&rarrhk;",8618],["&rarrlp;",8620],["&rarrtl;",8611],["&rarrw;",8605],["&ratio;",8758],["&rationals;",8474],["&rbrace;",125],["&rbrack;",93],["&rbrke;",10636],["&rbrksld;",10638],["&rbrkslu;",10640],["&rcaron;",345],["&rcedil;",343],["&rcub;",125],["&rdquo;",8221],["&rdquor;",8221],["&rdsh;",8627],["&real;",8476],["&realine;",8475],["&realpart;",8476],["&reals;",8477],["&reg;",174],["&rhard;",8641],["&rharu;",8640],["&rho;",961],["&rhov;",1009],["&rightarrow;",8594],["&rightarrowtail;",8611],["&rightharpoondown;",8641],["&rightharpoonup;",8640],["&rightleftarrows;",8644],["&rightleftharpoons;",8652],["&rightrightarrows;",8649],["&rightsquigarrow;",8605],["&rightthreetimes;",8908],["&risingdotseq;",8787],["&rlarr;",8644],["&rlhar;",8652],["&rnmid;",10990],["&roang;",10221],["&roarr;",8702],["&robrk;",10215],["&ropar;",10630],["&ropf;",120163],["&roplus;",10798],["&rotimes;",10805],["&rpar;",41],["&rpargt;",10644],["&rppolint;",10770],["&rrarr;",8649],["&rsaquo;",8250],["&rsh;",8625],["&rsqb;",93],["&rsquo;",8217],["&rsquor;",8217],["&rthree;",8908],["&rtimes;",8906],["&rtrie;",8885],["&rtriltri;",10702],["&rx;",8478],["&sacute;",347],["&sbquo;",8218],["&sc;",8827],["&scE;",10932],["&scap;",10936],["&scaron;",353],["&sccue;",8829],["&sce;",10928],["&scedil;",351],["&scirc;",349],["&scnE;",10934],["&scnap;",10938],["&scnsim;",8937],["&scpolint;",10771],["&scsim;",8831],["&sdot;",8901],["&sdotb;",8865],["&sdote;",10854],["&seArr;",8664],["&searr;",8600],["&searrow;",8600],["&sect;",167],["&semi;",59],["&setminus;",8726],["&setmn;",8726],["&shortmid;",8739],["&shortparallel;",8741],["&sigma;",963],["&sigmaf;",962],["&sigmav;",962],["&sim;",8764],["&simdot;",10858],["&sime;",8771],["&simeq;",8771],["&simg;",10910],["&simgE;",10912],["&siml;",10909],["&simlE;",10911],["&simne;",8774],["&simplus;",10788],["&slarr;",8592],["&smallsetminus;",8726],["&smashp;",10803],["&smeparsl;",10724],["&smid;",8739],["&smt;",10922],["&smte;",10924],["&sol;",47],["&solb;",10692],["&sopf;",120164],["&spar;",8741],["&sqcap;",8851],["&sqcup;",8852],["&sqsub;",8847],["&sqsube;",8849],["&sqsubset;",8847],["&sqsubseteq;",8849],["&sqsup;",8848],["&sqsupe;",8850],["&sqsupset;",8848],["&sqsupseteq;",8850],["&srarr;",8594],["&ssetmn;",8726],["&sstarf;",8902],["&straightepsilon;",1013],["&straightphi;",981],["&strns;",175],["&sub;",8834],["&subE;",10949],["&subdot;",10941],["&sube;",8838],["&subedot;",10947],["&submult;",10945],["&subnE;",10955],["&subne;",8842],["&subplus;",10943],["&subset;",8834],["&subseteq;",8838],["&subseteqq;",10949],["&subsetneq;",8842],["&subsetneqq;",10955],["&subsim;",10951],["&subsub;",10965],["&subsup;",10963],["&succ;",8827],["&succapprox;",10936],["&succcurlyeq;",8829],["&succeq;",10928],["&succnapprox;",10938],["&succneqq;",10934],["&succnsim;",8937],["&succsim;",8831],["&sum;",8721],["&sup1;",185],["&sup2;",178],["&sup3;",179],["&sup;",8835],["&supE;",10950],["&supdot;",10942],["&supdsub;",10968],["&supe;",8839],["&supedot;",10948],["&suphsol;",10185],["&suphsub;",10967],["&supmult;",10946],["&supnE;",10956],["&supne;",8843],["&supplus;",10944],["&supset;",8835],["&supseteq;",8839],["&supseteqq;",10950],["&supsetneq;",8843],["&supsetneqq;",10956],["&supsim;",10952],["&supsub;",10964],["&supsup;",10966],["&swArr;",8665],["&swarr;",8601],["&swarrow;",8601],["&szlig;",223],["&tau;",964],["&tcaron;",357],["&tcedil;",355],["&there4;",8756],["&therefore;",8756],["&theta;",952],["&thetasym;",977],["&thetav;",977],["&thickapprox;",8776],["&thicksim;",8764],["&thinsp;",8201],["&thkap;",8776],["&thksim;",8764],["&thorn;",254],["&times;",215],["&timesb;",8864],["&timesbar;",10801],["&timesd;",10800],["&tint;",8749],["&top;",8868],["&topcir;",10993],["&topf;",120165],["&topfork;",10970],["&tprime;",8244],["&trade;",8482],["&trianglelefteq;",8884],["&triangleq;",8796],["&trianglerighteq;",8885],["&trie;",8796],["&triminus;",10810],["&triplus;",10809],["&trisb;",10701],["&tritime;",10811],["&tstrok;",359],["&twixt;",8812],["&twoheadleftarrow;",8606],["&twoheadrightarrow;",8608],["&uArr;",8657],["&uacute;",250],["&uarr;",8593],["&ubreve;",365],["&ucirc;",251],["&udarr;",8645],["&udblac;",369],["&ugrave;",249],["&uharl;",8639],["&uharr;",8638],["&umacr;",363],["&uml;",168],["&uogon;",371],["&uopf;",120166],["&uparrow;",8593],["&updownarrow;",8597],["&upharpoonleft;",8639],["&upharpoonright;",8638],["&uplus;",8846],["&upsi;",965],["&upsih;",978],["&upsilon;",965],["&upuparrows;",8648],["&uring;",367],["&utdot;",8944],["&utilde;",361],["&uuarr;",8648],["&uuml;",252],["&uwangle;",10663],["&vArr;",8661],["&vBar;",10984],["&vBarv;",10985],["&vDash;",8872],["&vangrt;",10652],["&varepsilon;",1013],["&varkappa;",1008],["&varnothing;",8709],["&varphi;",981],["&varpi;",982],["&varpropto;",8733],["&varr;",8597],["&varrho;",1009],["&varsigma;",962],["&vartheta;",977],["&vartriangleleft;",8882],["&vartriangleright;",8883],["&vdash;",8866],["&vee;",8744],["&veebar;",8891],["&veeeq;",8794],["&vellip;",8942],["&verbar;",124],["&vert;",124],["&vltri;",8882],["&vopf;",120167],["&vprop;",8733],["&vrtri;",8883],["&vzigzag;",10650],["&wcirc;",373],["&wedbar;",10847],["&wedge;",8743],["&wedgeq;",8793],["&weierp;",8472],["&wopf;",120168],["&wp;",8472],["&wr;",8768],["&wreath;",8768],["&xcap;",8898],["&xcup;",8899],["&xi;",958],["&xnis;",8955],["&xodot;",10752],["&xopf;",120169],["&xoplus;",10753],["&xotime;",10754],["&xsqcup;",10758],["&xuplus;",10756],["&xvee;",8897],["&xwedge;",8896],["&yacute;",253],["&ycirc;",375],["&yen;",165],["&yopf;",120170],["&yuml;",255],["&zacute;",378],["&zcaron;",382],["&zdot;",380],["&zeetrf;",8488],["&zeta;",950],["&zigrarr;",8669],["&zopf;",120171]]);
+  const HTML_CARTOUCHE_PREFERRED = new Map([[8766,"&ac;"],[8776,"&ap;"],[8518,"&dd;"],[8519,"&ee;"],[10906,"&eg;"],[10905,"&el;"],[8807,"&gE;"],[8805,"&ge;"],[8811,"&gg;"],[8823,"&gl;"],[62,"&gt;"],[8520,"&ii;"],[8712,"&in;"],[8806,"&lE;"],[8804,"&le;"],[8822,"&lg;"],[8810,"&ll;"],[60,"&lt;"],[8723,"&mp;"],[956,"&mu;"],[8800,"&ne;"],[8715,"&ni;"],[957,"&nu;"],[8744,"&or;"],[960,"&pi;"],[177,"&pm;"],[8826,"&pr;"],[8478,"&rx;"],[8827,"&sc;"],[8472,"&wp;"],[8768,"&wr;"],[958,"&xi;"],[8517,"&DD;"],[8921,"&Gg;"],[8465,"&Im;"],[8920,"&Ll;"],[924,"&Mu;"],[925,"&Nu;"],[10836,"&Or;"],[928,"&Pi;"],[10939,"&Pr;"],[8476,"&Re;"],[10940,"&Sc;"],[926,"&Xi;"],[8767,"&acd;"],[38,"&amp;"],[8743,"&and;"],[8736,"&ang;"],[10864,"&apE;"],[8778,"&ape;"],[42,"&ast;"],[8869,"&bot;"],[8745,"&cap;"],[967,"&chi;"],[8746,"&cup;"],[176,"&deg;"],[168,"&die;"],[247,"&div;"],[10902,"&egs;"],[8467,"&ell;"],[10901,"&els;"],[331,"&eng;"],[951,"&eta;"],[240,"&eth;"],[10892,"&gEl;"],[10886,"&gap;"],[8923,"&gel;"],[10878,"&ges;"],[10898,"&glE;"],[10917,"&gla;"],[10916,"&glj;"],[8809,"&gnE;"],[10888,"&gne;"],[8660,"&iff;"],[8747,"&int;"],[10891,"&lEg;"],[10885,"&lap;"],[10923,"&lat;"],[8922,"&leg;"],[10877,"&les;"],[10897,"&lgE;"],[8808,"&lnE;"],[10887,"&lne;"],[8624,"&lsh;"],[8614,"&map;"],[8487,"&mho;"],[8739,"&mid;"],[8777,"&nap;"],[8817,"&nge;"],[8815,"&ngt;"],[8956,"&nis;"],[8816,"&nle;"],[8814,"&nlt;"],[172,"&not;"],[8832,"&npr;"],[8833,"&nsc;"],[35,"&num;"],[10689,"&ogt;"],[937,"&Omega;"],[10688,"&olt;"],[10845,"&ord;"],[10843,"&orv;"],[8741,"&par;"],[966,"&phi;"],[982,"&piv;"],[10931,"&prE;"],[10927,"&pre;"],[968,"&psi;"],[174,"&reg;"],[961,"&rho;"],[8625,"&rsh;"],[10932,"&scE;"],[10928,"&sce;"],[8764,"&sim;"],[10922,"&smt;"],[47,"&sol;"],[8834,"&sub;"],[8721,"&sum;"],[8835,"&sup;"],[964,"&tau;"],[8868,"&top;"],[165,"&yen;"],[10835,"&And;"],[8914,"&Cap;"],[8493,"&Cfr;"],[935,"&Chi;"],[8915,"&Cup;"],[8711,"&Del;"],[330,"&ENG;"],[208,"&ETH;"],[919,"&Eta;"],[94,"&Hat;"],[8460,"&Hfr;"],[8748,"&Int;"],[10988,"&Not;"],[934,"&Phi;"],[936,"&Psi;"],[929,"&Rho;"],[8912,"&Sub;"],[8913,"&Sup;"],[932,"&Tau;"],[8897,"&Vee;"],[8488,"&Zfr;"],[10844,"&andd;"],[10842,"&andv;"],[10660,"&ange;"],[120146,"&aopf;"],[8779,"&apid;"],[39,"&apos;"],[228,"&auml;"],[10989,"&bNot;"],[946,"&beta;"],[8502,"&beth;"],[120147,"&bopf;"],[8765,"&bsim;"],[92,"&bsol;"],[8226,"&bull;"],[8782,"&bump;"],[267,"&cdot;"],[162,"&cent;"],[10691,"&cirE;"],[8791,"&cire;"],[8705,"&comp;"],[8773,"&cong;"],[120148,"&copf;"],[169,"&copy;"],[10959,"&csub;"],[10960,"&csup;"],[8659,"&dArr;"],[8595,"&darr;"],[8208,"&dash;"],[8900,"&diam;"],[120149,"&dopf;"],[10742,"&dsol;"],[8785,"&eDot;"],[8790,"&ecir;"],[279,"&edot;"],[8195,"&emsp;"],[8194,"&ensp;"],[120150,"&eopf;"],[8917,"&epar;"],[949,"&epsilon;"],[8495,"&escr;"],[8770,"&esim;"],[235,"&euml;"],[8364,"&euro;"],[33,"&excl;"],[402,"&fnof;"],[120151,"&fopf;"],[8916,"&fork;"],[289,"&gdot;"],[10890,"&gnap;"],[120152,"&gopf;"],[8458,"&gscr;"],[8819,"&gsim;"],[10919,"&gtcc;"],[189,"&half;"],[8596,"&harr;"],[8463,"&hbar;"],[120153,"&hopf;"],[8887,"&imof;"],[120154,"&iopf;"],[953,"&iota;"],[239,"&iuml;"],[120155,"&jopf;"],[120156,"&kopf;"],[8656,"&lArr;"],[10216,"&lang;"],[8592,"&larr;"],[10925,"&late;"],[123,"&lcub;"],[8626,"&ldsh;"],[10889,"&lnap;"],[120157,"&lopf;"],[10731,"&lozf;"],[40,"&lpar;"],[8818,"&lsim;"],[91,"&lsqb;"],[10918,"&ltcc;"],[175,"&macr;"],[10971,"&mlcp;"],[8230,"&mldr;"],[120158,"&mopf;"],[160,"&nbsp;"],[10819,"&ncap;"],[10818,"&ncup;"],[8954,"&nisd;"],[8229,"&nldr;"],[8740,"&nmid;"],[120159,"&nopf;"],[8742,"&npar;"],[8769,"&nsim;"],[8836,"&nsub;"],[8837,"&nsup;"],[8825,"&ntgl;"],[8824,"&ntlg;"],[8859,"&oast;"],[8858,"&ocir;"],[10808,"&odiv;"],[8857,"&odot;"],[8750,"&oint;"],[10678,"&omid;"],[120160,"&oopf;"],[10679,"&opar;"],[170,"&ordf;"],[186,"&ordm;"],[10838,"&oror;"],[8500,"&oscr;"],[8856,"&osol;"],[246,"&ouml;"],[182,"&para;"],[8706,"&part;"],[981,"&phiv;"],[43,"&plus;"],[120161,"&popf;"],[10935,"&prap;"],[10933,"&prnE;"],[8719,"&prod;"],[8733,"&prop;"],[10764,"&qint;"],[120162,"&qopf;"],[34,"&quot;"],[8658,"&rArr;"],[10217,"&rang;"],[8594,"&rarr;"],[125,"&rcub;"],[8627,"&rdsh;"],[1009,"&rhov;"],[120163,"&ropf;"],[41,"&rpar;"],[93,"&rsqb;"],[10936,"&scap;"],[10934,"&scnE;"],[8901,"&sdot;"],[167,"&sect;"],[59,"&semi;"],[8771,"&sime;"],[10910,"&simg;"],[10909,"&siml;"],[10924,"&smte;"],[10692,"&solb;"],[120164,"&sopf;"],[10949,"&subE;"],[8838,"&sube;"],[185,"&sup1;"],[178,"&sup2;"],[179,"&sup3;"],[10950,"&supE;"],[8839,"&supe;"],[8749,"&tint;"],[120165,"&topf;"],[8796,"&trie;"],[8657,"&uArr;"],[8593,"&uarr;"],[120166,"&uopf;"],[965,"&upsilon;"],[252,"&uuml;"],[8661,"&vArr;"],[10984,"&vBar;"],[8597,"&varr;"],[124,"&vert;"],[120167,"&vopf;"],[120168,"&wopf;"],[8898,"&xcap;"],[8899,"&xcup;"],[8955,"&xnis;"],[120169,"&xopf;"],[120170,"&yopf;"],[255,"&yuml;"],[380,"&zdot;"],[950,"&zeta;"],[120171,"&zopf;"],[120120,"&Aopf;"],[196,"&Auml;"],[10983,"&Barv;"],[914,"&Beta;"],[120121,"&Bopf;"],[8492,"&Bscr;"],[266,"&Cdot;"],[8450,"&Copf;"],[8609,"&Darr;"],[120123,"&Dopf;"],[278,"&Edot;"],[120124,"&Eopf;"],[8496,"&Escr;"],[10867,"&Esim;"],[203,"&Euml;"],[120125,"&Fopf;"],[8497,"&Fscr;"],[288,"&Gdot;"],[120126,"&Gopf;"],[8461,"&Hopf;"],[8459,"&Hscr;"],[304,"&Idot;"],[120128,"&Iopf;"],[921,"&Iota;"],[8464,"&Iscr;"],[207,"&Iuml;"],[120129,"&Jopf;"],[120130,"&Kopf;"],[10218,"&Lang;"],[8606,"&Larr;"],[120131,"&Lopf;"],[8466,"&Lscr;"],[120132,"&Mopf;"],[8499,"&Mscr;"],[8469,"&Nopf;"],[120134,"&Oopf;"],[214,"&Ouml;"],[8473,"&Popf;"],[8474,"&Qopf;"],[10219,"&Rang;"],[8608,"&Rarr;"],[8477,"&Ropf;"],[8475,"&Rscr;"],[120138,"&Sopf;"],[8730,"&Sqrt;"],[8902,"&Star;"],[120139,"&Topf;"],[8607,"&Uarr;"],[120140,"&Uopf;"],[978,"&Upsi;"],[220,"&Uuml;"],[10987,"&Vbar;"],[8214,"&Vert;"],[120141,"&Vopf;"],[120142,"&Wopf;"],[120143,"&Xopf;"],[120144,"&Yopf;"],[376,"&Yuml;"],[379,"&Zdot;"],[918,"&Zeta;"],[8484,"&Zopf;"],[226,"&acirc;"],[180,"&acute;"],[230,"&aelig;"],[8501,"&aleph;"],[945,"&alpha;"],[257,"&amacr;"],[10815,"&amalg;"],[8735,"&angrt;"],[197,"&Aring;"],[261,"&aogon;"],[229,"&aring;"],[10769,"&awint;"],[8780,"&bcong;"],[8222,"&bdquo;"],[1014,"&bepsi;"],[8271,"&bsemi;"],[8909,"&bsime;"],[10693,"&bsolb;"],[10926,"&bumpE;"],[8783,"&bumpe;"],[8257,"&caret;"],[10829,"&ccaps;"],[265,"&ccirc;"],[10828,"&ccups;"],[184,"&cedil;"],[58,"&colon;"],[44,"&comma;"],[8629,"&crarr;"],[10961,"&csube;"],[10962,"&csupe;"],[8943,"&ctdot;"],[8926,"&cuepr;"],[8927,"&cuesc;"],[10821,"&cupor;"],[8910,"&cuvee;"],[8911,"&cuwed;"],[8753,"&cwint;"],[8867,"&dashv;"],[8650,"&ddarr;"],[948,"&delta;"],[8643,"&dharl;"],[8642,"&dharr;"],[8946,"&disin;"],[8784,"&doteq;"],[8945,"&dtdot;"],[8693,"&duarr;"],[10871,"&eDDot;"],[234,"&ecirc;"],[8786,"&efDot;"],[275,"&emacr;"],[8709,"&empty;"],[281,"&eogon;"],[10865,"&eplus;"],[1013,"&epsiv;"],[8801,"&equiv;"],[8787,"&erDot;"],[8707,"&exist;"],[64256,"&fflig;"],[64257,"&filig;"],[64258,"&fllig;"],[10969,"&forkv;"],[8260,"&frasl;"],[947,"&gamma;"],[285,"&gcirc;"],[10921,"&gescc;"],[8503,"&gimel;"],[8935,"&gnsim;"],[96,"&grave;"],[10894,"&gsime;"],[10896,"&gsiml;"],[10874,"&gtcir;"],[8919,"&gtdot;"],[8621,"&harrw;"],[293,"&hcirc;"],[8703,"&hoarr;"],[238,"&icirc;"],[161,"&iexcl;"],[8489,"&iiota;"],[307,"&ijlig;"],[299,"&imacr;"],[305,"&imath;"],[437,"&imped;"],[8734,"&infin;"],[303,"&iogon;"],[10812,"&iprod;"],[8953,"&isinE;"],[8948,"&isins;"],[309,"&jcirc;"],[567,"&jmath;"],[954,"&kappa;"],[8666,"&lAarr;"],[10641,"&langd;"],[171,"&laquo;"],[8676,"&larrb;"],[10635,"&lbrke;"],[8220,"&ldquo;"],[10920,"&lescc;"],[8637,"&lhard;"],[8636,"&lharu;"],[8647,"&llarr;"],[8934,"&lnsim;"],[10220,"&loang;"],[8701,"&loarr;"],[10214,"&lobrk;"],[10629,"&lopar;"],[8646,"&lrarr;"],[8651,"&lrhar;"],[8895,"&lrtri;"],[10893,"&lsime;"],[10895,"&lsimg;"],[8216,"&lsquo;"],[10873,"&ltcir;"],[8918,"&ltdot;"],[8884,"&ltrie;"],[8762,"&mDDot;"],[8212,"&mdash;"],[181,"&micro;"],[8722,"&minus;"],[8888,"&mumap;"],[329,"&napos;"],[8775,"&ncong;"],[8211,"&ndash;"],[8663,"&neArr;"],[8599,"&nearr;"],[8821,"&ngsim;"],[8654,"&nhArr;"],[8622,"&nharr;"],[10994,"&nhpar;"],[8653,"&nlArr;"],[8602,"&nlarr;"],[8820,"&nlsim;"],[8938,"&nltri;"],[8713,"&notin;"],[8716,"&notni;"],[8655,"&nrArr;"],[8603,"&nrarr;"],[8939,"&nrtri;"],[8772,"&nsime;"],[8840,"&nsube;"],[8841,"&nsupe;"],[8199,"&numsp;"],[8662,"&nwArr;"],[8598,"&nwarr;"],[244,"&ocirc;"],[8861,"&odash;"],[339,"&oelig;"],[10687,"&ofcir;"],[10677,"&ohbar;"],[8634,"&olarr;"],[10686,"&olcir;"],[8254,"&oline;"],[333,"&omacr;"],[969,"&omega;"],[10681,"&operp;"],[8853,"&oplus;"],[8635,"&orarr;"],[11005,"&parsl;"],[8862,"&plusb;"],[10866,"&pluse;"],[163,"&pound;"],[8828,"&prcue;"],[8242,"&prime;"],[10937,"&prnap;"],[8830,"&prsim;"],[63,"&quest;"],[8667,"&rAarr;"],[10642,"&rangd;"],[10661,"&range;"],[187,"&raquo;"],[8677,"&rarrb;"],[8605,"&rarrw;"],[8758,"&ratio;"],[10636,"&rbrke;"],[8221,"&rdquo;"],[8641,"&rhard;"],[8640,"&rharu;"],[8644,"&rlarr;"],[8652,"&rlhar;"],[10990,"&rnmid;"],[10221,"&roang;"],[8702,"&roarr;"],[10215,"&robrk;"],[10630,"&ropar;"],[8649,"&rrarr;"],[8217,"&rsquo;"],[8885,"&rtrie;"],[8218,"&sbquo;"],[8829,"&sccue;"],[349,"&scirc;"],[10938,"&scnap;"],[8831,"&scsim;"],[8865,"&sdotb;"],[10854,"&sdote;"],[8664,"&seArr;"],[8600,"&searr;"],[8726,"&setmn;"],[963,"&sigma;"],[10912,"&simgE;"],[10911,"&simlE;"],[8774,"&simne;"],[8851,"&sqcap;"],[8852,"&sqcup;"],[8847,"&sqsub;"],[8848,"&sqsup;"],[10955,"&subnE;"],[8842,"&subne;"],[10956,"&supnE;"],[8843,"&supne;"],[8665,"&swArr;"],[8601,"&swarr;"],[223,"&szlig;"],[952,"&theta;"],[254,"&thorn;"],[215,"&times;"],[8482,"&trade;"],[10701,"&trisb;"],[8812,"&twixt;"],[251,"&ucirc;"],[8645,"&udarr;"],[8639,"&uharl;"],[8638,"&uharr;"],[363,"&umacr;"],[371,"&uogon;"],[8846,"&uplus;"],[367,"&uring;"],[8944,"&utdot;"],[8648,"&uuarr;"],[10985,"&vBarv;"],[8872,"&vDash;"],[8866,"&vdash;"],[8794,"&veeeq;"],[8882,"&vltri;"],[8883,"&vrtri;"],[373,"&wcirc;"],[10752,"&xodot;"],[375,"&ycirc;"],[198,"&AElig;"],[194,"&Acirc;"],[913,"&Alpha;"],[256,"&Amacr;"],[260,"&Aogon;"],[264,"&Ccirc;"],[8759,"&Colon;"],[10799,"&Cross;"],[10980,"&Dashv;"],[916,"&Delta;"],[202,"&Ecirc;"],[274,"&Emacr;"],[280,"&Eogon;"],[10869,"&Equal;"],[915,"&Gamma;"],[284,"&Gcirc;"],[292,"&Hcirc;"],[306,"&IJlig;"],[206,"&Icirc;"],[298,"&Imacr;"],[302,"&Iogon;"],[308,"&Jcirc;"],[922,"&Kappa;"],[338,"&OElig;"],[212,"&Ocirc;"],[332,"&Omacr;"],[8243,"&Prime;"],[348,"&Scirc;"],[931,"&Sigma;"],[222,"&THORN;"],[920,"&Theta;"],[219,"&Ucirc;"],[362,"&Umacr;"],[370,"&Uogon;"],[366,"&Uring;"],[8875,"&VDash;"],[8873,"&Vdash;"],[372,"&Wcirc;"],[8896,"&Wedge;"],[374,"&Ycirc;"],[225,"&aacute;"],[259,"&abreve;"],[224,"&agrave;"],[10837,"&andand;"],[8737,"&angmsd;"],[8738,"&angsph;"],[10863,"&apacir;"],[227,"&atilde;"],[8893,"&barvee;"],[8757,"&becaus;"],[8904,"&bowtie;"],[10697,"&boxbox;"],[8245,"&bprime;"],[166,"&brvbar;"],[263,"&cacute;"],[10820,"&capand;"],[10827,"&capcap;"],[10823,"&capcup;"],[10816,"&capdot;"],[269,"&ccaron;"],[231,"&ccedil;"],[10991,"&cirmid;"],[8788,"&colone;"],[64,"&commat;"],[8728,"&compfn;"],[8720,"&coprod;"],[8471,"&copysr;"],[8630,"&cularr;"],[10822,"&cupcap;"],[10826,"&cupcup;"],[8845,"&cupdot;"],[8631,"&curarr;"],[164,"&curren;"],[8224,"&dagger;"],[8504,"&daleth;"],[271,"&dcaron;"],[8903,"&divonx;"],[36,"&dollar;"],[273,"&dstrok;"],[233,"&eacute;"],[10862,"&easter;"],[283,"&ecaron;"],[8789,"&ecolon;"],[232,"&egrave;"],[10904,"&egsdot;"],[10903,"&elsdot;"],[8196,"&emsp13;"],[8197,"&emsp14;"],[10723,"&eparsl;"],[61,"&equals;"],[8799,"&equest;"],[64259,"&ffilig;"],[64260,"&ffllig;"],[8704,"&forall;"],[188,"&frac14;"],[190,"&frac34;"],[501,"&gacute;"],[989,"&gammad;"],[287,"&gbreve;"],[10880,"&gesdot;"],[10900,"&gesles;"],[10645,"&gtlPar;"],[8202,"&hairsp;"],[8889,"&hercon;"],[8763,"&homtht;"],[8213,"&horbar;"],[295,"&hstrok;"],[8259,"&hybull;"],[237,"&iacute;"],[236,"&igrave;"],[10716,"&iinfin;"],[8453,"&incare;"],[8890,"&intcal;"],[191,"&iquest;"],[8947,"&isinsv;"],[297,"&itilde;"],[1008,"&kappav;"],[311,"&kcedil;"],[312,"&kgreen;"],[314,"&lacute;"],[955,"&lambda;"],[8617,"&larrhk;"],[8619,"&larrlp;"],[8610,"&larrtl;"],[318,"&lcaron;"],[316,"&lcedil;"],[10879,"&lesdot;"],[10899,"&lesges;"],[320,"&lmidot;"],[10797,"&loplus;"],[8727,"&lowast;"],[95,"&lowbar;"],[10643,"&lparlt;"],[8249,"&lsaquo;"],[322,"&lstrok;"],[8907,"&lthree;"],[8905,"&ltimes;"],[10646,"&ltrPar;"],[10793,"&mcomma;"],[10992,"&midcir;"],[183,"&middot;"],[8863,"&minusb;"],[8760,"&minusd;"],[8871,"&models;"],[8879,"&nVDash;"],[8878,"&nVdash;"],[324,"&nacute;"],[328,"&ncaron;"],[326,"&ncedil;"],[8802,"&nequiv;"],[8708,"&nexist;"],[8940,"&nltrie;"],[8928,"&nprcue;"],[8941,"&nrtrie;"],[8929,"&nsccue;"],[241,"&ntilde;"],[8470,"&numero;"],[8877,"&nvDash;"],[8876,"&nvdash;"],[243,"&oacute;"],[337,"&odblac;"],[10684,"&odsold;"],[242,"&ograve;"],[8854,"&ominus;"],[8886,"&origof;"],[248,"&oslash;"],[245,"&otilde;"],[8855,"&otimes;"],[10995,"&parsim;"],[37,"&percnt;"],[46,"&period;"],[8240,"&permil;"],[8724,"&plusdo;"],[10789,"&plusdu;"],[8936,"&prnsim;"],[8880,"&prurel;"],[8200,"&puncsp;"],[8279,"&qprime;"],[341,"&racute;"],[8618,"&rarrhk;"],[8620,"&rarrlp;"],[8611,"&rarrtl;"],[345,"&rcaron;"],[343,"&rcedil;"],[10798,"&roplus;"],[10644,"&rpargt;"],[8250,"&rsaquo;"],[8908,"&rthree;"],[8906,"&rtimes;"],[347,"&sacute;"],[353,"&scaron;"],[351,"&scedil;"],[8937,"&scnsim;"],[962,"&sigmaf;"],[10858,"&simdot;"],[10803,"&smashp;"],[8849,"&sqsube;"],[8850,"&sqsupe;"],[10941,"&subdot;"],[10951,"&subsim;"],[10965,"&subsub;"],[10963,"&subsup;"],[10942,"&supdot;"],[10952,"&supsim;"],[10964,"&supsub;"],[10966,"&supsup;"],[357,"&tcaron;"],[355,"&tcedil;"],[8756,"&there4;"],[977,"&thetav;"],[8201,"&thinsp;"],[8864,"&timesb;"],[10800,"&timesd;"],[10993,"&topcir;"],[8244,"&tprime;"],[359,"&tstrok;"],[250,"&uacute;"],[365,"&ubreve;"],[369,"&udblac;"],[249,"&ugrave;"],[361,"&utilde;"],[10652,"&vangrt;"],[8891,"&veebar;"],[8942,"&vellip;"],[10847,"&wedbar;"],[8793,"&wedgeq;"],[10753,"&xoplus;"],[10754,"&xotime;"],[10758,"&xsqcup;"],[10756,"&xuplus;"],[253,"&yacute;"],[378,"&zacute;"],[382,"&zcaron;"],[193,"&Aacute;"],[258,"&Abreve;"],[192,"&Agrave;"],[195,"&Atilde;"],[262,"&Cacute;"],[268,"&Ccaron;"],[199,"&Ccedil;"],[10868,"&Colone;"],[8751,"&Conint;"],[8781,"&CupCap;"],[8225,"&Dagger;"],[270,"&Dcaron;"],[272,"&Dstrok;"],[201,"&Eacute;"],[282,"&Ecaron;"],[200,"&Egrave;"],[988,"&Gammad;"],[286,"&Gbreve;"],[290,"&Gcedil;"],[294,"&Hstrok;"],[205,"&Iacute;"],[204,"&Igrave;"],[296,"&Itilde;"],[310,"&Kcedil;"],[313,"&Lacute;"],[923,"&Lambda;"],[317,"&Lcaron;"],[315,"&Lcedil;"],[319,"&Lmidot;"],[321,"&Lstrok;"],[323,"&Nacute;"],[327,"&Ncaron;"],[325,"&Ncedil;"],[209,"&Ntilde;"],[211,"&Oacute;"],[336,"&Odblac;"],[210,"&Ograve;"],[216,"&Oslash;"],[213,"&Otilde;"],[10807,"&Otimes;"],[340,"&Racute;"],[344,"&Rcaron;"],[342,"&Rcedil;"],[346,"&Sacute;"],[352,"&Scaron;"],[350,"&Scedil;"],[356,"&Tcaron;"],[354,"&Tcedil;"],[358,"&Tstrok;"],[218,"&Uacute;"],[364,"&Ubreve;"],[368,"&Udblac;"],[217,"&Ugrave;"],[360,"&Utilde;"],[10982,"&Vdashl;"],[8874,"&Vvdash;"],[221,"&Yacute;"],[377,"&Zacute;"],[381,"&Zcaron;"],[8894,"&angrtvb;"],[10672,"&bemptyv;"],[10832,"&ccupssm;"],[10674,"&cemptyv;"],[10690,"&cirscir;"],[10861,"&congdot;"],[10673,"&demptyv;"],[10662,"&dwangle;"],[10872,"&equivDD;"],[10882,"&gesdoto;"],[10876,"&gtquest;"],[8949,"&isindot;"],[10639,"&lbrksld;"],[10637,"&lbrkslu;"],[10881,"&lesdoto;"],[10804,"&lotimes;"],[10875,"&ltquest;"],[10794,"&minusdu;"],[8951,"&notinvb;"],[8950,"&notinvc;"],[8958,"&notnivb;"],[8957,"&notnivc;"],[10772,"&npolint;"],[8930,"&nsqsube;"],[8931,"&nsqsupe;"],[10718,"&nvinfin;"],[10683,"&olcross;"],[959,"&omicron;"],[10839,"&orslope;"],[8241,"&pertenk;"],[8462,"&planckh;"],[10786,"&pluscir;"],[10790,"&plussim;"],[10791,"&plustwo;"],[10774,"&quatint;"],[10638,"&rbrksld;"],[10640,"&rbrkslu;"],[10805,"&rotimes;"],[10788,"&simplus;"],[10947,"&subedot;"],[10945,"&submult;"],[10943,"&subplus;"],[10968,"&supdsub;"],[10948,"&supedot;"],[10185,"&suphsol;"],[10967,"&suphsub;"],[10946,"&supmult;"],[10944,"&supplus;"],[10970,"&topfork;"],[10809,"&triplus;"],[10811,"&tritime;"],[10663,"&uwangle;"],[10650,"&vzigzag;"],[8669,"&zigrarr;"],[8752,"&Cconint;"],[917,"&Epsilon;"],[927,"&Omicron;"],[933,"&Upsilon;"],[10840,"&andslope;"],[10664,"&angmsdaa;"],[10665,"&angmsdab;"],[10666,"&angmsdac;"],[10667,"&angmsdad;"],[10668,"&angmsdae;"],[10669,"&angmsdaf;"],[10670,"&angmsdag;"],[10671,"&angmsdah;"],[10653,"&angrtvbd;"],[8755,"&awconint;"],[10184,"&bsolhsub;"],[10825,"&capbrcup;"],[10768,"&cirfnint;"],[10824,"&cupbrcap;"],[8754,"&cwconint;"],[10725,"&eqvparsl;"],[10765,"&fpartint;"],[10884,"&gesdotol;"],[10717,"&infintie;"],[10775,"&intlarhk;"],[10676,"&laemptyv;"],[10883,"&lesdotor;"],[8613,"&mapstoup;"],[10806,"&otimesas;"],[10787,"&plusacir;"],[10773,"&pointint;"],[10675,"&raemptyv;"],[10770,"&rppolint;"],[10702,"&rtriltri;"],[10771,"&scpolint;"],[10724,"&smeparsl;"],[10801,"&timesbar;"],[10810,"&triminus;"],[10913,"&LessLess;"],[8813,"&NotCupCap;"],[8615,"&mapstodown;"],[8612,"&mapstoleft;"],[8287,"&MediumSpace;"],[10740,"&RuleDelayed;"],[10914,"&GreaterGreater;"],[10703,"&LeftTriangleBar;"],[10704,"&RightTriangleBar;"]]);
+  function htmlReferenceAt(source, index) {
+    if (source[index] !== '&') return null;
+    const m = /^&[A-Za-z][A-Za-z0-9]*;/.exec(source.slice(index));
+    const cp = m && HTML_CARTOUCHE_REFERENCES.get(m[0]);
+    return cp == null ? null : { text:m[0], value:String.fromCodePoint(cp) };
+  }
+  function literalHtmlRenderText(ch, missing) {
+    const cp = ch.codePointAt(0);
+    // Leave ordinary ASCII literal artwork alone, except reserved syntax.
+    if (cp >= 32 && cp <= 126 && !'&"\\<>[]'.includes(ch)) return ch;
+    const name = HTML_CARTOUCHE_PREFERRED.get(cp);
+    if (name) return name;
+    missing.add(cp);
+    return ch; // Lossless fallback; never invent a numeric reference or alias.
+  }
+  const MIXED_QUOTE_RE = /^["“”]$/u;
+  const CURRENCY_HEAD_RE = /^\p{Sc}$/u;
+  function readMixedLiteral(source, start = 0) {
+    if (!MIXED_QUOTE_RE.test(source[start] || '')) return null;
+    let value = '', valid = true; const tokens = [];
+    for (let i = start + 1; i < source.length; i++) {
+      const ch = source[i];
+      if (ch === '\\') {
+        const next = source[i + 1];
+        if (next === '\\' || MIXED_QUOTE_RE.test(next || '')) {
+          const decoded = next === '\\' ? '\\' : '"';
+          tokens.push({text:source.slice(i,i+2),value:decoded}); value += decoded; i++; continue;
+        }
+        valid = false; tokens.push({text:ch,value:ch}); value += ch; continue;
+      }
+      if (MIXED_QUOTE_RE.test(ch)) return { value, end: i + 1, valid, tokens,
+        head: quoteLiteralHead(value) };
+      if (/[\r\n]/.test(ch)) return null;
+      const ref = htmlReferenceAt(source,i);
+      if (ref) { tokens.push(ref); value += ref.value; i += ref.text.length-1; continue; }
+      const scalar = String.fromCodePoint(source.codePointAt(i));
+      tokens.push({text:scalar,value:scalar}); value += scalar; i += scalar.length-1;
+    }
+    return null;
+  }
+  function quoteLiteralHead(value) {
+    // Preserve decoded Unicode except where it would be reinterpreted as syntax.
+    // In particular a literal &Omega; must round-trip without recursive decoding.
+    const text = String(value); let out = '"';
+    for (let i=0;i<text.length;) {
+      const ch=String.fromCodePoint(text.codePointAt(i));
+      if (ch === '&' && htmlReferenceAt(text,i)) out += '&amp;';
+      else if (ch === '“' || ch === '”') out += HTML_CARTOUCHE_PREFERRED.get(ch.codePointAt(0));
+      else if (ch === '"' || ch === '\\') out += '\\'+ch;
+      else out += ch;
+      i+=ch.length;
+    }
+    return out+'"';
+  }
+  function isLiteralNumericHead(head) {
+    const s = String(head || '');
+    const q = readMixedLiteral(s);
+    return !!(q && q.valid && q.value.length && q.end === s.length);
+  }
+  function readMixedCartouche(source, start = 0) {
+    if (source[start] !== '[') return null;
+    const sections = []; let pos = start + 1, ordinaryStart = pos;
+    while (pos < source.length) {
+      if (source[pos] === ']') {
+        if (pos > ordinaryStart) sections.push({ kind: 'pona', text: source.slice(ordinaryStart, pos) });
+        return { end: pos + 1, sections, hasLiteral: sections.some(x => x.kind === 'literal') };
+      }
+      if (MIXED_QUOTE_RE.test(source[pos])) {
+        const q = readMixedLiteral(source, pos);
+        if (!q) return null;
+        if (pos > ordinaryStart) sections.push({ kind: 'pona', text: source.slice(ordinaryStart, pos) });
+        sections.push({ kind: 'literal', text: source.slice(pos, q.end), ...q });
+        pos = q.end; ordinaryStart = pos; continue;
+      }
+      pos++;
+    }
+    return null;
+  }
+  function stripMixedBodyScales(body) {
+    return String(body).replace(/([a-z]+|:)[ \t]*(1\/4|1\/3|1\/2|2\/3|3\/4|[¼⅓½⅔¾])(?![0-9/])/gi, '$1');
+  }
+  function readLiteralNumericSyntax(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return null;
+    // Head-preserving abbreviated code. Read the quote before looking for ~.
+    if (s.startsWith('#~')) {
+      const q = readMixedLiteral(s, 2);
+      if (q && q.valid && q.value && s[q.end] === '~' && /^[+A-Za-z]+$/.test(s.slice(q.end + 1)))
+        return { head: q.head, value: q.value, inner: '#~' + s.slice(q.end + 1), format: 'literal-code' };
+      return null;
+    }
+    if (s.startsWith('[')) {
+      const cart = readMixedCartouche(s);
+      if (!cart || cart.end !== s.length) return null;
+      const parts = cart.sections.filter(x => x.kind === 'literal' || x.text.trim());
+      if (parts.length !== 2 || parts[0].kind !== 'literal' || parts[1].kind !== 'pona') return null;
+      const q = parts[0], body = stripMixedBodyScales(parts[1].text).trim();
+      if (!q.valid || !q.value || !/^:\s*[a-z]/i.test(body)) return null;
+      return { head: q.head, value: q.value, inner: '[nanpa ' + body + ']', format: 'literal-cartouche' };
+    }
+    const q = readMixedLiteral(s);
+    if (q) {
+      if (!q.valid || !q.value) return null;
+      const m = /^:\(([^()\r\n]+)\)$/.exec(s.slice(q.end));
+      return m ? { head: q.head, value: q.value, inner: m[1], format: 'literal-wrapper' } : null;
+    }
+    const first = Array.from(s)[0];
+    if (!CURRENCY_HEAD_RE.test(first || '')) return null;
+    const rest = s.slice(first.length);
+    const wrapper = /^:\(([^()\r\n]+)\)$/.exec(rest);
+    if (!wrapper && !/^[+\-−.\d¼½¾⅐-⅞↉]/u.test(rest)) return null;
+    return { head: quoteLiteralHead(first), value: first, inner: wrapper ? wrapper[1] : rest,
+      format: wrapper ? 'literal-wrapper' : 'currency-prefix' };
+  }
+  // Scanner for text, before ordinary quoted-text segmentation. Complete
+  // wrappers only; "EUR"123 is deliberately not a literal numeric expression.
+  function literalNumericSpanAt(s, i) {
+    const code = s.startsWith('#~', i);
+    const q = readMixedLiteral(s, i + (code ? 2 : 0));
+    if (q && q.valid && q.value) {
+      const tail = s.slice(q.end);
+      const m = code ? /^~[+A-Za-z]+(?![A-Za-z0-9_~])/.exec(tail) : /^:\([^()\r\n]+\)/.exec(tail);
+      if (m) return q.end + m[0].length;
+    }
+    const first = String.fromCodePoint(s.codePointAt(i));
+    if (!CURRENCY_HEAD_RE.test(first)) return -1;
+    const tail = s.slice(i + first.length);
+    const wrapper = /^:\([^()\r\n]+\)/.exec(tail);
+    if (wrapper) return i + first.length + wrapper[0].length;
+    const num = /^[+\-−]?(?:(?:\d[\d,_-]*(?:\.\d[\d,_-]*)?|\.\d+)(?:[eE][+-]?\d+|\*10\^[+-]?\d+|\*10[+-]\d+|\+\d[\d,_-]*\/\d[\d,_-]*|\/\d[\d,_-]*|[kKtTmMbB]|[¼½¾⅐-⅞↉])?|[¼½¾⅐-⅞↉])%?(?![\p{L}\p{N}_/]|\.\d)/u.exec(tail);
+    return num ? i + first.length + num[0].replace(/[, _-]+$/, '').length : -1;
+  }
+
+  // Only a complete, semantically valid expression is protected/segmented as
+  // a literal number. Keep lexical recognition separate from validation so an
+  // invalid wrapper falls through to the ordinary quote/text parser unchanged.
+  function validatedLiteralNumericSpanAt(s, i, parser = {}) {
+    if (parser.enableLiteralNumericHeads === false || !_npNanpaColonParsingFromOpts(parser)) return -1;
+    const end = literalNumericSpanAt(s, i);
+    if (end <= i) return -1;
+    return NanpaParser.parseNumber(s.slice(i, end), parser)?.isLiteralHead === true ? end : -1;
+  }
+
   // Native ASCII quoted cartouches are a font-specific capability. This scanner
   // leaves the complete source byte-for-byte intact for OpenType shaping.
   function findNativeAsciiQuotedCartoucheEnd(source, openIndex) {
@@ -269,7 +418,13 @@ const SitelenRenderer = (() => {
     return -1;
   }
 
-  function splitLineIntoAstSegments(line, nativeAsciiQuotedCartouches = false) {
+  // Standard V6 Ligatures capability; legacy fonts can explicitly opt out.
+  // te/to interpretation retains ordinary TP parsing but protects explicit literal references.
+  function useHtmlQuotedLiterals(parser = {}) {
+    return parser.htmlQuotedLiterals === true && parser.interpretDoubleQuotesAsTeTo !== true;
+  }
+
+  function splitLineIntoAstSegments(line, nativeAsciiQuotedCartouches = false, parser = {}, scanImages = true) {
     const s = String(line ?? '');
     const out = [];
     let i = 0;
@@ -277,6 +432,26 @@ const SitelenRenderer = (() => {
     const pushText = (a, b) => { if (b > a) out.push({ kind: 'text', value: s.slice(a, b) }); };
     while (i < s.length) {
       const ch = s[i];
+      const literalEnd = validatedLiteralNumericSpanAt(s, i, parser);
+      if (literalEnd > i) {
+        pushText(start, i);
+        out.push({kind: 'literalNumber', value: s.slice(i,literalEnd), sourceStart:i, sourceEnd:literalEnd});
+        i = literalEnd; start = i; continue;
+      }
+      if (ch === '[') {
+        const mixed = readMixedCartouche(s, i);
+        if (mixed && mixed.hasLiteral) {
+          const significant = mixed.sections.filter(x => x.kind === 'literal' || x.text.trim());
+          const isPure = significant.length === 1 && significant[0].kind === 'literal';
+          // Preserve existing [""] force-ordinary escape and old pure literal path.
+          const forceOrdinary = s.startsWith('[""', i) && significant[0]?.value === '' && significant.every((x,j)=>j===0 || x.kind==='pona');
+          if ((!forceOrdinary || (parser.mixedCartouches === true || parser.htmlCartoucheReferences === true)) && (!isPure || (parser.mixedCartouches === true || parser.htmlCartoucheReferences === true))) {
+            pushText(start, i);
+            out.push({kind:'mixedCartouche', value:s.slice(i,mixed.end), sourceStart:i, sourceEnd:mixed.end});
+            i=mixed.end; start=i; continue;
+          }
+        }
+      }
       if (nativeAsciiQuotedCartouches && s.startsWith('["', i) && !s.startsWith('[""]', i)) {
         const end = findNativeAsciiQuotedCartoucheEnd(s, i);
         if (end > i) {
@@ -291,6 +466,15 @@ const SitelenRenderer = (() => {
         pushText(start, i);
         out.push({ kind: 'bracket', value: s.slice(i + 1, j) });
         i = j + 1; start = i; continue;
+      }
+      if (useHtmlQuotedLiterals(parser) && MIXED_QUOTE_RE.test(ch)) {
+        const literal = readMixedLiteral(s,i);
+        if (literal) {
+          pushText(start,i);
+          out.push({kind:'quote',value:s.slice(i+1,literal.end-1),openQuote:ch,
+            closeQuote:s[literal.end-1],sourceStart:i,sourceEnd:literal.end});
+          i=literal.end;start=i;continue;
+        }
       }
       if (ch === '"' || ch === '“') {
         const openCh = ch;
@@ -314,7 +498,7 @@ const SitelenRenderer = (() => {
         });
         i = j + 1; start = i; continue;
       }
-      if (s.startsWith('img(', i)) {
+      if (scanImages && s.startsWith('img(', i)) {
         let j = i + 4;
         let depth = 1;
         let quote = null;
@@ -360,13 +544,39 @@ const SitelenRenderer = (() => {
     return String(haystack ?? '').split(needle).join(replacement);
   }
 
-  function preprocessTextAliases(input) {
-    let s = String(input ?? '');
-    for (const [needle, replacement] of EARLY_TEXT_ALIAS_SUBSTITUTIONS) {
-      s = replaceAllLiteral(s, needle, replacement);
+  function preprocessTextAliases(input, parser = {}) {
+    const s = String(input ?? '');
+    // Only the new literal spans are protected from convenience aliases. The
+    // established ordinary-text and ordinary-quotation paths are unchanged.
+    const pieces = []; let pos = 0, start = 0;
+    const apply = text => {
+      for (const [needle, replacement] of EARLY_TEXT_ALIAS_SUBSTITUTIONS) {
+        text = replaceAllLiteral(text, needle, replacement);
+      }
+      return text;
+    };
+    while (pos < s.length) {
+      const cart = s[pos] === '[' ? readMixedCartouche(s,pos) : null;
+      if (cart?.hasLiteral) {
+        pieces.push(apply(s.slice(start,pos)), '[', ...cart.sections.map(section=>
+          section.kind === 'literal' ? section.text : apply(section.text)), ']');
+        start = pos = cart.end;
+        continue;
+      }
+      const q = readMixedLiteral(s,pos);
+      if (q) {
+        const literalStart = pos>=2 && s.slice(pos-2,pos)==='#~' ? pos-2 : pos;
+        if (useHtmlQuotedLiterals(parser) || validatedLiteralNumericSpanAt(s,literalStart,parser)>pos) {
+          pieces.push(apply(s.slice(start,pos)),s.slice(pos,q.end));
+          start=q.end;
+        }
+        pos=q.end;
+      } else pos++;
     }
-    return s;
+    pieces.push(apply(s.slice(start)));
+    return pieces.join('');
   }
+
 
   const STANDARD_SITELEN_PONA_ASCII_CORE_MODE = 'standard-sitelen-pona-ascii-core';
   const SITELEN_PONA_ASCII_EXTENDED_MODE = 'sitelen-pona-ascii-extended';
@@ -385,7 +595,7 @@ const SitelenRenderer = (() => {
     // Existing parser modes retain their previous alias preprocessing unchanged.
     const source = isStandardSitelenPonaAsciiCoreMode(parser)
       ? String(input ?? '')
-      : preprocessTextAliases(input);
+      : preprocessTextAliases(input, parser);
     return source.replace(/\r\n/g, '\n');
   }
 
@@ -479,8 +689,58 @@ const SitelenRenderer = (() => {
 
   const DEFAULT_RENDERER_PARSER_OPTIONS = Object.freeze({
     // Shared renderer default: preserve the caller's physical input lines.
-    breakLinesAtFullStops: false
+    breakLinesAtFullStops: false,
+    mixedCartouches: true,
+    htmlCartoucheReferences: true,
+    htmlQuotedLiterals: true,
+    scientificCartoucheAliases: false,
+    cartoucheVulgarFractions: true,
+    emulateLegacyCartoucheScaling: false,
+    cartoucheCommaTallyMarks: true,
+    cartoucheTallyMode: "ucsur"
   });
+
+  // Resolve only the standard font capabilities here. Keep omitted values
+  // distinct from explicit false, and retain the historical tally aliases.
+  const STANDARD_FONT_OPTION_ALIASES = Object.freeze({
+    mixedCartouches: [],
+    htmlCartoucheReferences: [],
+    htmlQuotedLiterals: [],
+    scientificCartoucheAliases: [],
+    cartoucheVulgarFractions: [],
+    emulateLegacyCartoucheScaling: [],
+    cartoucheCommaTallyMarks: ['commaTallyInCartouche', 'enableCartoucheCommaTally'],
+    cartoucheTallyMode: ['cartoucheCommaTallyMode', 'tallyMode']
+  });
+
+  function resolveStandardFontOptions(...sources) {
+    const resolved = {};
+    for (const [key, aliases] of Object.entries(STANDARD_FONT_OPTION_ALIASES)) {
+      for (const source of sources) {
+        const value = [key, ...aliases].map(name => source?.[name]).find(v => v != null);
+        if (value != null) { resolved[key] = value; break; }
+      }
+    }
+    // Older explicit opt-ins still select their historical encoding unless
+    // the caller explicitly requests the newer native capability as well.
+    if (resolved.emulateLegacyCartoucheScaling === true && resolved.cartoucheVulgarFractions == null)
+      resolved.cartoucheVulgarFractions = false;
+    if (resolved.scientificCartoucheAliases === true) {
+      if (resolved.htmlCartoucheReferences == null) resolved.htmlCartoucheReferences = false;
+      if (resolved.htmlQuotedLiterals == null && resolved.htmlCartoucheReferences === false)
+        resolved.htmlQuotedLiterals = false;
+    }
+    for (const key of Object.keys(STANDARD_FONT_OPTION_ALIASES)) {
+      const value = resolved[key] ?? DEFAULT_RENDERER_PARSER_OPTIONS[key];
+      resolved[key] = key === 'cartoucheTallyMode' ? normalizeCartoucheTallyMode(value)
+        : key === 'cartoucheCommaTallyMarks' ? !!value : value === true;
+    }
+    return resolved;
+  }
+
+  function withStandardParserDefaults(parser = {}) {
+    return { ...DEFAULT_RENDERER_PARSER_OPTIONS, ...(parser || {}), ...resolveStandardFontOptions(parser) };
+  }
 
   function isSentenceFullStopAt(text, index) {
     const s = String(text ?? '');
@@ -494,12 +754,12 @@ const SitelenRenderer = (() => {
       /\d/.test(prev) ||
       index === 0 ||
       /\s/.test(prev) ||
-      /[+\-(,:=]/.test(prev)
+      /[+\-(,:=]/.test(prev) || CURRENCY_HEAD_RE.test(prev)
     );
     return !isNumericDecimalPoint;
   }
 
-  function splitSourceLineAtFullStops(line) {
+  function splitSourceLineAtFullStops(line, parser = {}) {
     const s = String(line ?? '');
     const out = [];
     let start = 0;
@@ -516,14 +776,18 @@ const SitelenRenderer = (() => {
           i += 1;
           continue;
         }
-        const isClose =
+        const isClose = ((squareDepth > 0 || useHtmlQuotedLiterals(parser)) && MIXED_QUOTE_RE.test(ch)) ||
           (quoteOpen === '“' && (ch === '”' || ch === '"')) ||
           (quoteOpen === '"' && (ch === '"' || ch === '”'));
         if (isClose) quoteOpen = '';
         continue;
       }
 
-      if (ch === '"' || ch === '“') {
+      if (squareDepth === 0 && (MIXED_QUOTE_RE.test(ch) || s.startsWith('#~',i) || CURRENCY_HEAD_RE.test(ch))) {
+        const literalEnd = validatedLiteralNumericSpanAt(s,i,parser);
+        if (literalEnd > i) { i = literalEnd - 1; continue; }
+      }
+      if (ch === '"' || ch === '“' || ((squareDepth > 0 || useHtmlQuotedLiterals(parser)) && ch === '”')) {
         quoteOpen = ch;
         continue;
       }
@@ -763,6 +1027,7 @@ const SitelenRenderer = (() => {
     const pieces = [];
     const interpretedQuotes = parser?.interpretDoubleQuotesAsTeTo === true;
     let i = 0;
+    let inCartouche = false;
 
     const pushRaw = (value) => {
       if (!value) return;
@@ -774,8 +1039,12 @@ const SitelenRenderer = (() => {
     };
 
     while (i < source.length) {
-      if (!interpretedQuotes && (source[i] === '"' || source[i] === '“')) {
-        const end = findProtectedQuotedEnd(source, i);
+      const literalStart = i>=2 && source.slice(i-2,i)==='#~' ? i-2 : i;
+      const validLiteralHead = MIXED_QUOTE_RE.test(source[i]) && validatedLiteralNumericSpanAt(source,literalStart,parser)>i;
+      if (MIXED_QUOTE_RE.test(source[i]) && (inCartouche || validLiteralHead || useHtmlQuotedLiterals(parser) || (!interpretedQuotes && source[i] !== '”'))) {
+        const end = inCartouche || validLiteralHead || useHtmlQuotedLiterals(parser)
+          ? (readMixedLiteral(source,i)?.end ?? -1)
+          : findProtectedQuotedEnd(source,i);
         if (end > i) {
           pushRaw(source.slice(i, end));
           i = end;
@@ -793,6 +1062,8 @@ const SitelenRenderer = (() => {
       }
 
       const firstCp = source.codePointAt(i);
+      if (firstCp === 0x5B || firstCp === CSP_INPUT_SPECIAL_CP.CARTOUCHE_START) inCartouche = true;
+      if (firstCp === 0x5D || firstCp === CSP_INPUT_SPECIAL_CP.CARTOUCHE_END) inCartouche = false;
       const firstToken = cspInputTokenForCodepoint(firstCp);
       if (!firstToken) {
         const width = firstCp > 0xFFFF ? 2 : 1;
@@ -808,6 +1079,8 @@ const SitelenRenderer = (() => {
         const token = cspInputTokenForCodepoint(cp);
         if (!token) break;
         tokens.push(token);
+        if (token.type === 'cartoucheStart') inCartouche = true;
+        if (token.type === 'cartoucheEnd') inCartouche = false;
         j += cp > 0xFFFF ? 2 : 1;
       }
       pushConverted(serializeCspUnicodeTokenRun(tokens));
@@ -828,18 +1101,15 @@ const SitelenRenderer = (() => {
   }
 
   function astFromInput(input, parser = {}) {
-    const normalized = normalizeAstInput(input, parser);
-    const parserOptions = {
-      ...DEFAULT_RENDERER_PARSER_OPTIONS,
-      ...(parser || {})
-    };
+    const parserOptions = withStandardParserDefaults(parser);
+    const normalized = normalizeAstInput(input, parserOptions);
     const lines = [];
     const sourceLines = normalized.split('\n');
 
     for (let sourceLineIndex = 0; sourceLineIndex < sourceLines.length; sourceLineIndex++) {
       const sourceLine = sourceLines[sourceLineIndex];
       const renderedSourceLines = parserOptions.breakLinesAtFullStops === true
-        ? splitSourceLineAtFullStops(sourceLine)
+        ? splitSourceLineAtFullStops(sourceLine, parserOptions)
         : [sourceLine];
 
       for (let sentenceIndexInSourceLine = 0; sentenceIndexInSourceLine < renderedSourceLines.length; sentenceIndexInSourceLine++) {
@@ -856,7 +1126,7 @@ const SitelenRenderer = (() => {
           ...(cspNormalized.changed ? { canonicalSourceText: cspNormalized.text, sourceEncoding: 'mixed-csp-unicode' } : {}),
           children: splitLineIntoAstSegments(
             cspNormalized.changed ? cspNormalized.text : renderedSourceLine,
-            parserOptions.literalCartoucheEncoding === 'ascii-quoted'
+            parserOptions.literalCartoucheEncoding === 'ascii-quoted', parserOptions
           )
         });
       }
@@ -978,6 +1248,20 @@ const SitelenRenderer = (() => {
   const __fontRenderAdapters = new Map();
   let __renderAdapterId = DEFAULT_FONT_RENDER_ADAPTER_ID;
   let __renderAdapterSettings = {};
+  const DEFAULT_TEXT_RENDERING = "optimizeLegibility";
+  // null preserves the historical implicit Canvas defaults in measurement paths.
+  let __textRendering = null;
+
+  function normalizeTextRendering(value) {
+    return ["auto", "optimizeSpeed", "optimizeLegibility", "geometricPrecision"].includes(value)
+      ? value : null;
+  }
+
+  function applyCanvasTextRendering(ctx, value) {
+    if (value != null) {
+      try { ctx.textRendering = value; } catch (_) {}
+    }
+  }
 
   function normalizeRenderAdapterId(value) {
     const id = String(value ?? "").trim();
@@ -1239,6 +1523,7 @@ const SitelenRenderer = (() => {
     ) {
       return String.fromCodePoint(cp);
     }
+    if ((kind === 'linja-pona' || kind === 'linja-sike') && settings.nativeCartouches === true && (cp === SP_CP.LEFT_CORNER || cp === SP_CP.RIGHT_CORNER)) return String.fromCodePoint(cp);
     if (cp === SP_CP.LEFT_CORNER && kind === 'linja-lipamanka') return 'te';
     if (cp === SP_CP.RIGHT_CORNER && kind === 'linja-lipamanka') return 'to';
 
@@ -1364,6 +1649,9 @@ const SitelenRenderer = (() => {
     }
 
     const isCartouche = cps.length >= 2 && cps[0] === SP_CP.CARTOUCHE_START && cps[cps.length - 1] === SP_CP.CARTOUCHE_END;
+    if (isCartouche && (kind === 'linja-pona' || kind === 'linja-sike') && settings.nativeCartouches === true) {
+      return identityFontRenderAdapter({ canonicalCps: cps });
+    }
     if (isCartouche) {
       builder.append('[', [0]);
       const cells = splitCanonicalCells(cps, 1, cps.length - 1);
@@ -1452,8 +1740,13 @@ const SitelenRenderer = (() => {
         continue;
       }
       if (cp === SP_CP.TALLY) {
-        appendUnsupported(builder, i, cp, adapterId, settings, 'combining tally requires renderer manual-tally mode');
-        continue;
+        //appendUnsupported(builder, i, cp, adapterId, settings, 'combining tally requires renderer manual-tally mode');
+        if (settings.nativeTallies === true) {
+            builder.appendCodepoints([cp], [i]);
+        } else {
+            appendUnsupported(builder, i, cp, adapterId, settings,
+                'combining tally requires renderer manual-tally mode');
+        }continue;
       }
       const mapped = nasinSitelenPuMonoMapCp(cp);
       if (mapped == null) appendUnsupported(builder, i, cp, adapterId, settings, 'font maps this code point to a placeholder or lacks it');
@@ -1485,6 +1778,10 @@ const SitelenRenderer = (() => {
   function linjaLipamankaAdapter({ canonicalCps, settings = {} }) {
     const adapterId = 'linja-lipamanka-v1';
     const cps = Array.from(canonicalCps || []);
+    if (settings.nativeCartouches === true && cps.length >= 2 &&
+        cps[0] === SP_CP.CARTOUCHE_START && cps[cps.length - 1] === SP_CP.CARTOUCHE_END) {
+      return identityFontRenderAdapter({ canonicalCps: cps });
+    }
     if (!lipamankaSequenceNeedsTranslation(cps, settings)) {
       return identityFontRenderAdapter({ canonicalCps: cps });
     }
@@ -1743,6 +2040,7 @@ const SitelenRenderer = (() => {
       nasinNanpaPona: __nasinNanpaPona,
       renderAdapterId: __renderAdapterId,
       renderAdapterSettings: cloneRenderAdapterSettings(__renderAdapterSettings),
+      textRendering: __textRendering,
     };
   }
 
@@ -1788,6 +2086,7 @@ const SitelenRenderer = (() => {
     __nasinNanpaPona = !!state.nasinNanpaPona;
     __renderAdapterId = normalizeRenderAdapterId(state.renderAdapterId);
     __renderAdapterSettings = cloneRenderAdapterSettings(state.renderAdapterSettings);
+    __textRendering = normalizeTextRendering(state.textRendering);
   }
 
   let __renderConfigScopeQueue = Promise.resolve();
@@ -1896,19 +2195,17 @@ const SitelenRenderer = (() => {
   // When true:  [meli,,] may produce cartouche tally marks.
   // When false: commas are separators/ignored and never emit/draw tally marks.
   // Outside cartouches, commas are never translated to tally marks.
-  let __cartoucheCommaTallyMarks = true;
+  let __cartoucheCommaTallyMarks = DEFAULT_RENDERER_PARSER_OPTIONS.cartoucheCommaTallyMarks;
 
   // How comma/tally input inside an ordinary cartouche is rendered:
   //   "ucsur"  = default UCSUR behavior: comma becomes U+F199E.
   //   "comma"  = preserve comma U+002C for fonts that shape comma ligatures in HTML.
   //   "manual" = remove commas from the font run and draw tally strokes manually.
-  let __cartoucheTallyMode = "ucsur";
+  let __cartoucheTallyMode = DEFAULT_RENDERER_PARSER_OPTIONS.cartoucheTallyMode;
 
-  // Per-font opt-in. When true, U+00BC/U+2153/U+00BD/U+2154/U+00BE act as
-  // postfix cartouche scale controls and numeric cartouches receive automatic
-  // per-glyph scale markers when the source did not explicitly provide one.
-  // Missing/false preserves the historical parser and renderer unchanged.
-  let __cartoucheVulgarFractions = false;
+  // Native postfix cartouche fractions are standard for V6 fonts. Explicit
+  // false preserves the historical behavior for a legacy font.
+  let __cartoucheVulgarFractions = DEFAULT_RENDERER_PARSER_OPTIONS.cartoucheVulgarFractions;
 
   // Per-font migration flag. When true while cartoucheVulgarFractions is false,
   // the renderer reproduces the legacy numeric-cartouche scale behavior using
@@ -1916,7 +2213,7 @@ const SitelenRenderer = (() => {
   // ss12/ss13/ss14 font features. User-authored vulgar scale syntax remains
   // disabled; only renderer-generated numeric-cartouche scaling is emulated.
   // Missing/false leaves legacy fonts on their existing stylistic-set path.
-  let __emulateLegacyCartoucheScaling = false;
+  let __emulateLegacyCartoucheScaling = DEFAULT_RENDERER_PARSER_OPTIONS.emulateLegacyCartoucheScaling;
 
   // Some font pairs need a tiny overlap between renderer-drawn tally marks and
   // the cartouche bottom rule at very small sizes. Null means use the built-in
@@ -2198,8 +2495,8 @@ const SitelenRenderer = (() => {
     const layout = config.layout || {};
     applyRenderSpacingConfig(layout);
     const paint = config.paint || {};
-    const parser = config.parser || {};
     const fonts = config.fonts || {};
+    const parser = { ...(config.parser || {}), ...resolveStandardFontOptions(config.parser, fonts, fonts.settings) };
     const roles = fonts.roles || {};
     __renderAdapterId = normalizeRenderAdapterId(fonts.renderAdapterId);
     __renderAdapterSettings = cloneRenderAdapterSettings(fonts.renderAdapterSettings || fonts.settings?.renderAdapterSettings);
@@ -2255,25 +2552,13 @@ const SitelenRenderer = (() => {
     if (parser.enableBinaryParsing != null) setEnableBinaryParsing(!!parser.enableBinaryParsing);
     if (parser.enableBinaryRendering != null) setEnableBinaryRendering(!!parser.enableBinaryRendering);
     if (parser.nasinNanpaPona != null) setNasinNanpaPona(!!parser.nasinNanpaPona);
-    if (parser.cartoucheCommaTallyMarks != null) setCartoucheCommaTallyMarks(!!parser.cartoucheCommaTallyMarks);
-    else if (parser.commaTallyInCartouche != null) setCartoucheCommaTallyMarks(!!parser.commaTallyInCartouche);
-    else if (parser.enableCartoucheCommaTally != null) setCartoucheCommaTallyMarks(!!parser.enableCartoucheCommaTally);
-
-    if (parser.cartoucheTallyMode != null) setCartoucheTallyMode(parser.cartoucheTallyMode);
-    else if (parser.cartoucheCommaTallyMode != null) setCartoucheTallyMode(parser.cartoucheCommaTallyMode);
-    else if (parser.tallyMode != null) setCartoucheTallyMode(parser.tallyMode);
+    setCartoucheCommaTallyMarks(parser.cartoucheCommaTallyMarks);
+    setCartoucheTallyMode(parser.cartoucheTallyMode);
+    setCartoucheVulgarFractions(parser.cartoucheVulgarFractions);
+    setEmulateLegacyCartoucheScaling(parser.emulateLegacyCartoucheScaling);
 
     const fontSettings = (fonts.settings && typeof fonts.settings === "object") ? fonts.settings : {};
-    const configuredVulgarFractions =
-      parser.cartoucheVulgarFractions ??
-      fonts.cartoucheVulgarFractions ??
-      fontSettings.cartoucheVulgarFractions;
-    setCartoucheVulgarFractions(configuredVulgarFractions === true);
-    const configuredLegacyScaleEmulation =
-      parser.emulateLegacyCartoucheScaling ??
-      fonts.emulateLegacyCartoucheScaling ??
-      fontSettings.emulateLegacyCartoucheScaling;
-    setEmulateLegacyCartoucheScaling(configuredLegacyScaleEmulation === true);
+    __textRendering = normalizeTextRendering(fontSettings.textRendering);
     const configuredTallyLift = parser.manualTallySmallFontLiftPx ?? fonts.manualTallySmallFontLiftPx ?? fontSettings.manualTallySmallFontLiftPx;
     const configuredTallyMaxPx = parser.manualTallySmallFontMaxPx ?? fonts.manualTallySmallFontMaxPx ?? fontSettings.manualTallySmallFontMaxPx;
     if (configuredTallyLift != null) __manualTallySmallFontLiftPx = normalizeOptionalNonNegativeNumber(configuredTallyLift);
@@ -2297,6 +2582,215 @@ const SitelenRenderer = (() => {
     FONT_FAMILY_UNKNOWN = roles.unknown || roles.literal || FONT_FAMILY_UNKNOWN;
   }
 
+  // V4 has no PUA mapping for the two vulgar-third scale controls. Its
+  // existing GSUB accepts the equivalent ASCII sequences with identical glyph
+  // metrics. Use them only for scaling syntax, never for quoted literal text.
+  function mixedScaleControlText(cp, useScientificAliases) {
+    if (useScientificAliases && !SCIENTIFIC_CARTOUCHE_ALIAS_V1.has(cp)) {
+      if (cp === 0x2153) return '1/3';
+      if (cp === 0x2154) return '2/3';
+    }
+    return String.fromCodePoint(cp);
+  }
+
+  function mixedNumberRenderData(parsed, display, useScientificAliases = false, useHtmlReferences = false) {
+    const headCps = stringToCodepoints(parsed.headGlyph);
+    const body = display.cps;
+    const b = createMappedRenderBuilder(headCps.length + body.length + 1);
+    b.append('[', [0]);
+    const missingHtml = new Set();
+    if (useHtmlReferences) appendHtmlLiteral(b, readMixedLiteral(parsed.headGlyph), 1, missingHtml);
+    else headCps.forEach((cp,i)=>b.appendCodepoints([cp],[i+1]));
+    for (let i=1; i<body.length; i++) {
+      const word = body[i] === _NP_CP_COLON ? ':' : _npCodepointsToWords([body[i]])[0];
+      const marker = display.scaleMarkers[i];
+      const index = headCps.length+i;
+      b.append(' ');
+      b.append(word + (marker ? mixedScaleControlText(marker, useScientificAliases) : ''), [index]);
+    }
+    b.append(']', [headCps.length+body.length]);
+    const result = b.finish();
+    const canonicalCps = [_NP_CARTOUCHE_START_CP,...headCps,...body.slice(1),_NP_CARTOUCHE_END_CP];
+    return { ...result, canonicalCps, missingHtml:[...missingHtml], headAndColonSpan:{start:1,end:headCps.length+2},
+      numericSourceIndices: display.sourceIndices.slice(),
+      displayedToFullCanonicalIndices: [0,...headCps.map((_,i)=>i+1),...display.sourceIndices.slice(1).map(i=>headCps.length+i),parsed.codepoints.length-1],
+      literalHead:parsed.literalHead, headGlyph:parsed.headGlyph };
+  }
+  // V4 render-only alias map; generated from scientific-aliases.json.
+  // Codepoint-to-codepoint mapping preserves every existing span and source offset.
+  const SCIENTIFIC_CARTOUCHE_ALIAS_V1 = new Map([[32,1052704],[33,1052705],[34,1052706],[35,1052707],[36,1052708],[37,1052709],[38,1052710],[39,1052711],[40,1052712],[41,1052713],[42,1052714],[43,1052715],[44,1052716],[45,1052717],[46,1052718],[47,1052719],[48,1052720],[49,1052721],[50,1052722],[51,1052723],[52,1052724],[53,1052725],[54,1052726],[55,1052727],[56,1052728],[57,1052729],[58,1052730],[59,1052731],[60,1052732],[61,1052733],[62,1052734],[63,1052735],[64,1052736],[65,1052737],[66,1052738],[67,1052739],[68,1052740],[69,1052741],[70,1052742],[71,1052743],[72,1052744],[73,1052745],[74,1052746],[75,1052747],[76,1052748],[77,1052749],[78,1052750],[79,1052751],[80,1052752],[81,1052753],[82,1052754],[83,1052755],[84,1052756],[85,1052757],[86,1052758],[87,1052759],[88,1052760],[89,1052761],[90,1052762],[91,1052763],[92,1052764],[93,1052765],[94,1052766],[95,1052767],[96,1052768],[97,1052769],[98,1052770],[99,1052771],[100,1052772],[101,1052773],[102,1052774],[103,1052775],[104,1052776],[105,1052777],[106,1052778],[107,1052779],[108,1052780],[109,1052781],[110,1052782],[111,1052783],[112,1052784],[113,1052785],[114,1052786],[115,1052787],[116,1052788],[117,1052789],[118,1052790],[119,1052791],[120,1052792],[121,1052793],[122,1052794],[123,1052795],[124,1052796],[125,1052797],[126,1052798],[160,1052832],[161,1052833],[162,1052834],[163,1052835],[164,1052836],[165,1052837],[166,1052838],[167,1052839],[168,1052840],[169,1052841],[170,1052842],[171,1052843],[172,1052844],[174,1052846],[175,1052847],[176,1052848],[177,1052849],[178,1052850],[179,1052851],[180,1052852],[181,1052853],[182,1052854],[183,1052855],[184,1052856],[185,1052857],[186,1052858],[187,1052859],[188,1052860],[189,1052861],[190,1052862],[191,1052863],[192,1052864],[193,1052865],[194,1052866],[195,1052867],[196,1052868],[197,1052869],[198,1052870],[199,1052871],[200,1052872],[201,1052873],[202,1052874],[203,1052875],[204,1052876],[205,1052877],[206,1052878],[207,1052879],[208,1052880],[209,1052881],[210,1052882],[211,1052883],[212,1052884],[213,1052885],[214,1052886],[215,1052887],[216,1052888],[217,1052889],[218,1052890],[219,1052891],[220,1052892],[221,1052893],[222,1052894],[223,1052895],[224,1052896],[225,1052897],[226,1052898],[227,1052899],[228,1052900],[229,1052901],[230,1052902],[231,1052903],[232,1052904],[233,1052905],[234,1052906],[235,1052907],[236,1052908],[237,1052909],[238,1052910],[239,1052911],[240,1052912],[241,1052913],[242,1052914],[243,1052915],[244,1052916],[245,1052917],[246,1052918],[247,1052919],[248,1052920],[249,1052921],[250,1052922],[251,1052923],[252,1052924],[253,1052925],[254,1052926],[255,1052927],[256,1052928],[257,1052929],[258,1052930],[259,1052931],[260,1052932],[261,1052933],[262,1052934],[263,1052935],[264,1052936],[265,1052937],[266,1052938],[267,1052939],[268,1052940],[269,1052941],[270,1052942],[271,1052943],[272,1052944],[273,1052945],[274,1052946],[275,1052947],[276,1052948],[277,1052949],[278,1052950],[279,1052951],[280,1052952],[281,1052953],[282,1052954],[283,1052955],[284,1052956],[285,1052957],[286,1052958],[287,1052959],[288,1052960],[289,1052961],[290,1052962],[291,1052963],[292,1052964],[293,1052965],[294,1052966],[295,1052967],[296,1052968],[297,1052969],[298,1052970],[299,1052971],[300,1052972],[301,1052973],[302,1052974],[303,1052975],[304,1052976],[305,1052977],[306,1052978],[307,1052979],[308,1052980],[309,1052981],[310,1052982],[311,1052983],[312,1052984],[313,1052985],[314,1052986],[315,1052987],[316,1052988],[317,1052989],[318,1052990],[319,1052991],[320,1052992],[321,1052993],[322,1052994],[323,1052995],[324,1052996],[325,1052997],[326,1052998],[327,1052999],[328,1053000],[329,1053001],[330,1053002],[331,1053003],[332,1053004],[333,1053005],[334,1053006],[335,1053007],[336,1053008],[337,1053009],[338,1053010],[339,1053011],[340,1053012],[341,1053013],[342,1053014],[343,1053015],[344,1053016],[345,1053017],[346,1053018],[347,1053019],[348,1053020],[349,1053021],[350,1053022],[351,1053023],[352,1053024],[353,1053025],[354,1053026],[355,1053027],[356,1053028],[357,1053029],[358,1053030],[359,1053031],[360,1053032],[361,1053033],[362,1053034],[363,1053035],[364,1053036],[365,1053037],[366,1053038],[367,1053039],[368,1053040],[369,1053041],[370,1053042],[371,1053043],[372,1053044],[373,1053045],[374,1053046],[375,1053047],[376,1053048],[377,1053049],[378,1053050],[379,1053051],[380,1053052],[381,1053053],[382,1053054],[383,1053055],[384,1053056],[385,1053057],[386,1053058],[387,1053059],[388,1053060],[389,1053061],[390,1053062],[391,1053063],[392,1053064],[393,1053065],[394,1053066],[395,1053067],[396,1053068],[397,1053069],[398,1053070],[399,1053071],[400,1053072],[401,1053073],[402,1053074],[403,1053075],[404,1053076],[405,1053077],[406,1053078],[407,1053079],[408,1053080],[409,1053081],[410,1053082],[411,1053083],[412,1053084],[413,1053085],[414,1053086],[415,1053087],[416,1053088],[417,1053089],[418,1053090],[419,1053091],[420,1053092],[421,1053093],[422,1053094],[423,1053095],[424,1053096],[425,1053097],[426,1053098],[427,1053099],[428,1053100],[429,1053101],[430,1053102],[431,1053103],[432,1053104],[433,1053105],[434,1053106],[435,1053107],[436,1053108],[437,1053109],[438,1053110],[439,1053111],[440,1053112],[441,1053113],[442,1053114],[443,1053115],[444,1053116],[445,1053117],[446,1053118],[447,1053119],[448,1053120],[449,1053121],[450,1053122],[451,1053123],[452,1053124],[453,1053125],[454,1053126],[455,1053127],[456,1053128],[457,1053129],[458,1053130],[459,1053131],[460,1053132],[461,1053133],[462,1053134],[463,1053135],[464,1053136],[465,1053137],[466,1053138],[467,1053139],[468,1053140],[469,1053141],[470,1053142],[471,1053143],[472,1053144],[473,1053145],[474,1053146],[475,1053147],[476,1053148],[477,1053149],[478,1053150],[479,1053151],[480,1053152],[481,1053153],[482,1053154],[483,1053155],[484,1053156],[485,1053157],[486,1053158],[487,1053159],[488,1053160],[489,1053161],[490,1053162],[491,1053163],[492,1053164],[493,1053165],[494,1053166],[495,1053167],[496,1053168],[497,1053169],[498,1053170],[499,1053171],[500,1053172],[501,1053173],[502,1053174],[503,1053175],[504,1053176],[505,1053177],[506,1053178],[507,1053179],[508,1053180],[509,1053181],[510,1053182],[511,1053183],[512,1053184],[513,1053185],[514,1053186],[515,1053187],[516,1053188],[517,1053189],[518,1053190],[519,1053191],[520,1053192],[521,1053193],[522,1053194],[523,1053195],[524,1053196],[525,1053197],[526,1053198],[527,1053199],[528,1053200],[529,1053201],[530,1053202],[531,1053203],[532,1053204],[533,1053205],[534,1053206],[535,1053207],[536,1053208],[537,1053209],[538,1053210],[539,1053211],[540,1053212],[541,1053213],[542,1053214],[543,1053215],[544,1053216],[545,1053217],[546,1053218],[547,1053219],[548,1053220],[549,1053221],[550,1053222],[551,1053223],[552,1053224],[553,1053225],[554,1053226],[555,1053227],[556,1053228],[557,1053229],[558,1053230],[559,1053231],[560,1053232],[561,1053233],[562,1053234],[563,1053235],[564,1053236],[565,1053237],[566,1053238],[567,1053239],[568,1053240],[569,1053241],[570,1053242],[571,1053243],[572,1053244],[573,1053245],[574,1053246],[575,1053247],[576,1053248],[577,1053249],[578,1053250],[579,1053251],[580,1053252],[581,1053253],[582,1053254],[583,1053255],[584,1053256],[585,1053257],[586,1053258],[587,1053259],[588,1053260],[589,1053261],[590,1053262],[591,1053263],[592,1053264],[593,1053265],[594,1053266],[595,1053267],[596,1053268],[597,1053269],[598,1053270],[599,1053271],[600,1053272],[601,1053273],[602,1053274],[603,1053275],[604,1053276],[605,1053277],[606,1053278],[607,1053279],[608,1053280],[609,1053281],[610,1053282],[611,1053283],[612,1053284],[613,1053285],[614,1053286],[615,1053287],[616,1053288],[617,1053289],[618,1053290],[619,1053291],[620,1053292],[621,1053293],[622,1053294],[623,1053295],[624,1053296],[625,1053297],[626,1053298],[627,1053299],[628,1053300],[629,1053301],[630,1053302],[631,1053303],[632,1053304],[633,1053305],[634,1053306],[635,1053307],[636,1053308],[637,1053309],[638,1053310],[639,1053311],[640,1053312],[641,1053313],[642,1053314],[643,1053315],[644,1053316],[645,1053317],[646,1053318],[647,1053319],[648,1053320],[649,1053321],[650,1053322],[651,1053323],[652,1053324],[653,1053325],[654,1053326],[655,1053327],[656,1053328],[657,1053329],[658,1053330],[659,1053331],[660,1053332],[661,1053333],[662,1053334],[663,1053335],[664,1053336],[665,1053337],[666,1053338],[667,1053339],[668,1053340],[669,1053341],[670,1053342],[671,1053343],[672,1053344],[673,1053345],[674,1053346],[675,1053347],[676,1053348],[677,1053349],[678,1053350],[679,1053351],[680,1053352],[681,1053353],[682,1053354],[683,1053355],[684,1053356],[685,1053357],[686,1053358],[687,1053359],[688,1053360],[689,1053361],[690,1053362],[691,1053363],[692,1053364],[693,1053365],[694,1053366],[695,1053367],[696,1053368],[736,1053408],[737,1053409],[738,1053410],[739,1053411],[740,1053412],[880,1053552],[881,1053553],[882,1053554],[883,1053555],[884,1053556],[885,1053557],[886,1053558],[887,1053559],[890,1053562],[891,1053563],[892,1053564],[893,1053565],[894,1053566],[895,1053567],[900,1053572],[901,1053573],[902,1053574],[903,1053575],[904,1053576],[905,1053577],[906,1053578],[908,1053580],[910,1053582],[911,1053583],[912,1053584],[913,1053585],[914,1053586],[915,1053587],[916,1053588],[917,1053589],[918,1053590],[919,1053591],[920,1053592],[921,1053593],[922,1053594],[923,1053595],[924,1053596],[925,1053597],[926,1053598],[927,1053599],[928,1053600],[929,1053601],[931,1053603],[932,1053604],[933,1053605],[934,1053606],[935,1053607],[936,1053608],[937,1053609],[938,1053610],[939,1053611],[940,1053612],[941,1053613],[942,1053614],[943,1053615],[944,1053616],[945,1053617],[946,1053618],[947,1053619],[948,1053620],[949,1053621],[950,1053622],[951,1053623],[952,1053624],[953,1053625],[954,1053626],[955,1053627],[956,1053628],[957,1053629],[958,1053630],[959,1053631],[960,1053632],[961,1053633],[962,1053634],[963,1053635],[964,1053636],[965,1053637],[966,1053638],[967,1053639],[968,1053640],[969,1053641],[970,1053642],[971,1053643],[972,1053644],[973,1053645],[974,1053646],[975,1053647],[976,1053648],[977,1053649],[978,1053650],[979,1053651],[980,1053652],[981,1053653],[982,1053654],[983,1053655],[984,1053656],[985,1053657],[986,1053658],[987,1053659],[988,1053660],[989,1053661],[990,1053662],[991,1053663],[992,1053664],[993,1053665],[994,1053666],[995,1053667],[996,1053668],[997,1053669],[998,1053670],[999,1053671],[1000,1053672],[1001,1053673],[1002,1053674],[1003,1053675],[1004,1053676],[1005,1053677],[1006,1053678],[1007,1053679],[1008,1053680],[1009,1053681],[1010,1053682],[1011,1053683],[1012,1053684],[1013,1053685],[1014,1053686],[1015,1053687],[1016,1053688],[1017,1053689],[1018,1053690],[1019,1053691],[1020,1053692],[1021,1053693],[1022,1053694],[1023,1053695],[1423,1054095],[7424,1060096],[7425,1060097],[7426,1060098],[7427,1060099],[7428,1060100],[7429,1060101],[7430,1060102],[7431,1060103],[7432,1060104],[7433,1060105],[7434,1060106],[7435,1060107],[7436,1060108],[7437,1060109],[7438,1060110],[7439,1060111],[7440,1060112],[7441,1060113],[7442,1060114],[7443,1060115],[7444,1060116],[7445,1060117],[7446,1060118],[7447,1060119],[7448,1060120],[7449,1060121],[7450,1060122],[7451,1060123],[7452,1060124],[7453,1060125],[7454,1060126],[7455,1060127],[7456,1060128],[7457,1060129],[7458,1060130],[7459,1060131],[7460,1060132],[7461,1060133],[7462,1060134],[7463,1060135],[7464,1060136],[7465,1060137],[7466,1060138],[7467,1060139],[7468,1060140],[7469,1060141],[7470,1060142],[7471,1060143],[7472,1060144],[7473,1060145],[7474,1060146],[7475,1060147],[7476,1060148],[7477,1060149],[7478,1060150],[7479,1060151],[7480,1060152],[7481,1060153],[7482,1060154],[7483,1060155],[7484,1060156],[7485,1060157],[7486,1060158],[7487,1060159],[7488,1060160],[7489,1060161],[7490,1060162],[7491,1060163],[7492,1060164],[7493,1060165],[7494,1060166],[7495,1060167],[7496,1060168],[7497,1060169],[7498,1060170],[7499,1060171],[7500,1060172],[7501,1060173],[7502,1060174],[7503,1060175],[7504,1060176],[7505,1060177],[7506,1060178],[7507,1060179],[7508,1060180],[7509,1060181],[7510,1060182],[7511,1060183],[7512,1060184],[7513,1060185],[7514,1060186],[7515,1060187],[7516,1060188],[7517,1060189],[7518,1060190],[7519,1060191],[7520,1060192],[7521,1060193],[7522,1060194],[7523,1060195],[7524,1060196],[7525,1060197],[7526,1060198],[7527,1060199],[7528,1060200],[7529,1060201],[7530,1060202],[7531,1060203],[7532,1060204],[7533,1060205],[7534,1060206],[7535,1060207],[7536,1060208],[7537,1060209],[7538,1060210],[7539,1060211],[7540,1060212],[7541,1060213],[7542,1060214],[7543,1060215],[7544,1060216],[7545,1060217],[7546,1060218],[7547,1060219],[7548,1060220],[7549,1060221],[7550,1060222],[7551,1060223],[7552,1060224],[7553,1060225],[7554,1060226],[7555,1060227],[7556,1060228],[7557,1060229],[7558,1060230],[7559,1060231],[7560,1060232],[7561,1060233],[7562,1060234],[7563,1060235],[7564,1060236],[7565,1060237],[7566,1060238],[7567,1060239],[7568,1060240],[7569,1060241],[7570,1060242],[7571,1060243],[7572,1060244],[7573,1060245],[7574,1060246],[7575,1060247],[7576,1060248],[7577,1060249],[7578,1060250],[7579,1060251],[7580,1060252],[7581,1060253],[7582,1060254],[7583,1060255],[7584,1060256],[7585,1060257],[7586,1060258],[7587,1060259],[7588,1060260],[7589,1060261],[7590,1060262],[7591,1060263],[7592,1060264],[7593,1060265],[7594,1060266],[7595,1060267],[7596,1060268],[7597,1060269],[7598,1060270],[7599,1060271],[7600,1060272],[7601,1060273],[7602,1060274],[7603,1060275],[7604,1060276],[7605,1060277],[7606,1060278],[7607,1060279],[7608,1060280],[7609,1060281],[7610,1060282],[7611,1060283],[7612,1060284],[7613,1060285],[7614,1060286],[7615,1060287],[7680,1060352],[7681,1060353],[7682,1060354],[7683,1060355],[7684,1060356],[7685,1060357],[7686,1060358],[7687,1060359],[7688,1060360],[7689,1060361],[7690,1060362],[7691,1060363],[7692,1060364],[7693,1060365],[7694,1060366],[7695,1060367],[7696,1060368],[7697,1060369],[7698,1060370],[7699,1060371],[7700,1060372],[7701,1060373],[7702,1060374],[7703,1060375],[7704,1060376],[7705,1060377],[7706,1060378],[7707,1060379],[7708,1060380],[7709,1060381],[7710,1060382],[7711,1060383],[7712,1060384],[7713,1060385],[7714,1060386],[7715,1060387],[7716,1060388],[7717,1060389],[7718,1060390],[7719,1060391],[7720,1060392],[7721,1060393],[7722,1060394],[7723,1060395],[7724,1060396],[7725,1060397],[7726,1060398],[7727,1060399],[7728,1060400],[7729,1060401],[7730,1060402],[7731,1060403],[7732,1060404],[7733,1060405],[7734,1060406],[7735,1060407],[7736,1060408],[7737,1060409],[7738,1060410],[7739,1060411],[7740,1060412],[7741,1060413],[7742,1060414],[7743,1060415],[7744,1060416],[7745,1060417],[7746,1060418],[7747,1060419],[7748,1060420],[7749,1060421],[7750,1060422],[7751,1060423],[7752,1060424],[7753,1060425],[7754,1060426],[7755,1060427],[7756,1060428],[7757,1060429],[7758,1060430],[7759,1060431],[7760,1060432],[7761,1060433],[7762,1060434],[7763,1060435],[7764,1060436],[7765,1060437],[7766,1060438],[7767,1060439],[7768,1060440],[7769,1060441],[7770,1060442],[7771,1060443],[7772,1060444],[7773,1060445],[7774,1060446],[7775,1060447],[7776,1060448],[7777,1060449],[7778,1060450],[7779,1060451],[7780,1060452],[7781,1060453],[7782,1060454],[7783,1060455],[7784,1060456],[7785,1060457],[7786,1060458],[7787,1060459],[7788,1060460],[7789,1060461],[7790,1060462],[7791,1060463],[7792,1060464],[7793,1060465],[7794,1060466],[7795,1060467],[7796,1060468],[7797,1060469],[7798,1060470],[7799,1060471],[7800,1060472],[7801,1060473],[7802,1060474],[7803,1060475],[7804,1060476],[7805,1060477],[7806,1060478],[7807,1060479],[7808,1060480],[7809,1060481],[7810,1060482],[7811,1060483],[7812,1060484],[7813,1060485],[7814,1060486],[7815,1060487],[7816,1060488],[7817,1060489],[7818,1060490],[7819,1060491],[7820,1060492],[7821,1060493],[7822,1060494],[7823,1060495],[7824,1060496],[7825,1060497],[7826,1060498],[7827,1060499],[7828,1060500],[7829,1060501],[7830,1060502],[7831,1060503],[7832,1060504],[7833,1060505],[7834,1060506],[7835,1060507],[7836,1060508],[7837,1060509],[7838,1060510],[7839,1060511],[7840,1060512],[7841,1060513],[7842,1060514],[7843,1060515],[7844,1060516],[7845,1060517],[7846,1060518],[7847,1060519],[7848,1060520],[7849,1060521],[7850,1060522],[7851,1060523],[7852,1060524],[7853,1060525],[7854,1060526],[7855,1060527],[7856,1060528],[7857,1060529],[7858,1060530],[7859,1060531],[7860,1060532],[7861,1060533],[7862,1060534],[7863,1060535],[7864,1060536],[7865,1060537],[7866,1060538],[7867,1060539],[7868,1060540],[7869,1060541],[7870,1060542],[7871,1060543],[7872,1060544],[7873,1060545],[7874,1060546],[7875,1060547],[7876,1060548],[7877,1060549],[7878,1060550],[7879,1060551],[7880,1060552],[7881,1060553],[7882,1060554],[7883,1060555],[7884,1060556],[7885,1060557],[7886,1060558],[7887,1060559],[7888,1060560],[7889,1060561],[7890,1060562],[7891,1060563],[7892,1060564],[7893,1060565],[7894,1060566],[7895,1060567],[7896,1060568],[7897,1060569],[7898,1060570],[7899,1060571],[7900,1060572],[7901,1060573],[7902,1060574],[7903,1060575],[7904,1060576],[7905,1060577],[7906,1060578],[7907,1060579],[7908,1060580],[7909,1060581],[7910,1060582],[7911,1060583],[7912,1060584],[7913,1060585],[7914,1060586],[7915,1060587],[7916,1060588],[7917,1060589],[7918,1060590],[7919,1060591],[7920,1060592],[7921,1060593],[7922,1060594],[7923,1060595],[7924,1060596],[7925,1060597],[7926,1060598],[7927,1060599],[7928,1060600],[7929,1060601],[7930,1060602],[7931,1060603],[7932,1060604],[7933,1060605],[7934,1060606],[7935,1060607],[7936,1060608],[7937,1060609],[7938,1060610],[7939,1060611],[7940,1060612],[7941,1060613],[7942,1060614],[7943,1060615],[7944,1060616],[7945,1060617],[7946,1060618],[7947,1060619],[7948,1060620],[7949,1060621],[7950,1060622],[7951,1060623],[7952,1060624],[7953,1060625],[7954,1060626],[7955,1060627],[7956,1060628],[7957,1060629],[7960,1060632],[7961,1060633],[7962,1060634],[7963,1060635],[7964,1060636],[7965,1060637],[7968,1060640],[7969,1060641],[7970,1060642],[7971,1060643],[7972,1060644],[7973,1060645],[7974,1060646],[7975,1060647],[7976,1060648],[7977,1060649],[7978,1060650],[7979,1060651],[7980,1060652],[7981,1060653],[7982,1060654],[7983,1060655],[7984,1060656],[7985,1060657],[7986,1060658],[7987,1060659],[7988,1060660],[7989,1060661],[7990,1060662],[7991,1060663],[7992,1060664],[7993,1060665],[7994,1060666],[7995,1060667],[7996,1060668],[7997,1060669],[7998,1060670],[7999,1060671],[8000,1060672],[8001,1060673],[8002,1060674],[8003,1060675],[8004,1060676],[8005,1060677],[8008,1060680],[8009,1060681],[8010,1060682],[8011,1060683],[8012,1060684],[8013,1060685],[8016,1060688],[8017,1060689],[8018,1060690],[8019,1060691],[8020,1060692],[8021,1060693],[8022,1060694],[8023,1060695],[8025,1060697],[8027,1060699],[8029,1060701],[8031,1060703],[8032,1060704],[8033,1060705],[8034,1060706],[8035,1060707],[8036,1060708],[8037,1060709],[8038,1060710],[8039,1060711],[8040,1060712],[8041,1060713],[8042,1060714],[8043,1060715],[8044,1060716],[8045,1060717],[8046,1060718],[8047,1060719],[8048,1060720],[8049,1060721],[8050,1060722],[8051,1060723],[8052,1060724],[8053,1060725],[8054,1060726],[8055,1060727],[8056,1060728],[8057,1060729],[8058,1060730],[8059,1060731],[8060,1060732],[8061,1060733],[8064,1060736],[8065,1060737],[8066,1060738],[8067,1060739],[8068,1060740],[8069,1060741],[8070,1060742],[8071,1060743],[8072,1060744],[8073,1060745],[8074,1060746],[8075,1060747],[8076,1060748],[8077,1060749],[8078,1060750],[8079,1060751],[8080,1060752],[8081,1060753],[8082,1060754],[8083,1060755],[8084,1060756],[8085,1060757],[8086,1060758],[8087,1060759],[8088,1060760],[8089,1060761],[8090,1060762],[8091,1060763],[8092,1060764],[8093,1060765],[8094,1060766],[8095,1060767],[8096,1060768],[8097,1060769],[8098,1060770],[8099,1060771],[8100,1060772],[8101,1060773],[8102,1060774],[8103,1060775],[8104,1060776],[8105,1060777],[8106,1060778],[8107,1060779],[8108,1060780],[8109,1060781],[8110,1060782],[8111,1060783],[8112,1060784],[8113,1060785],[8114,1060786],[8115,1060787],[8116,1060788],[8118,1060790],[8119,1060791],[8120,1060792],[8121,1060793],[8122,1060794],[8123,1060795],[8124,1060796],[8126,1060798],[8130,1060802],[8131,1060803],[8132,1060804],[8134,1060806],[8135,1060807],[8136,1060808],[8137,1060809],[8138,1060810],[8139,1060811],[8140,1060812],[8144,1060816],[8145,1060817],[8146,1060818],[8147,1060819],[8150,1060822],[8151,1060823],[8152,1060824],[8153,1060825],[8154,1060826],[8155,1060827],[8160,1060832],[8161,1060833],[8162,1060834],[8163,1060835],[8164,1060836],[8165,1060837],[8166,1060838],[8167,1060839],[8168,1060840],[8169,1060841],[8170,1060842],[8171,1060843],[8172,1060844],[8178,1060850],[8179,1060851],[8180,1060852],[8182,1060854],[8183,1060855],[8184,1060856],[8185,1060857],[8186,1060858],[8187,1060859],[8188,1060860],[8192,1060864],[8193,1060865],[8194,1060866],[8195,1060867],[8196,1060868],[8197,1060869],[8198,1060870],[8199,1060871],[8200,1060872],[8201,1060873],[8202,1060874],[8208,1060880],[8209,1060881],[8210,1060882],[8211,1060883],[8212,1060884],[8213,1060885],[8214,1060886],[8215,1060887],[8216,1060888],[8217,1060889],[8218,1060890],[8219,1060891],[8220,1060892],[8221,1060893],[8222,1060894],[8223,1060895],[8224,1060896],[8225,1060897],[8226,1060898],[8227,1060899],[8228,1060900],[8229,1060901],[8230,1060902],[8231,1060903],[8239,1060911],[8240,1060912],[8241,1060913],[8242,1060914],[8243,1060915],[8244,1060916],[8245,1060917],[8246,1060918],[8247,1060919],[8248,1060920],[8249,1060921],[8250,1060922],[8251,1060923],[8252,1060924],[8253,1060925],[8254,1060926],[8255,1060927],[8256,1060928],[8257,1060929],[8258,1060930],[8259,1060931],[8260,1060932],[8261,1060933],[8262,1060934],[8263,1060935],[8264,1060936],[8265,1060937],[8266,1060938],[8267,1060939],[8268,1060940],[8269,1060941],[8270,1060942],[8271,1060943],[8272,1060944],[8273,1060945],[8274,1060946],[8275,1060947],[8276,1060948],[8277,1060949],[8278,1060950],[8279,1060951],[8280,1060952],[8281,1060953],[8282,1060954],[8283,1060955],[8284,1060956],[8285,1060957],[8286,1060958],[8287,1060959],[8304,1060976],[8305,1060977],[8308,1060980],[8309,1060981],[8310,1060982],[8311,1060983],[8312,1060984],[8313,1060985],[8314,1060986],[8315,1060987],[8316,1060988],[8317,1060989],[8318,1060990],[8319,1060991],[8320,1060992],[8321,1060993],[8322,1060994],[8323,1060995],[8324,1060996],[8325,1060997],[8326,1060998],[8327,1060999],[8328,1061000],[8329,1061001],[8330,1061002],[8331,1061003],[8332,1061004],[8333,1061005],[8334,1061006],[8336,1061008],[8337,1061009],[8338,1061010],[8339,1061011],[8340,1061012],[8341,1061013],[8342,1061014],[8343,1061015],[8344,1061016],[8345,1061017],[8346,1061018],[8347,1061019],[8348,1061020],[8352,1061024],[8353,1061025],[8354,1061026],[8355,1061027],[8356,1061028],[8357,1061029],[8358,1061030],[8359,1061031],[8360,1061032],[8361,1061033],[8362,1061034],[8363,1061035],[8364,1061036],[8365,1061037],[8366,1061038],[8367,1061039],[8368,1061040],[8369,1061041],[8370,1061042],[8371,1061043],[8372,1061044],[8373,1061045],[8374,1061046],[8375,1061047],[8376,1061048],[8377,1061049],[8378,1061050],[8379,1061051],[8380,1061052],[8381,1061053],[8382,1061054],[8383,1061055],[8384,1061056],[8448,1061120],[8449,1061121],[8450,1061122],[8451,1061123],[8452,1061124],[8453,1061125],[8454,1061126],[8455,1061127],[8456,1061128],[8457,1061129],[8458,1061130],[8459,1061131],[8460,1061132],[8461,1061133],[8462,1061134],[8463,1061135],[8464,1061136],[8465,1061137],[8466,1061138],[8467,1061139],[8468,1061140],[8469,1061141],[8470,1061142],[8471,1061143],[8472,1061144],[8473,1061145],[8474,1061146],[8475,1061147],[8476,1061148],[8477,1061149],[8478,1061150],[8479,1061151],[8480,1061152],[8481,1061153],[8482,1061154],[8483,1061155],[8484,1061156],[8485,1061157],[8486,1061158],[8487,1061159],[8488,1061160],[8489,1061161],[8490,1061162],[8491,1061163],[8492,1061164],[8493,1061165],[8494,1061166],[8495,1061167],[8496,1061168],[8497,1061169],[8498,1061170],[8499,1061171],[8500,1061172],[8501,1061173],[8502,1061174],[8503,1061175],[8504,1061176],[8505,1061177],[8506,1061178],[8507,1061179],[8508,1061180],[8509,1061181],[8510,1061182],[8511,1061183],[8512,1061184],[8513,1061185],[8514,1061186],[8515,1061187],[8516,1061188],[8517,1061189],[8518,1061190],[8519,1061191],[8520,1061192],[8521,1061193],[8522,1061194],[8523,1061195],[8524,1061196],[8525,1061197],[8526,1061198],[8527,1061199],[8579,1061251],[8580,1061252],[8592,1061264],[8593,1061265],[8594,1061266],[8595,1061267],[8596,1061268],[8597,1061269],[8598,1061270],[8599,1061271],[8600,1061272],[8601,1061273],[8602,1061274],[8603,1061275],[8604,1061276],[8605,1061277],[8606,1061278],[8607,1061279],[8608,1061280],[8609,1061281],[8610,1061282],[8611,1061283],[8612,1061284],[8613,1061285],[8614,1061286],[8615,1061287],[8616,1061288],[8617,1061289],[8618,1061290],[8619,1061291],[8620,1061292],[8621,1061293],[8622,1061294],[8623,1061295],[8624,1061296],[8625,1061297],[8626,1061298],[8627,1061299],[8628,1061300],[8629,1061301],[8630,1061302],[8631,1061303],[8632,1061304],[8633,1061305],[8634,1061306],[8635,1061307],[8636,1061308],[8637,1061309],[8638,1061310],[8639,1061311],[8640,1061312],[8641,1061313],[8642,1061314],[8643,1061315],[8644,1061316],[8645,1061317],[8646,1061318],[8647,1061319],[8648,1061320],[8649,1061321],[8650,1061322],[8651,1061323],[8652,1061324],[8653,1061325],[8654,1061326],[8655,1061327],[8656,1061328],[8657,1061329],[8658,1061330],[8659,1061331],[8660,1061332],[8661,1061333],[8662,1061334],[8663,1061335],[8664,1061336],[8665,1061337],[8666,1061338],[8667,1061339],[8668,1061340],[8669,1061341],[8670,1061342],[8671,1061343],[8672,1061344],[8673,1061345],[8674,1061346],[8675,1061347],[8676,1061348],[8677,1061349],[8678,1061350],[8679,1061351],[8680,1061352],[8681,1061353],[8682,1061354],[8683,1061355],[8684,1061356],[8685,1061357],[8686,1061358],[8687,1061359],[8688,1061360],[8689,1061361],[8690,1061362],[8691,1061363],[8692,1061364],[8693,1061365],[8694,1061366],[8695,1061367],[8696,1061368],[8697,1061369],[8698,1061370],[8699,1061371],[8700,1061372],[8701,1061373],[8702,1061374],[8703,1061375],[8704,1061376],[8705,1061377],[8706,1061378],[8707,1061379],[8708,1061380],[8709,1061381],[8710,1061382],[8711,1061383],[8712,1061384],[8713,1061385],[8714,1061386],[8715,1061387],[8716,1061388],[8717,1061389],[8718,1061390],[8719,1061391],[8720,1061392],[8721,1061393],[8722,1061394],[8723,1061395],[8724,1061396],[8725,1061397],[8726,1061398],[8727,1061399],[8728,1061400],[8729,1061401],[8730,1061402],[8731,1061403],[8732,1061404],[8733,1061405],[8734,1061406],[8735,1061407],[8736,1061408],[8737,1061409],[8738,1061410],[8739,1061411],[8740,1061412],[8741,1061413],[8742,1061414],[8743,1061415],[8744,1061416],[8745,1061417],[8746,1061418],[8747,1061419],[8748,1061420],[8749,1061421],[8750,1061422],[8751,1061423],[8752,1061424],[8753,1061425],[8754,1061426],[8755,1061427],[8756,1061428],[8757,1061429],[8758,1061430],[8759,1061431],[8760,1061432],[8761,1061433],[8762,1061434],[8763,1061435],[8764,1061436],[8765,1061437],[8766,1061438],[8767,1061439],[8768,1061440],[8769,1061441],[8770,1061442],[8771,1061443],[8772,1061444],[8773,1061445],[8774,1061446],[8775,1061447],[8776,1061448],[8777,1061449],[8778,1061450],[8779,1061451],[8780,1061452],[8781,1061453],[8782,1061454],[8783,1061455],[8784,1061456],[8785,1061457],[8786,1061458],[8787,1061459],[8788,1061460],[8789,1061461],[8790,1061462],[8791,1061463],[8792,1061464],[8793,1061465],[8794,1061466],[8795,1061467],[8796,1061468],[8797,1061469],[8798,1061470],[8799,1061471],[8800,1061472],[8801,1061473],[8802,1061474],[8803,1061475],[8804,1061476],[8805,1061477],[8806,1061478],[8807,1061479],[8808,1061480],[8809,1061481],[8810,1061482],[8811,1061483],[8812,1061484],[8813,1061485],[8814,1061486],[8815,1061487],[8816,1061488],[8817,1061489],[8818,1061490],[8819,1061491],[8820,1061492],[8821,1061493],[8822,1061494],[8823,1061495],[8824,1061496],[8825,1061497],[8826,1061498],[8827,1061499],[8828,1061500],[8829,1061501],[8830,1061502],[8831,1061503],[8832,1061504],[8833,1061505],[8834,1061506],[8835,1061507],[8836,1061508],[8837,1061509],[8838,1061510],[8839,1061511],[8840,1061512],[8841,1061513],[8842,1061514],[8843,1061515],[8844,1061516],[8845,1061517],[8846,1061518],[8847,1061519],[8848,1061520],[8849,1061521],[8850,1061522],[8851,1061523],[8852,1061524],[8853,1061525],[8854,1061526],[8855,1061527],[8856,1061528],[8857,1061529],[8858,1061530],[8859,1061531],[8860,1061532],[8861,1061533],[8862,1061534],[8863,1061535],[8864,1061536],[8865,1061537],[8866,1061538],[8867,1061539],[8868,1061540],[8869,1061541],[8870,1061542],[8871,1061543],[8872,1061544],[8873,1061545],[8874,1061546],[8875,1061547],[8876,1061548],[8877,1061549],[8878,1061550],[8879,1061551],[8880,1061552],[8881,1061553],[8882,1061554],[8883,1061555],[8884,1061556],[8885,1061557],[8886,1061558],[8887,1061559],[8888,1061560],[8889,1061561],[8890,1061562],[8891,1061563],[8892,1061564],[8893,1061565],[8894,1061566],[8895,1061567],[8896,1061568],[8897,1061569],[8898,1061570],[8899,1061571],[8900,1061572],[8901,1061573],[8902,1061574],[8903,1061575],[8904,1061576],[8905,1061577],[8906,1061578],[8907,1061579],[8908,1061580],[8909,1061581],[8910,1061582],[8911,1061583],[8912,1061584],[8913,1061585],[8914,1061586],[8915,1061587],[8916,1061588],[8917,1061589],[8918,1061590],[8919,1061591],[8920,1061592],[8921,1061593],[8922,1061594],[8923,1061595],[8924,1061596],[8925,1061597],[8926,1061598],[8927,1061599],[8928,1061600],[8929,1061601],[8930,1061602],[8931,1061603],[8932,1061604],[8933,1061605],[8934,1061606],[8935,1061607],[8936,1061608],[8937,1061609],[8938,1061610],[8939,1061611],[8940,1061612],[8941,1061613],[8942,1061614],[8943,1061615],[8944,1061616],[8945,1061617],[8946,1061618],[8947,1061619],[8948,1061620],[8949,1061621],[8950,1061622],[8951,1061623],[8952,1061624],[8953,1061625],[8954,1061626],[8955,1061627],[8956,1061628],[8957,1061629],[8958,1061630],[8959,1061631],[10176,1062848],[10177,1062849],[10178,1062850],[10179,1062851],[10180,1062852],[10181,1062853],[10182,1062854],[10183,1062855],[10184,1062856],[10185,1062857],[10186,1062858],[10187,1062859],[10188,1062860],[10189,1062861],[10190,1062862],[10191,1062863],[10192,1062864],[10193,1062865],[10194,1062866],[10195,1062867],[10196,1062868],[10197,1062869],[10198,1062870],[10199,1062871],[10200,1062872],[10201,1062873],[10202,1062874],[10203,1062875],[10204,1062876],[10205,1062877],[10206,1062878],[10207,1062879],[10208,1062880],[10209,1062881],[10210,1062882],[10211,1062883],[10212,1062884],[10213,1062885],[10214,1062886],[10215,1062887],[10216,1062888],[10217,1062889],[10218,1062890],[10219,1062891],[10220,1062892],[10221,1062893],[10222,1062894],[10223,1062895],[10624,1063296],[10625,1063297],[10626,1063298],[10627,1063299],[10628,1063300],[10629,1063301],[10630,1063302],[10631,1063303],[10632,1063304],[10633,1063305],[10634,1063306],[10635,1063307],[10636,1063308],[10637,1063309],[10638,1063310],[10639,1063311],[10640,1063312],[10641,1063313],[10642,1063314],[10643,1063315],[10644,1063316],[10645,1063317],[10646,1063318],[10647,1063319],[10648,1063320],[10649,1063321],[10650,1063322],[10651,1063323],[10652,1063324],[10653,1063325],[10654,1063326],[10655,1063327],[10656,1063328],[10657,1063329],[10658,1063330],[10659,1063331],[10660,1063332],[10661,1063333],[10662,1063334],[10663,1063335],[10664,1063336],[10665,1063337],[10666,1063338],[10667,1063339],[10668,1063340],[10669,1063341],[10670,1063342],[10671,1063343],[10672,1063344],[10673,1063345],[10674,1063346],[10675,1063347],[10676,1063348],[10677,1063349],[10678,1063350],[10679,1063351],[10680,1063352],[10681,1063353],[10682,1063354],[10683,1063355],[10684,1063356],[10685,1063357],[10686,1063358],[10687,1063359],[10688,1063360],[10689,1063361],[10690,1063362],[10691,1063363],[10692,1063364],[10693,1063365],[10694,1063366],[10695,1063367],[10696,1063368],[10697,1063369],[10698,1063370],[10699,1063371],[10700,1063372],[10701,1063373],[10702,1063374],[10703,1063375],[10704,1063376],[10705,1063377],[10706,1063378],[10707,1063379],[10708,1063380],[10709,1063381],[10710,1063382],[10711,1063383],[10712,1063384],[10713,1063385],[10714,1063386],[10715,1063387],[10716,1063388],[10717,1063389],[10718,1063390],[10719,1063391],[10720,1063392],[10721,1063393],[10722,1063394],[10723,1063395],[10724,1063396],[10725,1063397],[10726,1063398],[10727,1063399],[10728,1063400],[10729,1063401],[10730,1063402],[10731,1063403],[10732,1063404],[10733,1063405],[10734,1063406],[10735,1063407],[10736,1063408],[10737,1063409],[10738,1063410],[10739,1063411],[10740,1063412],[10741,1063413],[10742,1063414],[10743,1063415],[10744,1063416],[10745,1063417],[10746,1063418],[10747,1063419],[10748,1063420],[10749,1063421],[10750,1063422],[10751,1063423],[10752,1063424],[10753,1063425],[10754,1063426],[10755,1063427],[10756,1063428],[10757,1063429],[10758,1063430],[10759,1063431],[10760,1063432],[10761,1063433],[10762,1063434],[10763,1063435],[10764,1063436],[10765,1063437],[10766,1063438],[10767,1063439],[10768,1063440],[10769,1063441],[10770,1063442],[10771,1063443],[10772,1063444],[10773,1063445],[10774,1063446],[10775,1063447],[10776,1063448],[10777,1063449],[10778,1063450],[10779,1063451],[10780,1063452],[10781,1063453],[10782,1063454],[10783,1063455],[10784,1063456],[10785,1063457],[10786,1063458],[10787,1063459],[10788,1063460],[10789,1063461],[10790,1063462],[10791,1063463],[10792,1063464],[10793,1063465],[10794,1063466],[10795,1063467],[10796,1063468],[10797,1063469],[10798,1063470],[10799,1063471],[10800,1063472],[10801,1063473],[10802,1063474],[10803,1063475],[10804,1063476],[10805,1063477],[10806,1063478],[10807,1063479],[10808,1063480],[10809,1063481],[10810,1063482],[10811,1063483],[10812,1063484],[10813,1063485],[10814,1063486],[10815,1063487],[10816,1063488],[10817,1063489],[10818,1063490],[10819,1063491],[10820,1063492],[10821,1063493],[10822,1063494],[10823,1063495],[10824,1063496],[10825,1063497],[10826,1063498],[10827,1063499],[10828,1063500],[10829,1063501],[10830,1063502],[10831,1063503],[10832,1063504],[10833,1063505],[10834,1063506],[10835,1063507],[10836,1063508],[10837,1063509],[10838,1063510],[10839,1063511],[10840,1063512],[10841,1063513],[10842,1063514],[10843,1063515],[10844,1063516],[10845,1063517],[10846,1063518],[10847,1063519],[10848,1063520],[10849,1063521],[10850,1063522],[10851,1063523],[10852,1063524],[10853,1063525],[10854,1063526],[10855,1063527],[10856,1063528],[10857,1063529],[10858,1063530],[10859,1063531],[10860,1063532],[10861,1063533],[10862,1063534],[10863,1063535],[10864,1063536],[10865,1063537],[10866,1063538],[10867,1063539],[10868,1063540],[10869,1063541],[10870,1063542],[10871,1063543],[10872,1063544],[10873,1063545],[10874,1063546],[10875,1063547],[10876,1063548],[10877,1063549],[10878,1063550],[10879,1063551],[10880,1063552],[10881,1063553],[10882,1063554],[10883,1063555],[10884,1063556],[10885,1063557],[10886,1063558],[10887,1063559],[10888,1063560],[10889,1063561],[10890,1063562],[10891,1063563],[10892,1063564],[10893,1063565],[10894,1063566],[10895,1063567],[10896,1063568],[10897,1063569],[10898,1063570],[10899,1063571],[10900,1063572],[10901,1063573],[10902,1063574],[10903,1063575],[10904,1063576],[10905,1063577],[10906,1063578],[10907,1063579],[10908,1063580],[10909,1063581],[10910,1063582],[10911,1063583],[10912,1063584],[10913,1063585],[10914,1063586],[10915,1063587],[10916,1063588],[10917,1063589],[10918,1063590],[10919,1063591],[10920,1063592],[10921,1063593],[10922,1063594],[10923,1063595],[10924,1063596],[10925,1063597],[10926,1063598],[10927,1063599],[10928,1063600],[10929,1063601],[10930,1063602],[10931,1063603],[10932,1063604],[10933,1063605],[10934,1063606],[10935,1063607],[10936,1063608],[10937,1063609],[10938,1063610],[10939,1063611],[10940,1063612],[10941,1063613],[10942,1063614],[10943,1063615],[10944,1063616],[10945,1063617],[10946,1063618],[10947,1063619],[10948,1063620],[10949,1063621],[10950,1063622],[10951,1063623],[10952,1063624],[10953,1063625],[10954,1063626],[10955,1063627],[10956,1063628],[10957,1063629],[10958,1063630],[10959,1063631],[10960,1063632],[10961,1063633],[10962,1063634],[10963,1063635],[10964,1063636],[10965,1063637],[10966,1063638],[10967,1063639],[10968,1063640],[10969,1063641],[10970,1063642],[10971,1063643],[10972,1063644],[10973,1063645],[10974,1063646],[10975,1063647],[10976,1063648],[10977,1063649],[10978,1063650],[10979,1063651],[10980,1063652],[10981,1063653],[10982,1063654],[10983,1063655],[10984,1063656],[10985,1063657],[10986,1063658],[10987,1063659],[10988,1063660],[10989,1063661],[10990,1063662],[10991,1063663],[10992,1063664],[10993,1063665],[10994,1063666],[10995,1063667],[10996,1063668],[10997,1063669],[10998,1063670],[10999,1063671],[11000,1063672],[11001,1063673],[11002,1063674],[11003,1063675],[11004,1063676],[11005,1063677],[11006,1063678],[11007,1063679],[11360,1064032],[11361,1064033],[11362,1064034],[11363,1064035],[11364,1064036],[11365,1064037],[11366,1064038],[11367,1064039],[11368,1064040],[11369,1064041],[11370,1064042],[11371,1064043],[11372,1064044],[11373,1064045],[11374,1064046],[11375,1064047],[11376,1064048],[11377,1064049],[11378,1064050],[11379,1064051],[11380,1064052],[11381,1064053],[11382,1064054],[11383,1064055],[11384,1064056],[11385,1064057],[11386,1064058],[11387,1064059],[11388,1064060],[11389,1064061],[11390,1064062],[11391,1064063],[42786,1095458],[42787,1095459],[42788,1095460],[42789,1095461],[42790,1095462],[42791,1095463],[42792,1095464],[42793,1095465],[42794,1095466],[42795,1095467],[42796,1095468],[42797,1095469],[42798,1095470],[42799,1095471],[42800,1095472],[42801,1095473],[42802,1095474],[42803,1095475],[42804,1095476],[42805,1095477],[42806,1095478],[42807,1095479],[42808,1095480],[42809,1095481],[42810,1095482],[42811,1095483],[42812,1095484],[42813,1095485],[42814,1095486],[42815,1095487],[42816,1095488],[42817,1095489],[42818,1095490],[42819,1095491],[42820,1095492],[42821,1095493],[42822,1095494],[42823,1095495],[42824,1095496],[42825,1095497],[42826,1095498],[42827,1095499],[42828,1095500],[42829,1095501],[42830,1095502],[42831,1095503],[42832,1095504],[42833,1095505],[42834,1095506],[42835,1095507],[42836,1095508],[42837,1095509],[42838,1095510],[42839,1095511],[42840,1095512],[42841,1095513],[42842,1095514],[42843,1095515],[42844,1095516],[42845,1095517],[42846,1095518],[42847,1095519],[42848,1095520],[42849,1095521],[42850,1095522],[42851,1095523],[42852,1095524],[42853,1095525],[42854,1095526],[42855,1095527],[42856,1095528],[42857,1095529],[42858,1095530],[42859,1095531],[42860,1095532],[42861,1095533],[42862,1095534],[42863,1095535],[42864,1095536],[42865,1095537],[42866,1095538],[42867,1095539],[42868,1095540],[42869,1095541],[42870,1095542],[42871,1095543],[42872,1095544],[42873,1095545],[42874,1095546],[42875,1095547],[42876,1095548],[42877,1095549],[42878,1095550],[42879,1095551],[42880,1095552],[42881,1095553],[42882,1095554],[42883,1095555],[42884,1095556],[42885,1095557],[42886,1095558],[42887,1095559],[42891,1095563],[42892,1095564],[42893,1095565],[42894,1095566],[42895,1095567],[42896,1095568],[42897,1095569],[42898,1095570],[42899,1095571],[42900,1095572],[42901,1095573],[42902,1095574],[42903,1095575],[42904,1095576],[42905,1095577],[42906,1095578],[42907,1095579],[42908,1095580],[42909,1095581],[42910,1095582],[42911,1095583],[42912,1095584],[42913,1095585],[42914,1095586],[42915,1095587],[42916,1095588],[42917,1095589],[42918,1095590],[42919,1095591],[42920,1095592],[42921,1095593],[42922,1095594],[42923,1095595],[42924,1095596],[42925,1095597],[42926,1095598],[42927,1095599],[42928,1095600],[42929,1095601],[42930,1095602],[42931,1095603],[42932,1095604],[42933,1095605],[42934,1095606],[42935,1095607],[42936,1095608],[42937,1095609],[42938,1095610],[42939,1095611],[42940,1095612],[42941,1095613],[42942,1095614],[42943,1095615],[42944,1095616],[42945,1095617],[42946,1095618],[42947,1095619],[42948,1095620],[42949,1095621],[42950,1095622],[42951,1095623],[42952,1095624],[42953,1095625],[42954,1095626],[42960,1095632],[42961,1095633],[42963,1095635],[42965,1095637],[42966,1095638],[42967,1095639],[42968,1095640],[42969,1095641],[42994,1095666],[42995,1095667],[42996,1095668],[42997,1095669],[42998,1095670],[42999,1095671],[43000,1095672],[43001,1095673],[43002,1095674],[43003,1095675],[43004,1095676],[43005,1095677],[43006,1095678],[43007,1095679],[43824,1096496],[43825,1096497],[43826,1096498],[43827,1096499],[43828,1096500],[43829,1096501],[43830,1096502],[43831,1096503],[43832,1096504],[43833,1096505],[43834,1096506],[43835,1096507],[43836,1096508],[43837,1096509],[43838,1096510],[43839,1096511],[43840,1096512],[43841,1096513],[43842,1096514],[43843,1096515],[43844,1096516],[43845,1096517],[43846,1096518],[43847,1096519],[43848,1096520],[43849,1096521],[43850,1096522],[43851,1096523],[43852,1096524],[43853,1096525],[43854,1096526],[43855,1096527],[43856,1096528],[43857,1096529],[43858,1096530],[43859,1096531],[43860,1096532],[43861,1096533],[43862,1096534],[43863,1096535],[43864,1096536],[43865,1096537],[43866,1096538],[43868,1096540],[43869,1096541],[43870,1096542],[43871,1096543],[43872,1096544],[43873,1096545],[43874,1096546],[43875,1096547],[43876,1096548],[43877,1096549],[43878,1096550],[43879,1096551],[43880,1096552],[43881,1096553],[64256,1107456],[64257,1107457],[64258,1107458],[64259,1107459],[64260,1107460],[64261,1107461],[64262,1107462],[65284,1108484],[65313,1108513],[65314,1108514],[65315,1108515],[65316,1108516],[65317,1108517],[65318,1108518],[65319,1108519],[65320,1108520],[65321,1108521],[65322,1108522],[65323,1108523],[65324,1108524],[65325,1108525],[65326,1108526],[65327,1108527],[65328,1108528],[65329,1108529],[65330,1108530],[65331,1108531],[65332,1108532],[65333,1108533],[65334,1108534],[65335,1108535],[65336,1108536],[65337,1108537],[65338,1108538],[65345,1108545],[65346,1108546],[65347,1108547],[65348,1108548],[65349,1108549],[65350,1108550],[65351,1108551],[65352,1108552],[65353,1108553],[65354,1108554],[65355,1108555],[65356,1108556],[65357,1108557],[65358,1108558],[65359,1108559],[65360,1108560],[65361,1108561],[65362,1108562],[65363,1108563],[65364,1108564],[65365,1108565],[65366,1108566],[65367,1108567],[65368,1108568],[65369,1108569],[65370,1108570],[67456,1106944],[67457,1106945],[67458,1106946],[67459,1106947],[67460,1106948],[67461,1106949],[67463,1106951],[67464,1106952],[67465,1106953],[67466,1106954],[67467,1106955],[67468,1106956],[67469,1106957],[67470,1106958],[67471,1106959],[67472,1106960],[67473,1106961],[67474,1106962],[67475,1106963],[67476,1106964],[67477,1106965],[67478,1106966],[67479,1106967],[67480,1106968],[67481,1106969],[67482,1106970],[67483,1106971],[67484,1106972],[67485,1106973],[67486,1106974],[67487,1106975],[67488,1106976],[67489,1106977],[67490,1106978],[67491,1106979],[67492,1106980],[67493,1106981],[67494,1106982],[67495,1106983],[67496,1106984],[67497,1106985],[67498,1106986],[67499,1106987],[67500,1106988],[67501,1106989],[67502,1106990],[67503,1106991],[67504,1106992],[67506,1106994],[67507,1106995],[67508,1106996],[67509,1106997],[67510,1106998],[67511,1106999],[67512,1107000],[67513,1107001],[67514,1107002],[119808,1105920],[119809,1105921],[119810,1105922],[119811,1105923],[119812,1105924],[119813,1105925],[119814,1105926],[119815,1105927],[119816,1105928],[119817,1105929],[119818,1105930],[119819,1105931],[119820,1105932],[119821,1105933],[119822,1105934],[119823,1105935],[119824,1105936],[119825,1105937],[119826,1105938],[119827,1105939],[119828,1105940],[119829,1105941],[119830,1105942],[119831,1105943],[119832,1105944],[119833,1105945],[119834,1105946],[119835,1105947],[119836,1105948],[119837,1105949],[119838,1105950],[119839,1105951],[119840,1105952],[119841,1105953],[119842,1105954],[119843,1105955],[119844,1105956],[119845,1105957],[119846,1105958],[119847,1105959],[119848,1105960],[119849,1105961],[119850,1105962],[119851,1105963],[119852,1105964],[119853,1105965],[119854,1105966],[119855,1105967],[119856,1105968],[119857,1105969],[119858,1105970],[119859,1105971],[120120,1106232],[120121,1106233],[120123,1106235],[120124,1106236],[120125,1106237],[120126,1106238],[120128,1106240],[120129,1106241],[120130,1106242],[120131,1106243],[120132,1106244],[120134,1106246],[120138,1106250],[120139,1106251],[120140,1106252],[120141,1106253],[120142,1106254],[120143,1106255],[120144,1106256],[120146,1106258],[120147,1106259],[120148,1106260],[120149,1106261],[120150,1106262],[120151,1106263],[120152,1106264],[120153,1106265],[120154,1106266],[120155,1106267],[120156,1106268],[120157,1106269],[120158,1106270],[120159,1106271],[120160,1106272],[120161,1106273],[120162,1106274],[120163,1106275],[120164,1106276],[120165,1106277],[120166,1106278],[120167,1106279],[120168,1106280],[120169,1106281],[120170,1106282],[120171,1106283],[120488,1106600],[120489,1106601],[120490,1106602],[120491,1106603],[120492,1106604],[120493,1106605],[120494,1106606],[120495,1106607],[120496,1106608],[120497,1106609],[120498,1106610],[120499,1106611],[120500,1106612],[120501,1106613],[120502,1106614],[120503,1106615],[120504,1106616],[120505,1106617],[120506,1106618],[120507,1106619],[120508,1106620],[120509,1106621],[120510,1106622],[120511,1106623],[120512,1106624],[120513,1106625],[120514,1106626],[120515,1106627],[120516,1106628],[120517,1106629],[120518,1106630],[120519,1106631],[120520,1106632],[120521,1106633],[120522,1106634],[120523,1106635],[120524,1106636],[120525,1106637],[120526,1106638],[120527,1106639],[120528,1106640],[120529,1106641],[120530,1106642],[120531,1106643],[120532,1106644],[120533,1106645],[120534,1106646],[120535,1106647],[120536,1106648],[120537,1106649],[120538,1106650],[120539,1106651],[120540,1106652],[120541,1106653],[120542,1106654],[120543,1106655],[120544,1106656],[120545,1106657],[120778,1106890],[120779,1106891],[120782,1106894],[120783,1106895],[120784,1106896],[120785,1106897],[120786,1106898],[120787,1106899],[120788,1106900],[120789,1106901],[120790,1106902],[120791,1106903],[120792,1106904],[120793,1106905],[120794,1106906],[120795,1106907],[120796,1106908],[120797,1106909],[120798,1106910],[120799,1106911],[120800,1106912],[120801,1106913],[122624,1107200],[122625,1107201],[122626,1107202],[122627,1107203],[122628,1107204],[122629,1107205],[122630,1107206],[122631,1107207],[122632,1107208],[122633,1107209],[122634,1107210],[122635,1107211],[122636,1107212],[122637,1107213],[122638,1107214],[122639,1107215],[122640,1107216],[122641,1107217],[122642,1107218],[122643,1107219],[122644,1107220],[122645,1107221],[122646,1107222],[122647,1107223],[122648,1107224],[122649,1107225],[122650,1107226],[122651,1107227],[122652,1107228],[122653,1107229],[122654,1107230],[122661,1107237],[122662,1107238],[122663,1107239],[122664,1107240],[122665,1107241],[122666,1107242]]);
+
+  function appendHtmlLiteral(builder, literal, start, missing) {
+    let index=start;
+    builder.append('"',[index++]);
+    for (const token of literal.tokens) {
+      const count=stringToCodepoints(token.text).length;
+      const indices=Array.from({length:count},(_,i)=>index+i);
+      builder.append(literalHtmlRenderText(token.value,missing),indices);
+      index+=count;
+    }
+    builder.append('"',[index++]);
+    return index;
+  }
+  function emitHtmlQuotedLiteral(seg,elements,{fontPx,sourceSegmentIndex,sourceBaseStart=0,sourceKind='quote'}) {
+    const source=String(seg.openQuote || '"')+seg.value+String(seg.closeQuote || '"');
+    const literal=readMixedLiteral(source);
+    if (!literal || literal.end!==source.length) return false;
+    // Preserve the established special handling of quoted UCSUR cartouches.
+    if (containsRecognizedCspUnicodeInput(literal.value)) return false;
+    if (!literal.value.length) return true;
+    const canonical=stringToCodepoints(literal.head);
+    const builder=createMappedRenderBuilder(canonical.length), missing=new Set();
+    appendHtmlLiteral(builder,readMixedLiteral(literal.head),0,missing);
+    const data=builder.finish();
+    __bridgeMakeRunElementFromCodepoints(elements,data.renderCps,{
+      fontPx,fontFamily:FONT_FAMILY_TEXT,fontRole:'word',elementKind:'html-quoted-literal',bypassRenderAdapter:true,
+      sourceText:String(seg.value),sourceStart:sourceBaseStart,sourceEnd:sourceBaseStart+String(seg.value).length,sourceKind,sourceSegmentIndex
+    });
+    const el=elements[elements.length-1];
+    el.cps=canonical.slice();el.canonicalCps=canonical.slice();el.canonicalToRenderSpans=data.canonicalToRenderSpans;
+    el.isQuoted=true;el.htmlQuotedLiteralsApplied=true;el.literalText=literal.value;
+    el.quoteOpenChar=seg.openQuote;el.quoteCloseChar=seg.closeQuote;
+    el.audioText=literal.value;el.htmlReferenceUnsupportedCodepoints=[...missing];el.literalSections=[literal.value];
+    return true;
+  }
+  // In te/to mode keep legacy TP interpretation for ordinary words. A token
+  // containing a reference or a directly entered supported non-ASCII symbol
+  // is a literal lexical unit, e.g. m&Omega; or μmol/L. Do not decode twice.
+  function emitInterpretedHtmlQuote(seg,elements,{fontPx,parser,mixedStyle,sourceSegmentIndex}) {
+    if (parser.htmlQuotedLiterals !== true) return false;
+    const source=String(seg.value ?? '');
+    const isLiteralToken = text => /&(?:[A-Za-z][A-Za-z0-9]*|#[xX]?[0-9A-Fa-f]+);/.test(text) ||
+      Array.from(text).some(ch=>ch.codePointAt(0)>127 && HTML_CARTOUCHE_PREFERRED.has(ch.codePointAt(0)));
+    const hits=Array.from(source.matchAll(/\S+/gu)).filter(m=>isLiteralToken(m[0]));
+    if (!hits.length) return false;
+    const start=elements.length;
+    const parseOrdinary=(text,offset)=>{
+      const opts={fontPx,parser,mixedStyle,sourceBaseStart:offset,sourceKind:'interpretedQuote',sourceSegmentIndex};
+      if (parser.mode==='sitelen-seli-kiwen') parseSskTextSegmentToElements(text,elements,opts);
+      else if (isSitelenPonaAsciiExtendedMode(parser)) parseSitelenPonaAsciiExtendedTextSegmentToElements(text,elements,opts);
+      else if (isStandardSitelenPonaAsciiCoreMode(parser)) parseStandardSitelenPonaAsciiCoreTextSegmentToElements(text,elements,opts);
+      else __bridgeParseTextSegmentToElements(text,elements,opts);
+    };
+    parseOrdinary('te',0);
+    let pos=0;
+    for (const hit of hits) {
+      if (hit.index>pos) parseOrdinary(source.slice(pos,hit.index),pos);
+      if (!emitHtmlQuotedLiteral({...seg,value:hit[0]},elements,{fontPx,sourceSegmentIndex,sourceBaseStart:hit.index,sourceKind:'interpretedQuote'})) {
+        elements.splice(start);return false;
+      }
+      pos=hit.index+hit[0].length;
+    }
+    if (pos<source.length) parseOrdinary(source.slice(pos),pos);
+    parseOrdinary('to',source.length);
+    for (let i=start;i<elements.length;i++) if (elements[i].type!=='gap') {
+      elements[i].interpretedQuote=true;elements[i].quoteOpenChar=seg.openQuote;elements[i].quoteCloseChar=seg.closeQuote;
+    }
+    return true;
+  }
+  function mixedGenericHtmlRenderData(source) {
+    const cart=readMixedCartouche(source);
+    if (!cart || cart.end!==source.length) return null;
+    const canonical='['+cart.sections.map(x=>x.kind==='literal'?x.head:x.text).join('')+']';
+    const canonicalCps=stringToCodepoints(canonical), builder=createMappedRenderBuilder(canonicalCps.length), missing=new Set();
+    let index=0;
+    builder.append('[',[index++]);
+    for (const section of cart.sections) {
+      if (section.kind==='literal') index=appendHtmlLiteral(builder,readMixedLiteral(section.head),index,missing);
+      else for(const ch of section.text) builder.append(ch,[index++]);
+    }
+    builder.append(']',[index]);
+    return {...builder.finish(),canonicalCps,missingHtml:[...missing],literalSections:cart.sections.filter(x=>x.kind==='literal').map(x=>x.value)};
+  }
+  function mixedGenericScientificRenderData(source) {
+    const cart = readMixedCartouche(source);
+    if (!cart || cart.end !== source.length) return null;
+    const canonicalCps = stringToCodepoints(source);
+    const builder = createMappedRenderBuilder(canonicalCps.length);
+    let index = 0;
+    builder.append('[', [index++]);
+    for (const section of cart.sections) {
+      for (const ch of section.text) {
+        const cp = ch.codePointAt(0);
+        const text = section.kind === 'pona' && (cp === 0x2153 || cp === 0x2154)
+          ? mixedScaleControlText(cp, true) : ch;
+        builder.append(text, [index++]);
+      }
+    }
+    builder.append(']', [index++]);
+    return { ...builder.finish(), canonicalCps };
+  }
+
+  function emitMixedCartoucheSegment(seg,elements,{fontPx,parser={},mixedStyle='short',sourceSegmentIndex=null}) {
+    const source = String(seg.value);
+    const opts = {...parser, mixedStyle, numericMode:parser.numericMode || (parser.mode === 'traditional' ? 'traditional' : 'uniform'),
+      abbreviateNumericCartouches:getAbbreviateNumericCartouches(),
+      relaxedNanpaLinjanParsing:getRelaxedNanpaLinjanParsing(), relaxedNanpaLinjanRendering:getRelaxedNanpaLinjanRendering()};
+    const parsed = NanpaParser.parseNumber(source,opts);
+    const useHtmlReferences = parser.htmlCartoucheReferences === true;
+    const useScientificAliases = !useHtmlReferences && parser.scientificCartoucheAliases === true;
+    let data = null;
+    if (parsed?.isLiteralHead) data=mixedNumberRenderData(parsed,__bridgeMixedNumericDisplay(parsed.numericBodyCodepoints),useScientificAliases,useHtmlReferences);
+    if (!data && seg.kind === 'literalNumber') return false;
+    const genericData = !data ? (useHtmlReferences ? mixedGenericHtmlRenderData(source) : useScientificAliases ? mixedGenericScientificRenderData(source) : null) : null;
+    const originalRenderCps = data?.renderCps || genericData?.renderCps || stringToCodepoints(source);
+    // Remap the ENTIRE cartouche, not just Greek letters: mixing a Latin
+    // run with private-use letters can still trigger script itemization.
+    // This is a per-font capability; never apply to V3 or unrelated fonts.
+    const unsupportedAliases = useScientificAliases
+      ? [...new Set(originalRenderCps.filter(cp => !SCIENTIFIC_CARTOUCHE_ALIAS_V1.has(cp)))] : [];
+    const scientificAliasesApplied = useScientificAliases && unsupportedAliases.length === 0;
+    const renderCps = scientificAliasesApplied
+      ? originalRenderCps.map(cp => SCIENTIFIC_CARTOUCHE_ALIAS_V1.get(cp)) : originalRenderCps;
+    if (unsupportedAliases.length) nanpaDebugEmit('mixed-cartouche:unsupported-scientific-aliases', { source, codepoints:unsupportedAliases });
+    __bridgeMakeRunElementFromCodepoints(elements,renderCps,{
+      fontPx, fontFamily:data ? FONT_FAMILY_NUMBER : FONT_FAMILY_CARTOUCHE,
+      fontRole:data ? 'number' : 'cartouche', elementKind:'mixed-cartouche', bypassRenderAdapter:true,
+      sourceText:source,sourceStart:seg.sourceStart,sourceEnd:seg.sourceEnd,sourceKind:seg.kind,sourceSegmentIndex
+    });
+    const el=elements[elements.length-1];
+    if (!el || el.type!=='run') return false;
+    el.isMixedCartouche=true;
+    if (useHtmlReferences) {
+      el.htmlCartoucheReferencesApplied=true;
+      el.htmlReferenceUnsupportedCodepoints=(data?.missingHtml || genericData?.missingHtml || []).slice();
+      el.literalSections=data ? [data.literalHead] : genericData?.literalSections || [];
+      if (!data && genericData) {
+        el.cps=genericData.canonicalCps.slice(); el.canonicalCps=genericData.canonicalCps.slice();
+        el.canonicalToRenderSpans=genericData.canonicalToRenderSpans;
+      }
+    }
+    if (useScientificAliases) {
+      el.scientificAliasesApplied=scientificAliasesApplied;
+      el.scientificAliasUnsupportedCodepoints=unsupportedAliases;
+      el.unaliasedRenderCps=originalRenderCps.slice();
+      // Generic mixed cartouches previously used the font input as canonical
+      // input. Keep that original representation, not the private aliases.
+      if (!data) {
+        const canonical = genericData?.canonicalCps || originalRenderCps;
+        el.cps=canonical.slice(); el.canonicalCps=canonical.slice();
+        if (genericData) el.canonicalToRenderSpans=genericData.canonicalToRenderSpans;
+      }
+    }
+    if (data) {
+      el.cps=data.canonicalCps.slice(); el.canonicalCps=data.canonicalCps.slice();
+      el.canonicalFullCps=data.canonicalCps.slice(); el.renderFullCps=renderCps.slice();
+      el.canonicalToRenderSpans=data.canonicalToRenderSpans;
+      el.isNumericCartouche=true; el.literalHead=data.literalHead; el.headGlyph=data.headGlyph;
+      el.headAndColonSpan=data.headAndColonSpan;
+      el.numericSourceIndices=data.numericSourceIndices;
+      el.displayedToFullCanonicalIndices=data.displayedToFullCanonicalIndices;
+      el.fullNumericCanonicalCps=parsed.codepoints.slice();
+      el.cartoucheProperName=parsed.properName;
+      el.literalHeadSpan={start:1,end:stringToCodepoints(parsed.headGlyph).length+1};
+      // Audio playback remains deferred: expose semantic and full source data,
+      // never split the contextual font run into independently shaped fragments.
+      el.numericSemantic=parsed;
+      el.numericSemanticGroups = [{role:'literal-head-and-colon', canonicalStart:1, canonicalEnd:data.headAndColonSpan.end}];
+    }
+    return true;
+  }
+
   async function astToLineElements(ast, config = {}) {
     const layout = config.layout || {};
     const parser = config.parser || {};
@@ -2318,6 +2812,11 @@ const SitelenRenderer = (() => {
             parseStandardSitelenPonaAsciiCoreTextSegmentToElements(seg.value, elements, { fontPx, parser, mixedStyle, sourceBaseStart: 0, sourceKind, sourceSegmentIndex });
           } else {
             __bridgeParseTextSegmentToElements(seg.value, elements, { fontPx, sourceBaseStart: 0, sourceKind, sourceSegmentIndex, mixedStyle });
+          }
+        }
+        else if (seg.kind === 'literalNumber' || seg.kind === 'mixedCartouche') {
+          if (!emitMixedCartoucheSegment(seg,elements,{fontPx,parser,mixedStyle,sourceSegmentIndex})) {
+            __bridgeParseTextSegmentToElements(seg.value,elements,{fontPx,sourceKind,sourceSegmentIndex,mixedStyle});
           }
         }
         else if (seg.kind === 'nativeAsciiQuotedCartouche') {
@@ -2347,7 +2846,9 @@ const SitelenRenderer = (() => {
           }
         }
         else if (seg.kind === 'quote') {
-          if (parser.interpretDoubleQuotesAsTeTo === true) {
+          if (parser.interpretDoubleQuotesAsTeTo === true && emitInterpretedHtmlQuote(seg,elements,{fontPx,parser,mixedStyle,sourceSegmentIndex})) {
+            // Explicit references survive te/to delimiter interpretation.
+          } else if (parser.interpretDoubleQuotesAsTeTo === true) {
             __bridgeParseInterpretedQuoteSegmentToElements(seg.value, elements, {
               fontPx,
               parser,
@@ -2358,6 +2859,9 @@ const SitelenRenderer = (() => {
               openQuote: seg.openQuote,
               closeQuote: seg.closeQuote
             });
+          } else if (useHtmlQuotedLiterals(parser) && emitHtmlQuotedLiteral(seg,elements,{fontPx,sourceSegmentIndex})) {
+            // V6 native literal run, without rails. Ordinary text and quotes
+            // interpreted as te/to still use their existing paths.
           } else {
             __bridgeParseQuoteSegmentToElements(seg.value, elements, {
               fontPx,
@@ -2375,6 +2879,11 @@ const SitelenRenderer = (() => {
           if (imgEl) elements.push({ ...imgEl, sourceKind, sourceSegmentIndex });
         }
         else if (seg.kind === 'rawUcsur') {
+          const mixedSource = seg.cps?.includes(0x22) ? seg.cps.map(cp=>String.fromCodePoint(cp)).join('') : '';
+          if (mixedSource && NanpaParser.parseNumber(mixedSource, parser)?.isLiteralHead) {
+            emitMixedCartoucheSegment({kind:'literalNumber',value:mixedSource,sourceStart:0,sourceEnd:mixedSource.length},elements,{fontPx,parser,mixedStyle,sourceSegmentIndex});
+            continue;
+          }
           if (!(typeof __bridgeEmitRawUcsurCodepointsWithOptionalManualTallies === "function" && __bridgeEmitRawUcsurCodepointsWithOptionalManualTallies(elements, seg.cps, {
             fontPx,
             fontFamily: seg.fontFamily || FONT_FAMILY_TEXT,
@@ -3261,6 +3770,7 @@ const SitelenRenderer = (() => {
     const tmp = document.createElement('canvas');
     const ctx = tmp.getContext('2d');
     ctx.textBaseline = 'alphabetic';
+    applyCanvasTextRendering(ctx, __textRendering);
 
     function measureTextLikeORIG(chars, px, fontFamily) {
       ctx.font = canvasFontShorthand(px, fontFamily);
@@ -3273,9 +3783,15 @@ const SitelenRenderer = (() => {
       return { chars, ascent, descent, left, w: tightW, h: Math.ceil(ascent + descent), px, fontFamily };
     }
 
-    function measureTextLike(chars, px, fontFamily, useAdvanceWidth = false) {
+    function measureTextLike(chars, px, fontFamily, useAdvanceWidth = false, mixedCartouche = false) {
       ctx.font = canvasFontShorthand(px, fontFamily);
+      if (mixedCartouche) {
+        ctx.save();
+        applyCanvasTextRendering(ctx, __textRendering ?? DEFAULT_TEXT_RENDERING);
+        try { ctx.fontKerning = 'normal'; } catch (_) {}
+      }
       const m = ctx.measureText(chars);
+      if (mixedCartouche) ctx.restore();
 
       const ascent = m.actualBoundingBoxAscent ?? Math.ceil(px * 0.8);
       const descent = m.actualBoundingBoxDescent ?? Math.ceil(px * 0.2);
@@ -3561,7 +4077,7 @@ const SitelenRenderer = (() => {
     }
 
     function buildAdaptedRunAudioGlyphLayout(el, measurement) {
-      if (!el || (el.type !== 'glyph' && el.type !== 'run')) return null;
+      if (!el || el.isMixedCartouche || el.htmlQuotedLiteralsApplied || (el.type !== 'glyph' && el.type !== 'run')) return null;
 
       const canonicalCps = getElementCanonicalCps(el);
       const renderCps = getElementRenderCps(el);
@@ -3695,7 +4211,7 @@ const SitelenRenderer = (() => {
           const syntheticCp = getSyntheticCornerBracketCodepoint(el);
           const m = syntheticCp != null
             ? measureSyntheticCornerBracket(el.px ?? fontPx, syntheticCp)
-            : measureTextLike(chars, el.px ?? fontPx, fam);
+            : measureTextLike(chars, el.px ?? fontPx, fam, !!el.htmlQuotedLiteralsApplied, !!(el.isMixedCartouche || el.htmlQuotedLiteralsApplied));
           const audioGlyphLayout = buildAdaptedRunAudioGlyphLayout(el, m);
           measuredEls.push({
             ...el,
@@ -3737,6 +4253,7 @@ const SitelenRenderer = (() => {
       lineGapPx: lineGap,
       fontPx,
       align: config?.layout?.align || 'left',
+      textRendering: __textRendering ?? DEFAULT_TEXT_RENDERING,
       fillStyle: config?.paint?.fillStyle || null,
       halo: {
         enabled: haloOn,
@@ -3792,6 +4309,7 @@ const SitelenRenderer = (() => {
           fontRole,
           fontFamily,
           fontPx: el.px ?? fontPx,
+          textRendering: __textRendering ?? DEFAULT_TEXT_RENDERING,
           xPx: x,
           drawXPx: drawX,
           yPx: drawYPx,
@@ -3805,6 +4323,22 @@ const SitelenRenderer = (() => {
           sourceEnd: Number.isFinite(Number(el.sourceEnd)) ? Number(el.sourceEnd) : null,
           sourceKind: (typeof el.sourceKind === 'string') ? el.sourceKind : null,
           sourceSegmentIndex: Number.isFinite(Number(el.sourceSegmentIndex)) ? Number(el.sourceSegmentIndex) : null,
+          ...(el.htmlQuotedLiteralsApplied ? {htmlQuotedLiteralsApplied:true,literalText:el.literalText,
+            htmlReferenceUnsupportedCodepoints:el.htmlReferenceUnsupportedCodepoints.slice(),literalSections:el.literalSections.slice()} : {}),
+          ...(el.htmlCartoucheReferencesApplied ? {htmlCartoucheReferencesApplied:true,
+            htmlReferenceUnsupportedCodepoints:el.htmlReferenceUnsupportedCodepoints.slice(),literalSections:el.literalSections.slice()} : {}),
+          ...(el.scientificAliasesApplied != null ? {scientificAliasesApplied:el.scientificAliasesApplied,
+            scientificAliasUnsupportedCodepoints:el.scientificAliasUnsupportedCodepoints.slice(),
+            unaliasedRenderCps:el.unaliasedRenderCps.slice()} : {}),
+          ...(el.isMixedCartouche ? { isMixedCartouche:true, isNumericCartouche:!!el.isNumericCartouche,
+            literalHead:el.literalHead ?? null, headGlyph:el.headGlyph ?? null,
+            headAndColonSpan:el.headAndColonSpan ? {...el.headAndColonSpan} : null,
+            numericSourceIndices:el.numericSourceIndices?.slice() || null,
+            displayedToFullCanonicalIndices:el.displayedToFullCanonicalIndices?.slice() || null,
+            fullNumericCanonicalCps:el.fullNumericCanonicalCps?.slice() || null,
+            cartoucheProperName:el.cartoucheProperName || null,
+            literalHeadSpan:el.literalHeadSpan ? {...el.literalHeadSpan} : null,
+            numericSemantic:el.numericSemantic || null, numericSemanticGroups:el.numericSemanticGroups?.map(x=>({...x})) || null } : {}),
           audioText: (typeof el.audioText === 'string') ? el.audioText : null,
           sourceTransform: (typeof el.sourceTransform === 'string') ? el.sourceTransform : null,
           encodedText,
@@ -3874,6 +4408,7 @@ const SitelenRenderer = (() => {
     if (!run || !run._element) throw new Error('renderRunToNewCanvas requires a run object returned by buildRenderPlan().');
     const scale = Math.max(1, Number(supersampleScale) || 1);
     const el = run._element;
+    const textRendering = normalizeTextRendering(run.textRendering) ?? DEFAULT_TEXT_RENDERING;
     const syntheticCornerCp = getSyntheticCornerBracketCodepoint(el);
     const baseW = Math.max(1, Math.ceil(Number(run.widthPx || el.w || 1)));
     const baseH = Math.max(1, Math.ceil(
@@ -3888,7 +4423,7 @@ const SitelenRenderer = (() => {
     c.height = drawH;
     const ctx = c.getContext('2d', { alpha: true });
     ctx.clearRect(0, 0, drawW, drawH);
-    const fillCss = run.fillStyle || getFgHex?.() || '#000000';
+    const fillCss = run.fillStyle || document.getElementById('fgPick')?.value || '#000000';
     if (syntheticCornerCp != null) {
       const px = Math.max(1, Number(run.fontPx || el.px || 16) * scale);
       const baseline = Math.round(Number(run.ascentPx || Math.ceil((run.fontPx || 16) * 0.8)) * scale);
@@ -3918,10 +4453,11 @@ const SitelenRenderer = (() => {
         }, (run.unknownDisplay || el.unknownDisplay || getUnknownTextDisplay()), fillCss);
       }
       if (typeof __bridgeDrawTextWithOptionalHalo === 'function') {
-        __bridgeDrawTextWithOptionalHalo(ctx, String(el.text || ''), 0, baseline, { px, fontFamily: fam, fillCss, cartoucheScaleFontPx: run.fontPx || el.px || 16 });
+        __bridgeDrawTextWithOptionalHalo(ctx, String(el.text || ''), 0, baseline, { px, fontFamily: fam, fillCss, cartoucheScaleFontPx: run.fontPx || el.px || 16, textRendering });
       } else {
         ctx.font = canvasFontShorthand(px, fam, run.fontPx || el.px || 16);
         ctx.textBaseline = 'alphabetic';
+        applyCanvasTextRendering(ctx, textRendering);
         ctx.fillStyle = fillCss;
         ctx.fillText(String(el.text || ''), 0, baseline);
       }
@@ -3931,10 +4467,11 @@ const SitelenRenderer = (() => {
       const baseline = Math.round((run.ascentPx || Math.ceil((run.fontPx || 16) * 0.8)) * scale);
       const chars = getElementRenderCps(el).map(cp => String.fromCodePoint(cp)).join('');
       if (typeof __bridgeDrawTextWithOptionalHalo === 'function') {
-        __bridgeDrawTextWithOptionalHalo(ctx, chars, 0, baseline, { px, fontFamily: fam, fillCss, cartoucheScaleFontPx: run.fontPx || el.px || 16 });
+        __bridgeDrawTextWithOptionalHalo(ctx, chars, 0, baseline, { px, fontFamily: fam, fillCss, cartoucheScaleFontPx: run.fontPx || el.px || 16, textRendering });
       } else {
         ctx.font = canvasFontShorthand(px, fam, run.fontPx || el.px || 16);
         ctx.textBaseline = 'alphabetic';
+        applyCanvasTextRendering(ctx, textRendering);
         ctx.fillStyle = fillCss;
         ctx.fillText(chars, 0, baseline);
       }
@@ -5642,6 +6179,7 @@ function wireHaloControls() {
       const px = getFontPx();
 
       ctx.textBaseline = "alphabetic";
+      applyCanvasTextRendering(ctx, __textRendering);
 
       ctx.font = canvasFontShorthand(px, FONT_FAMILY_TEXT);
       ctx.fillText(String.fromCodePoint(0xF196C), 0, 1);
@@ -9452,8 +9990,8 @@ function findNanpaLinjanTpPhraseSequences(text) {
       return cps;
     }
 
-    function setTextQuality(ctx) {
-      try { ctx.textRendering = "optimizeLegibility"; } catch (_) {}
+    function setTextQuality(ctx, textRendering = __textRendering ?? DEFAULT_TEXT_RENDERING) {
+      applyCanvasTextRendering(ctx, textRendering);
       try { ctx.fontKerning = "normal"; } catch (_) {}
     }
 
@@ -9471,12 +10009,12 @@ function findNanpaLinjanTpPhraseSequences(text) {
     }
 
 
-    function drawTextWithOptionalHalo(ctx, text, x, yBaseline, { px, fontFamily, fillCss, cartoucheScaleFontPx = px }) {
+    function drawTextWithOptionalHalo(ctx, text, x, yBaseline, { px, fontFamily, fillCss, cartoucheScaleFontPx = px, textRendering = __textRendering ?? DEFAULT_TEXT_RENDERING }) {
       const haloEnabled = getHaloEnabled();
       const haloCss = getHaloHex();
 
       ctx.font = canvasFontShorthand(px, fontFamily, cartoucheScaleFontPx);
-      setTextQuality(ctx);
+      setTextQuality(ctx, textRendering);
 
       if (haloEnabled) {
         ctx.save();
@@ -12220,11 +12758,13 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     }
 
     function lineToElements(line, { fontPx, mixedStyle = "short", parser = {} } = {}) {
+      parser = withStandardParserDefaults(parser);
       let s = isStandardSitelenPonaAsciiCoreMode(parser)
         ? String(line ?? "")
-        : preprocessTextAliases(line);
+        : preprocessTextAliases(line, parser);
 
-      const segs = splitLineIntoSegments(s);
+      const candidateSegments = splitLineIntoAstSegments(s, false, parser, false);
+      const segs = (parser.htmlQuotedLiterals === true || candidateSegments.some(seg=>seg.kind==='literalNumber'||seg.kind==='mixedCartouche')) ? candidateSegments : splitLineIntoSegments(s);
       const elements = [];
       nanpaDebugEmit("line-to-elements:start", {
         line: String(line ?? ""),
@@ -12277,6 +12817,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
               mixedStyle
             });
           }
+        } else if (seg.kind === 'literalNumber' || seg.kind === 'mixedCartouche') {
+          emitMixedCartoucheSegment(seg,elements,{fontPx,parser,mixedStyle,sourceSegmentIndex});
         } else if (seg.kind === "bracket") {
           if (parser.mode === "sitelen-seli-kiwen") {
             parseSskBracketSegmentToElements(seg.value, elements, {
@@ -12315,7 +12857,9 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
             });
           }
         } else if (seg.kind === "quote") {
-          if (parser.interpretDoubleQuotesAsTeTo === true) {
+          if (parser.interpretDoubleQuotesAsTeTo === true && emitInterpretedHtmlQuote(seg,elements,{fontPx,parser,mixedStyle,sourceSegmentIndex})) {
+            // Explicit references survive te/to delimiter interpretation.
+          } else if (parser.interpretDoubleQuotesAsTeTo === true) {
             parseInterpretedQuoteSegmentToElements(seg.value, elements, {
               fontPx,
               parser,
@@ -12326,6 +12870,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
               openQuote: seg.openQuote,
               closeQuote: seg.closeQuote
             });
+          } else if (useHtmlQuotedLiterals(parser) && emitHtmlQuotedLiteral(seg,elements,{fontPx,sourceSegmentIndex})) {
+            // Native rail-free literal shaping.
           } else {
             parseQuoteSegmentToElements(seg.value, elements, {
               fontPx,
@@ -12512,7 +13058,9 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
             const syntheticCp = getSyntheticCornerBracketCodepoint(el);
             const r = syntheticCp != null
               ? measureSyntheticCornerBracket(el.px ?? fontPx, syntheticCp)
-              : measureRun(ctx, getElementRenderCps(el), el.px ?? fontPx, fam);
+              : el.htmlQuotedLiteralsApplied
+                ? measureTextRun(ctx, getElementRenderCps(el).map(cp=>String.fromCodePoint(cp)).join(''), el.px ?? fontPx, fam)
+                : measureRun(ctx, getElementRenderCps(el), el.px ?? fontPx, fam);
             measuredEls.push({ ...el, m: r });
             w += r.w;
 
@@ -13703,6 +14251,11 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       }
     }
 
+    __bridgeMixedNumericDisplay = function(cps) {
+      const info = numericCartoucheDisplayInfo(cps);
+      const full = [CARTOUCHE_START_CP, ...info.cps, CARTOUCHE_END_CP];
+      return { ...info, scaleMarkers: info.cps.map((cp,i)=>numericCartoucheAutoVulgarScaleMarkerForCanonicalIndex(full,i+1)) };
+    };
     __bridgeGetFontPx = getFontPx;
     __bridgeWordGapForPx = wordGapForPx;
     __bridgePushGapIfNeeded = pushGapIfNeeded;
@@ -13731,6 +14284,19 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
 
 
   function mergeRendererInstanceConfig(baseConfig = {}, opts = {}) {
+    const baseFonts = baseConfig.fonts || {};
+    const nextFonts = opts.fonts || {};
+    const fontSettings = { ...(baseFonts.settings || {}), ...(nextFonts.settings || {}) };
+    const fontChanged = (nextFonts.fontKey != null && nextFonts.fontKey !== baseFonts.fontKey) ||
+      Object.entries(nextFonts.roles || {}).some(([role, family]) =>
+        family != null && family !== baseFonts.roles?.[role]);
+    if (fontChanged && !Object.prototype.hasOwnProperty.call(nextFonts.settings || {}, "textRendering")) {
+      delete fontSettings.textRendering;
+    }
+    const standardOptions = resolveStandardFontOptions(
+      opts.parser, nextFonts, nextFonts.settings,
+      baseConfig.parser, baseFonts, baseFonts.settings
+    );
     return {
       ...baseConfig,
       ...opts,
@@ -13744,7 +14310,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       },
       parser: {
         ...(baseConfig.parser || {}),
-        ...(opts.parser || {})
+        ...(opts.parser || {}),
+        ...standardOptions
       },
       fonts: {
         ...(baseConfig.fonts || {}),
@@ -13753,10 +14320,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           ...((baseConfig.fonts || {}).roles || {}),
           ...(((opts.fonts || {}).roles) || {})
         },
-        settings: {
-          ...((baseConfig.fonts || {}).settings || {}),
-          ...(((opts.fonts || {}).settings) || {})
-        }
+        settings: fontSettings
       }
     };
   }
@@ -13801,7 +14365,10 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
         applyConditionalLiteralCartoucheClipsToPlan(plan, config);
         plan.ast = effectiveAst;
         plan.linesElements = linesElements;
-        plan.diagnostics = [];
+        plan.diagnostics = plan.lines.flatMap(line => line.runs.flatMap(run =>
+          [...(run.scientificAliasUnsupportedCodepoints?.length ? [{code:'unsupported-scientific-cartouche-codepoints',
+            sourceText:run.sourceText, codepoints:run.scientificAliasUnsupportedCodepoints.slice()}] : []),
+            ...(run.htmlReferenceUnsupportedCodepoints?.length ? [{code:run.htmlQuotedLiteralsApplied?'missing-named-quoted-references':'missing-named-cartouche-references',sourceText:run.sourceText,codepoints:run.htmlReferenceUnsupportedCodepoints.slice()}] : [])]));
         return plan;
       });
     }
@@ -15773,9 +16340,18 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
 
   function _npCodepointsToWords(codepoints) {
     const rev = _npUcsurCpToWord();
-    return Array.from(codepoints ?? [])
-      .map(cp => rev.get(cp))
-      .filter(Boolean);
+    const cps = Array.from(codepoints ?? []);
+    if (!cps.includes(0x22)) return cps.map(cp => rev.get(cp)).filter(Boolean);
+    const out = []; let i = 0;
+    while (i < cps.length) {
+      if (cps[i] === 0x22) {
+        const text = cps.slice(i).map(cp=>String.fromCodePoint(cp)).join('');
+        const q = readMixedLiteral(text);
+        if (q && q.valid) { out.push(q.head); i += stringToCodepoints(text.slice(0,q.end)).length; continue; }
+      }
+      const cp=cps[i++]; const word=cp===_NP_CP_COLON ? ':' : rev.get(cp); if (word) out.push(word);
+    }
+    return out;
   }
 
   function _npWrapCartouche(codepoints) {
@@ -16589,6 +17165,63 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     };
   }
 
+  function buildLiteralNumberResult(source, syntax, opts, parserApi) {
+    if (!syntax || !isLiteralNumericHead(syntax.head)) return null;
+    const baseOpts = { ...opts, enableLiteralNumericHeads: false, nanpaColonParsing: true,
+      nanpaColonRendering: true, numericCartoucheStartGlyph: null, nasinNanpaPona: false };
+    // The literal wrapper itself establishes the numeric context. A proper
+    // name body therefore has an implicit Nanpa, but an explicitly written
+    // Nanpa must not be duplicated. In particular, never parse a bare Ne...
+    // proper name first: the ordinary compact-name grammar would consume Ne
+    // as the opening marker rather than the explicit positive sign.
+    const inner = syntax.inner.trim();
+    const properBody = syntax.format === 'literal-wrapper' &&
+      /^[A-Z][a-z]*(?:[ \t]+[A-Z][a-z]*)*$/.test(inner) &&
+      !/^Nanpa(?:[a-z]|[ \t]|$)/.test(inner);
+    // Mixed/lower-case compact names starting Ne use the same context rule.
+    // Preserve the established all-uppercase, unspaced raw-caps input syntax
+    // (which uses NE as a technical opening token and NS for explicit plus).
+    const compactNeBody = syntax.format === 'literal-wrapper' && /^ne/i.test(inner) &&
+      /^[A-Za-z]+(?:[ \t]+[A-Za-z]+)*$/.test(inner) && !/^[A-Z]+$/.test(inner);
+    const nameBody = compactNeBody
+      ? inner.split(/[ \t]+/).map(word => word[0].toUpperCase()+word.slice(1).toLowerCase()).join(' ')
+      : inner;
+    const numericInput = properBody || compactNeBody ? 'Nanpa ' + nameBody : inner;
+    // A final e belongs to a full two-glyph digit, not a trailing
+    // abbreviation separator. Preserve the full canonical reverse path.
+    if (syntax.format === 'literal-cartouche' && /\be\s+nanpa\s*\]$/i.test(inner)) {
+      baseOpts.abbreviateNumericCartouches = false;
+      baseOpts.numericCartoucheAbbreviation = false;
+      baseOpts.abbreviatedNumericCartouches = false;
+    }
+    const base = parserApi.parseNumber(numericInput, baseOpts);
+    // Tokenizable but semantically invalid names can return caps with a null
+    // display value in the legacy parser. Do not claim such a wrapper.
+    if (!base?.caps || base.displayValue == null || base.displayValue === '' || base.isDate || base.isTime || base.isCoordinate || base.isTimestamp || base.isBinary || base.isHex) return null;
+    if (!base.innerCodepoints || base.innerCodepoints[0] !== _NP_WORD_TO_UCSUR_CP.nanpa || base.innerCodepoints[1] !== _NP_WORD_TO_UCSUR_CP[':']) return null;
+    if (!String(base.uniqueCode || '').startsWith('#~') || !/^Nanpa\s+/.test(base.properName || '')) return null;
+    const headCps = stringToCodepoints(syntax.head);
+    const bodyCps = base.innerCodepoints.slice(1);
+    const innerCodepoints = [...headCps, ...bodyCps];
+    const codepoints = _npWrapCartouche(innerCodepoints);
+    const tpWords = [syntax.head, ...base.tpWords.slice(1)];
+    return { ...base, input: source, sourceFormat: syntax.format,
+      headGlyph: syntax.head, semanticStartGlyph: syntax.head, renderStartGlyph: syntax.head,
+      literalHead: syntax.value, isLiteralHead: true,
+      wrappedNumericInput: syntax.inner,
+      uniqueCode: '#~' + syntax.head + '~' + base.uniqueCode.slice(2),
+      properName: syntax.head + ':(' + base.properName.replace(/^Nanpa\s+/, '') + ')',
+      ucsurCodepoints: innerCodepoints.slice(), innerCodepoints, codepoints,
+      numericBodyCodepoints: base.innerCodepoints.slice(),
+      hexCodepoints: innerCodepoints.map(cp=>cp.toString(16).toUpperCase().padStart(4,'0')).join(' '),
+      hexWithCartouche: codepoints.map(cp=>cp.toString(16).toUpperCase().padStart(4,'0')).join(' '),
+      tpWords, words: tpWords.slice(),
+      commonSitelenPonaCharacterNames: '[' + tpWords.join(' ') + ']',
+      literalHeadSpan: { start: 0, end: headCps.length },
+      headAndColonSpan: { start: 0, end: headCps.length + 1 }
+    };
+  }
+
   const NanpaParser = Object.freeze({
   parseIsoTimestamp(input, opts = {}) {
     return _npBuildIsoTimestampResult(input, opts);
@@ -16602,8 +17235,20 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     const relaxedRendering = _npRelaxedRenderingFromOpts(opts);
 
     if (input == null || String(input).trim() === "") return null;
-    const s = String(input).trim();
+    const originalInput = String(input).trim();
+    let s = originalInput;
+    const marked = s.startsWith(String.fromCodePoint(_NP_CARTOUCHE_START_CP)) && s.endsWith(String.fromCodePoint(_NP_CARTOUCHE_END_CP));
+    const q = readMixedLiteral(s, marked ? 2 : 0);
+    if (q?.valid && s.codePointAt(q.end) === _NP_CP_COLON) {
+      const body = stringToCodepoints(s.slice(q.end, marked ? -2 : undefined));
+      const words = body.map(cp=>cp===_NP_CP_COLON ? ':' : _npCodepointsToWords([cp])[0]);
+      if (words.every(Boolean)) s='['+q.head+' '+words.join(' ')+']';
+    }
 
+    if (opts.enableLiteralNumericHeads !== false && _npNanpaColonParsingFromOpts(opts)) {
+      const syntax = readLiteralNumericSyntax(s);
+      if (syntax) return buildLiteralNumberResult(originalInput, syntax, opts, this);
+    }
     // A complete single-tilde code is one timestamp, not three independent
     // scalar codes. Standalone #~suno~/#~tenpo~/#~ilo~ inputs are unchanged.
     if (s.startsWith("#~suno~") && s.includes("~tenpo~")) {
@@ -17630,6 +18275,15 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
   parseTpWordsToCodepoints(input) {
     const raw = String(input ?? "").trim();
     if (!raw) return [];
+    if (MIXED_QUOTE_RE.test(raw[0]) || (raw.startsWith('[') && MIXED_QUOTE_RE.test(raw.trimStart().slice(1).trimStart()[0]))) {
+      const parsed = this.parseNumber(raw.startsWith('[') ? raw : '['+raw+']');
+      if (parsed?.isLiteralHead) {
+        const cart = readMixedCartouche(raw.startsWith('[') ? raw : '['+raw+']');
+        const parts = cart.sections.filter(x=>x.kind==='literal'||x.text.trim());
+        const tokens = stripMixedBodyScales(parts[1].text).trim().split(/(\s+|:)/).filter(w=>w&&!/^\s+$/.test(w));
+        return [...stringToCodepoints(parsed.headGlyph), ...tokens.map(w=>_NP_WORD_TO_UCSUR_CP[_npResolveTpWordInputKey(w)])];
+      }
+    }
     const parts = raw.split(/(\s+|[·:])/).filter(s => s && !/^\s+$/.test(s));
     const cps = [];
     for (const p of parts) {
@@ -17688,7 +18342,13 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
   },
 
   isValidProperName(s) {
-    return _npIsValidNanpaLinjanProperName(s, arguments[1] || {});
+    const opts = arguments[1] || {};
+    const syntax = readLiteralNumericSyntax(s);
+    if (syntax?.format === 'literal-wrapper') {
+      if (!/^[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+)*$/.test(syntax.inner.trim())) return false;
+      return this.parseNumber(s, opts)?.isLiteralHead === true;
+    }
+    return _npIsValidNanpaLinjanProperName(s, opts);
   },
 
   isValidTimeOrDate(caps) {
@@ -17716,7 +18376,17 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
   },
 
   tpWordsToUcsurCodepoints(words) {
-    return Array.from(words ?? []).map(w => {
+    const input = Array.from(words ?? []);
+    if (isLiteralNumericHead(input[0])) {
+      const parsed = this.parseNumber('[' + input.join(' ') + ']');
+      if (!parsed?.isLiteralHead) throw new Error('Invalid literal-headed numeric word sequence');
+      return [...stringToCodepoints(parsed.headGlyph), ...input.slice(1).map(w=>{
+        const cp = _NP_WORD_TO_UCSUR_CP[String(w).toLowerCase()];
+        if (cp == null) throw new Error(`No UCSUR code point for word "${w}"`);
+        return cp;
+      })];
+    }
+    return input.map(w => {
       const cp = _NP_WORD_TO_UCSUR_CP[String(w).toLowerCase()];
       if (cp == null) throw new Error(`No UCSUR code point for word "${w}"`);
       return cp;

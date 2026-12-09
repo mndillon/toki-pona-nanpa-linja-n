@@ -326,7 +326,9 @@ toki pona [jan pona]
 pi(telo lete) pi jan
 ```
 
-The **Ligatures** TTF shapes sitelen pona ligatures and native cartouche controls. The **Literal** TTF is for literal ASCII/quoted content. The Preview tab is a font-shaping test; it is not a substitute for a website's separate Toki Pona date/time parser.
+The **Ligatures** TTF supports native sitelen pona ligatures, mixed quoted cartouches and external quoted literal text. The **Literal** TTF keeps its existing literal ASCII/quoted behaviour. Both native preview rows test the actual OpenType fonts; the additional **Parsed preview** uses the shared website renderer (including numeric and date/time expressions) with the compiled pair.
+
+Examples: `["m&Omega;" jan⅓,, wan⅔]`, `"&Omega;"`, `["EUR":½ wan tu seli nanpa½]`. Named HTML references inside quoted literals and fractional scaling are enabled automatically. Raw mixed-script text in LibreOffice can be split into separate shaping runs: use `"&Omega;"[seli]` or `"Ω"zz[seli]` instead of `"Ω"[seli]` when the cartouche rails disappear.
 
 ### Rails & spacing
 
@@ -390,6 +392,8 @@ Open the **Metrics & kerning** tab beside **Draw glyph**, **Compounds** and **Pr
 | **Export fonts ZIP** | Compiles both TTFs and packages a verified manifest, licences and quality report. |
 | **Use on this site** | Saves the compiled font pair in this browser for other pages of this website. |
 | **Import font ZIP** | Installs a previously exported compiled pair in this browser. |
+
+**Installed site fonts** lists browser-installed font pairs, including both installation routes. Preloaded website fonts are excluded. Use **Delete** and confirm to remove a pair from the shared site library; editable projects and downloaded ZIPs are unaffected. Reload other open website pages to update their font selectors.
 
 **Advanced font settings → Rasterization profile** can select Default, Grayscale without grid-fitting, or Grayscale with grid-fitting. This affects generated-font display hints; it does **not** toggle the visible drawing grid.
 

@@ -21,11 +21,13 @@ import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_A
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
 import {importedGlyphContours} from './imported-outline.js?v=0.3.42.2';
-import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.41.1';
+import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62';
 import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject} from './storage.js';
 import {makeZip} from './zip.js';
-import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.41';
-import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.41';
+import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';
+import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.62.1';
+import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.64';
+import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.62';
 import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.41';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';
 import {inspectProjectQuality} from './font-quality.js?v=0.3.50';
@@ -68,8 +70,10 @@ let previewAdjusterTimer=0,previewAdjusterNeedsRebuild=false;
 let previewAdjusterStart=null;
 const previewFaces=[];
 let fontActionBusy=false;
+let installedSiteFonts=null;
 function setFontActionBusy(value){
   fontActionBusy=!!value;
+  installedSiteFonts?.setBusy(fontActionBusy);
   for(const id of ['btnBuildFonts','btnUseOnSite','btnImportFontZip']){const button=$(id);if(button)button.disabled=fontActionBusy||(id!=='btnBuildFonts'&&!storageAvailable);}
 }
 
@@ -658,7 +662,10 @@ async function buildPreviewFonts(){
 }
 // Native OpenType preview of the actual TTFs compiled by Rust/WASM.
 // Text, visibility and display size are UI-only changes, never a rebuild.
+let parsedPreviewTimer,parsedPreviewSerial=0;
 function renderCompiledPreview(){
+  clearTimeout(parsedPreviewTimer);
+  const parsedSerial=++parsedPreviewSerial;
   const out=$('compiledPreviewOutput');if(!out)return;
   out.replaceChildren();
   if(!compiledPreview){
@@ -685,8 +692,29 @@ function renderCompiledPreview(){
     display.textContent=text;wrapper.appendChild(display);
     out.appendChild(wrapper);
   }
+  // Retain direct native OpenType preview (no parser preprocessing), and
+  // provide the website's parsed rendering independently in the same tab.
+  if(mode!=='literal' && $('previewParsed')?.checked){
+    const wrapper=document.createElement('section');wrapper.className='compiled-font-row';
+    const heading=document.createElement('strong');heading.textContent='Parsed preview (Ligatures)';wrapper.appendChild(heading);
+    const message=document.createElement('p');message.className='small muted';message.textContent='Rendering…';wrapper.appendChild(message);
+    out.appendChild(wrapper);
+    const pair=compiledPreview;
+    parsedPreviewTimer=setTimeout(async()=>{
+      try{
+        const dpr=window.devicePixelRatio||1;
+        const rendered=await renderWithCompiledFonts({input:text,ligatures:pair.normal,literal:pair.literal,fontPx:Math.round(fontSize*dpr)});
+        if(parsedSerial!==parsedPreviewSerial||pair!==compiledPreview||!wrapper.isConnected)return;
+        const canvas=rendered.canvas;
+        canvas.style.width=`${canvas.width/dpr}px`;canvas.style.height=`${canvas.height/dpr}px`;
+        canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Parsed sitelen pona preview');
+        message.replaceWith(canvas);
+      }catch(error){if(parsedSerial===parsedPreviewSerial&&wrapper.isConnected)message.textContent='Renderer error: '+String(error?.message||error);}
+    },150);
+  }
 }
 function wireCompiledPreviewControls(){
+  $('previewParsed')?.addEventListener('change',renderCompiledPreview);
   $('previewFontMode').addEventListener('change',renderCompiledPreview);
   $('previewTestText').addEventListener('input',renderCompiledPreview);
   const size=$('previewFontSize');
@@ -3258,7 +3286,7 @@ function stopPan(ev){
   panDrag=null;view.classList.remove('is-panning');
 }
 function wantsPan(ev){return tool==='pan'||spacePan||ev.button===1;}
-function switchTab(id){activeTab=id;document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===id;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});document.querySelectorAll('.pane').forEach(e=>{const on=e.id===`pane-${id}`;e.classList.toggle('active',on);e.hidden=!on;});if(id==='glyph')requestAnimationFrame(trackCanvasSize);if(id==='compound'){refreshCompoundChoices();renderCompound();}if(id==='preview'){renderCompiledPreview();showPreviewState();}if(id==='typography'){if($('typoGlyph'))$('typoGlyph').value=String(slotIndex);refreshTypographyUI();}if(id==='build'){refreshIdentity();refreshHintingUI();refreshPreviewAdjusters();}}
+function switchTab(id){activeTab=id;document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===id;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});document.querySelectorAll('.pane').forEach(e=>{const on=e.id===`pane-${id}`;e.classList.toggle('active',on);e.hidden=!on;});if(id==='glyph')requestAnimationFrame(trackCanvasSize);if(id==='compound'){refreshCompoundChoices();renderCompound();}if(id==='preview'){renderCompiledPreview();showPreviewState();}if(id==='typography'){if($('typoGlyph'))$('typoGlyph').value=String(slotIndex);refreshTypographyUI();}if(id==='build'){refreshIdentity();refreshHintingUI();refreshPreviewAdjusters();void installedSiteFonts?.refresh();}}
 // Compound editor: symbolic composition with user-owned override geometry.
 function compoundValue(){return `${$('compoundLeft').value}${$('compoundOperator').value}${$('compoundRight').value}`;}
 function refreshCompoundChoices(){for(const id of ['compoundLeft','compoundRight']){const select=$(id),last=select.value;select.textContent='';slots.filter(s=>s.kind!=='ascii'&&(slotMeta(s.index).word||s.word)&&!(slotMeta(s.index).word||s.word).startsWith('custom-')).forEach(s=>{const o=document.createElement('option');o.value=slotMeta(s.index).word||s.word;o.textContent=slotMeta(s.index).word||s.word;select.appendChild(o);});select.value=last|| (id==='compoundLeft'?'toki':'pona');if(!select.value)select.selectedIndex=0;}}
@@ -3346,7 +3374,7 @@ async function init(){await initializeGeometry();const resp=await fetch('./file-
  ctx.lineCap='round';ctx.lineJoin='round';let last=null;try{last=localStorage.getItem('spfm-active-project');}catch(_){/* storage unavailable in opaque origins */}
  try{projects=await listProjects();if(last&&!projects.some(x=>x.id===last))last=null;if(!last&&projects.length)last=projects[0].id;if(last)await switchProject(last);else{project=newProject('My Sitelen Pona Font');await saveNow();await switchProject(project.id);}}
  catch(e){storageAvailable=false;status('Project storage unavailable: '+e.message,true);project=newProject('Unsaved font');await selectGlyph(slots.findIndex(s=>s.word==='jan'));}
- initEvents();editorPaletteManager=setupEditorPalettes({renderLayers:renderGlyphLayerPalette});initializeGridSettings();wireGlyphLayerActions();void initializeEditorGeometry();$('btnDeleteProject').disabled=!storageAvailable;$('btnUseOnSite').disabled=!storageAvailable;refreshHintingUI();refreshIdentity();refreshCompoundChoices();renderOverrideList();showPreviewState();status(storageAvailable?'Font Maker ready · autosaving to IndexedDB':'Font Maker ready · IndexedDB unavailable; export a project file to preserve changes');}
+ initEvents();installedSiteFonts=initInstalledSiteFonts({onStatus:status});editorPaletteManager=setupEditorPalettes({renderLayers:renderGlyphLayerPalette});initializeGridSettings();wireGlyphLayerActions();void initializeEditorGeometry();$('btnDeleteProject').disabled=!storageAvailable;$('btnUseOnSite').disabled=!storageAvailable;refreshHintingUI();refreshIdentity();refreshCompoundChoices();renderOverrideList();showPreviewState();status(storageAvailable?'Font Maker ready · autosaving to IndexedDB':'Font Maker ready · IndexedDB unavailable; export a project file to preserve changes');}
 function initEvents(){
  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>chooseTool(b.dataset.tool));
  canvas.addEventListener('dblclick',insertBezierAtDoubleClick);

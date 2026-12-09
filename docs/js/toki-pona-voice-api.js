@@ -1,5 +1,5 @@
-import { NanpaParser } from './renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=296';
-import { REFERENCE_AUDIO_MANIFEST } from './audio-manifest.js?v=39';
+import { NanpaParser } from './renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=304';
+import { REFERENCE_AUDIO_MANIFEST } from './audio-manifest.js?v=41';
 
 export { NanpaParser, REFERENCE_AUDIO_MANIFEST };
 
@@ -790,6 +790,27 @@ export class TokiPonaVoice {
     const chunkRecords = [];
     const lex = lexSpeechText(speechText);
     const forceOrdinarySyllables = opts.forceOrdinarySyllables === true;
+    const literalBank = ['literal_pronunciations','character_pronunciations'].includes(opts.audioBank);
+    const literalEntries = literalBank ? (this.manifest[opts.audioBank] || {}) : {};
+    const literalEntry = Object.prototype.hasOwnProperty.call(literalEntries,opts.audioUnitKey)
+      ? literalEntries[opts.audioUnitKey] : null;
+    // Optional future dedicated file for an entire recognised component.
+    // Missing files fall back to its supplied Toki Pona speech, not silence.
+    if (literalEntry && typeof literalEntry === 'object' && literalEntry.file &&
+        opts.synthesis_mode !== 'reference_syllables_only') {
+      try {
+        const samples = await this.loadAudioSamples(literalEntry.file);
+        if (samples?.length) {
+          const result = concatChunkRecords([
+            {samples,meta:{kind:'speech',word:speechText,audioUnitKey:opts.audioUnitKey,literalComponent:true}},
+            {samples:gapSamples(scaledPauseSeconds(0.055,opts),sampleRate),meta:{kind:'gap',gapKind:'word'}}
+          ],sampleRate);
+          return {...result,sampleRate,warnings};
+        }
+      } catch (error) {
+        warnings.push({kind:'literal_audio',source:opts.audioUnitKey,message:`Dedicated audio unavailable: ${String(error?.message || error)}; using word/syllable fallback`});
+      }
+    }
     let i = 0;
     let phraseIndex = 0;
 
@@ -816,7 +837,7 @@ export class TokiPonaVoice {
         for (let wi = 0; wi < words.length; wi++) {
           const word = words[wi];
           const useTypedNumericHeadAudio =
-            opts.numericTypedHeadSyllableAudio === true &&
+            !literalBank && opts.numericTypedHeadSyllableAudio === true &&
             isProperStart &&
             wi === 0 &&
             ['suno', 'tenpo', 'toki', 'sike', 'mun', 'ilo', 'meso', 'lili', 'sitelen'].includes(normalizedTpWord(word)) &&
@@ -827,7 +848,7 @@ export class TokiPonaVoice {
           const wchunks = useTypedNumericHeadAudio
             ? (typedHeadAudio?.chunks || [])
             : await this.chunksForWord(word, opts, warnings, {
-                preferNanpaUnits: isProperStart && !forceOrdinarySyllables,
+                preferNanpaUnits: !literalBank && isProperStart && !forceOrdinarySyllables,
                 forceOrdinarySyllables,
                 audioBank: opts.audioBank,
                 audioUnitKey: opts.audioUnitKey
@@ -835,7 +856,7 @@ export class TokiPonaVoice {
           const syllableGap = normalizeSyllableGapSeconds(opts.syllableGapSeconds);
           const nanpaUnits = useTypedNumericHeadAudio
             ? (typedHeadAudio?.units || []).map(unit => unit.key)
-            : (!forceOrdinarySyllables && isProperStart && opts.synthesis_mode !== 'reference_words_only'
+            : (!literalBank && !forceOrdinarySyllables && isProperStart && opts.synthesis_mode !== 'reference_words_only'
                 ? nanpaUnitsForWord(word, this.manifest)
                 : null);
           const letterSoundKeys = opts.audioBank === 'letter_sounds'

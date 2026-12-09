@@ -3,10 +3,11 @@
 // Renders text with the sitelen pona parser/renderer module, using the two
 // fonts this page has just compiled with Rust/WASM:
 //   Ligatures TTF -> word, cartouche and number (nanpa linja n) roles
-//   Literal TTF   -> literal (quoted Latin), literal-cartouche and unknown roles
+//   Literal TTF   -> ordinary Latin fallback and unknown roles
+//   V6 Ligatures -> native mixed cartouches and external quoted literals
 // The renderer module is included unchanged. Everything specific to these
 // fonts lives here, in one render adapter.
-import SitelenRenderer from './renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=0.3.34';
+import SitelenRenderer from '../../js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309';
 
 import {RENDER_ADAPTER_ID,spfmLigaturesAdapter} from './spfm-render-adapter.js?v=0.3.34';
 export {RENDER_ADAPTER_ID,spfmLigaturesAdapter};
@@ -37,7 +38,7 @@ export function rendererConfig({ ligatures, literal, fontPx = 48, color = '#1111
     parser: { ...PARSER_CONFIG },
     fonts: {
       renderAdapterId: 'identity',
-      cartoucheVulgarFractions: true,
+      settings: { textRendering: 'geometricPrecision' },
       roles: { word: ligatures, text: ligatures, cartouche: ligatures, number: ligatures,
                literal, literalCartouche: literal, unknown: literal }
     }
@@ -113,7 +114,7 @@ export async function renderParserPreview() {
     canvas.style.width = `${canvas.width / dpr}px`;
     canvas.style.height = `${canvas.height / dpr}px`;
     out.appendChild(canvas);
-    status.textContent = `Rendered at ${sizePx} px with the compiled Ligatures font (words, cartouches, numbers) and Literal font (quoted text).`;
+    status.textContent = `Rendered at ${sizePx} px with the compiled Ligatures font (words, cartouches, numbers) and Literal font (ordinary literal fallback).`;
   } catch (e) {
     if (mine !== serial) return;
     out.textContent = '';

@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Proposal: mixed literal cartouches in sitelen pona</title>
+<link rel="icon" href="/icons/favicon.ico" sizes="any">
+<link rel="icon" href="/icons/favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/favicon-16x16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/icons/favicon-180x180.png" sizes="180x180">
+<style>
+  :root {
+    --bg: #F3DFC0;
+    --card: #FAECD7;
+    --border: #d0d7de;
+    --muted: #3f4750;
+    --text: #111;
+    --pad: 14px;
+    --gap: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text); }
+  body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:24px; }
+  button, select, textarea { font:inherit; }
+  .skipLink { position:absolute; left:-10000px; top:auto; }
+  .skipLink:focus { left:12px; top:12px; z-index:1000; padding:8px 10px; background:#fff; color:#111; border:2px solid #111; border-radius:6px; }
+  .card { max-width:980px; margin:0; padding:var(--pad); border:1px solid var(--border); border-radius:12px; background:var(--bg); }
+  .pageHeadingRow { display:flex; align-items:flex-start; gap:7px; }
+  .pageHomeLink { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; width:28px; height:28px; margin-top:-4px; color:#111; opacity:.58; text-decoration:none; border-radius:5px; }
+  .pageHomeLink:hover { opacity:.9; background:rgba(17,17,17,.06); }
+  .pageHomeLink:focus-visible { opacity:1; outline:2px solid rgba(17,17,17,.65); outline-offset:2px; }
+  .pageHomeIcon { width:16px; height:16px; }
+  h1 { margin:0 0 6px; font-size:18px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  h3 { margin:18px 0 6px; font-size:15px; }
+  p, li { line-height:1.55; }
+  .help { font-size:12px; color:var(--muted); line-height:1.45; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+  .proposalIntro { margin:6px 0 10px; max-width:930px; }
+  .proposalIntro p { margin:8px 0; }
+  .proposalStatus { display:inline-block; margin:6px 0 4px; padding:4px 8px; border:1px solid rgba(17,17,17,.28); border-radius:999px; font-size:12px; font-weight:700; }
+  .proposalSection { margin-top:24px; }
+  .proposalCode { display:block; overflow-x:auto; white-space:nowrap; margin:6px 0; padding:7px 8px; border:1px solid rgba(17,17,17,.16); border-radius:7px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+  .proposalCompare { width:100%; border-collapse:collapse; margin:10px 0 14px; }
+  .proposalCompare th, .proposalCompare td { border:1px solid var(--border); padding:8px 9px; text-align:left; vertical-align:top; }
+  .proposalCompare th { font-size:12px; color:var(--muted); }
+  .playground { margin-top:12px; padding:14px; border:1px solid var(--border); border-radius:12px; background:rgba(255,255,255,.08); }
+  .controls { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:12px; margin:10px 0; }
+  label { font-weight:650; font-size:13px; }
+  select, textarea, button { border:1px solid rgba(17,17,17,.28); border-radius:7px; background:rgba(255,255,255,.20); color:inherit; }
+  select, button { min-height:36px; padding:6px 9px; }
+  textarea { width:100%; min-height:126px; resize:vertical; padding:10px; line-height:1.45; }
+  button { cursor:pointer; font-weight:650; }
+  button:hover:not(:disabled) { background:rgba(255,255,255,.36); }
+  button:disabled { opacity:.55; cursor:default; }
+  .fractionRow { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin:7px 0; }
+  .fractionButton { min-width:34px; min-height:30px; padding:3px 8px; font-size:15px; }
+  .buttonRow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0 0; }
+  .canvasWrap { margin-top:12px; padding:10px; min-height:90px; overflow:auto; border:1px solid var(--border); border-radius:10px; background:rgba(255,255,255,.12); }
+  #renderCanvas { display:block; max-width:none; }
+  .status { min-height:1.4em; margin-top:8px; font-size:12px; color:var(--muted); }
+  .proposalDisclaimer { margin-top:30px; padding-top:14px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); line-height:1.5; }
+  .sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; border:0!important; }
+  #loadingVeil { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--bg); transition:opacity .2s ease; }
+  #loadingVeil.ready { opacity:0; pointer-events:none; }
+  #loadingVeilCard { width:min(360px,100%); padding:22px; border:2px solid rgba(17,17,17,.38); border-radius:14px; background:var(--card); text-align:center; box-shadow:0 4px 18px rgba(17,17,17,.12); }
+  #loadingVeilSpinner { width:46px; height:46px; margin:0 auto 12px; border:5px solid rgba(17,17,17,.18); border-top-color:#111; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (max-width:720px) { body{padding:10px;} .controls{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div id="loadingVeil" role="status" aria-live="polite">
+  <div id="loadingVeilCard">
+    <div id="loadingVeilSpinner" aria-hidden="true"></div>
+    <div style="font-weight:750;font-size:18px">Loading proposal demo</div>
+    <div id="loadingVeilLabel" class="help" style="margin-top:7px">Loading fonts…</div>
+  </div>
+</div>
+<a class="skipLink" href="#main">Skip to content</a>
+<main class="card" id="main" aria-labelledby="pageTitle">
+  <div class="pageHeadingRow">
+    <a class="pageHomeLink" href="./index.html" aria-label="Home" title="Home">
+      <svg class="pageHomeIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 10.5 12 3.75l8.5 6.75M5.75 9.25V20h12.5V9.25M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </a>
+    <h1 id="pageTitle">Proposal: mixed literal cartouches in sitelen pona</h1>
+  </div>
+
+  <div class="proposalIntro">
+    <span class="proposalStatus">Experimental community proposal</span>
+    <p>Combine literal text and sitelen pona glyphs in a single cartouche using double quotation marks. In nanpa-linja-n numeric cartouches, literal heads and tails can identify currencies and units, as in <span class="mono">€125</span>, <span class="mono">125kg</span> and <span class="mono">125°C</span>.</p>
+    <p class="help"><a href="./index.html#fonts">Compatible fonts</a> · <a href="#detailHeading">Detailed proposal</a></p>
+  </div>
+
+  <section class="playground" aria-labelledby="playgroundHeading">
+    <h2 id="playgroundHeading">Try the proposal</h2>
+    <p style="margin-top:0">Try the examples below or enter your own text. Choose a font and size to see the rendered cartouches.</p>
+
+    <label for="proposalInput">Cartouche input</label>
+    <div class="fractionRow" role="group" aria-label="Insert vulgar fraction">
+      <span class="help">Insert:</span>
+      <button class="fractionButton" type="button" data-fraction="¼" aria-label="Insert one quarter">¼</button>
+      <button class="fractionButton" type="button" data-fraction="⅓" aria-label="Insert one third">⅓</button>
+      <button class="fractionButton" type="button" data-fraction="½" aria-label="Insert one half">½</button>
+      <button class="fractionButton" type="button" data-fraction="⅔" aria-label="Insert two thirds">⅔</button>
+      <button class="fractionButton" type="button" data-fraction="¾" aria-label="Insert three quarters">¾</button>
+    </div>
+    <textarea id="proposalInput" class="mono" autocapitalize="none" autocomplete="off" spellcheck="false">
+[ilo "USB"]
+€125
+125kg
+125°C
+(125):"&amp;micro;&amp;Omega;"
+125
+"CAD":(125)
+125K
+125k
+["&amp;euro;" wan tu luka nanpa½]
+["kg" wan tu luka nanpa½]
+["&amp;micro;&amp;Omega;" wan tu luka nanpa½]
+["m/s" wan tu luka nanpa½]
+["&amp;deg;C" wan tu luka nanpa½]
+[wan tu luka nanpa½ "kg"]
+[wan tu luka nanpa1/2 "&amp;deg;C"]
+[wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]
+125°
+125°F
+(125):"m/s&amp;sup2;"
+[ wan tu luka nanpa½ "&amp;deg;C"]
+"EUR":(123)
+["EUR" wan tu seli nanpa½]
+["kg" wan tu seli nanpa½]
+["m&amp;Omega;" wan tu seli nanpa½]
+</textarea>
+
+    <div class="controls">
+      <div>
+        <label for="proposalFontFamily">Font family</label>
+        <select id="proposalFontFamily" style="width:100%"></select>
+      </div>
+      <div>
+        <label for="proposalFontSize">Font size</label>
+        <select id="proposalFontSize" style="width:100%">
+          <option value="8">8 px</option><option value="10">10 px</option><option value="12">12 px</option><option value="14">14 px</option><option value="16">16 px</option>
+          <option value="20">20 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option><option value="36">36 px</option>
+          <option value="40">40 px</option><option value="44">44 px</option><option value="48">48 px</option><option value="56" selected>56 px</option><option value="64">64 px</option>
+          <option value="72">72 px</option><option value="80">80 px</option><option value="88">88 px</option><option value="96">96 px</option><option value="104">104 px</option>
+          <option value="120">120 px</option><option value="144">144 px</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="buttonRow">
+      <button id="proposalRender" type="button">Render</button>
+      <button id="proposalLoadExamples" type="button">Load examples</button>
+      <button id="proposalDownloadPdf" type="button" disabled>Download PDF</button>
+    </div>
+    <div class="canvasWrap"><canvas id="renderCanvas" width="1" height="1" aria-label="Rendered sitelen pona output"></canvas></div>
+    <div id="proposalStatus" class="status" aria-live="polite"></div>
+  </section>
+
+  <section class="proposalSection" aria-labelledby="detailHeading">
+    <h2 id="detailHeading">Detailed proposal</h2>
+    <h3>1. Historical context and scope</h3>
+    <p>Literal text within sitelen pona cartouches has historical precedent. A mixed literal cartouche contains both literal text and ordinary sitelen pona entries inside the same enclosure. This is distinct from a wholly literal cartouche and from an ordinary cartouche containing only sitelen pona entries. Existing cartouche forms are not intended to be displaced.</p>
+    <p>The proposed contribution is twofold: an explicit quotation convention for delimiting literal content and a semantic convention in which a literal head or tail identifies the quantity expressed by an adjacent nanpa-linja-n numerical value. The proposal does not assert historical priority for either convention or for mixed-script cartouches in general.</p>
+
+    <h3>2. Explicit literal-text delimitation</h3>
+    <p>Within a cartouche, paired double quotation marks delimit a literal segment. The enclosed text retains its characters and case, subject to the interpretation of supported character references. The quotation marks are input syntax and are not drawn. Unquoted sitelen pona entries continue to be interpreted according to the existing cartouche conventions.</p>
+    <p>This convention is independent of numerical notation. Literal content can also represent a name, abbreviation or other identifier within an ordinary cartouche. The following example illustrates the general convention:</p>
+    <code class="proposalCode">[ilo "USB"]</code>
+    <p>The intended output is the sitelen pona glyph for <em>ilo</em> followed by the literal characters USB, enclosed in one continuous cartouche. A wholly literal cartouche, such as <span class="mono">["USB"]</span>, is also consistent with this convention.</p>
+
+    <h3>3. Literal heads and tails in numeric cartouches</h3>
+    <p>A quoted literal expression at the start or end of a cartouche may serve as a semantic identifier when the remaining content is a valid nanpa-linja-n numerical expression. It identifies the unit, currency or other quantity to which the numerical value refers, rather than forming part of a phonetic name or the digits themselves.</p>
+    <code class="proposalCode">["EUR" wan tu seli nanpa½]</code>
+    <code class="proposalCode">[wan tu seli nanpa½ "kg"]</code>
+    <table class="proposalCompare">
+      <thead><tr><th>Input</th><th>Meaning and intended rendering</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">[ … ]</td><td>One continuous cartouche enclosure.</td></tr>
+        <tr><td class="mono">"EUR"</td><td>Literal numeric head at normal scale, identifying the currency; the delimiting quotation marks are not drawn.</td></tr>
+        <tr><td class="mono">wan tu seli</td><td>Full-size sitelen pona glyphs representing the digits 1, 2 and 3 in nanpa-linja-n.</td></tr>
+        <tr><td class="mono">nanpa½</td><td>A half-scale nanpa glyph at the end of the numerical content, before the literal tail when present.</td></tr>
+        <tr><td class="mono">"kg"</td><td>Literal numeric tail at normal scale, identifying the unit; the delimiting quotation marks are not drawn.</td></tr>
+      </tbody>
+    </table>
+    <p>The first example represents 123 euros and the second 123 kilograms. In both cases the literal identifies the quantity, so the usual opening half-scale <em>nanpa</em> and colon are omitted. For a literal head, the closing quotation mark delimits the head. For a literal tail, the closing half-scale <em>nanpa</em> delimits the numeric content. No extra colon or automatic visible space separates the literal from the numeric content; ordinary spaces in the explicit input separate glyph tokens, while spaces inside a quoted literal remain literal content.</p>
+    <p>An ordinary numeric cartouche without a literal identifier retains its usual opening <span class="mono">nanpa½ :½</span>. The earlier headed literal-tail form is still recognised as numeric input but is normalised by the renderer to the compact form:</p>
+    <code class="proposalCode">[nanpa1/2:1/2 wan tu luka nanpa1/2 "kg"]</code>
+    <code class="proposalCode">[wan tu luka nanpa1/2 "kg"]</code>
+    <p>The numeric body must satisfy the existing numeric grammar. A mixed cartouche such as <span class="mono">[ilo "USB"]</span> or <span class="mono">[wan tu luka "kg"]</span> remains an ordinary mixed cartouche, not a literal-tailed number. The compact tail form requires the closing numeric marker. The current implementation supports a literal head or a literal tail, not both in the same numeric cartouche.</p>
+    <p>The literal retains its conventional external meaning; the adjacent value retains the existing nanpa-linja-n digit encoding. This does not require the introduction of a new sitelen pona glyph for each unit or currency.</p>
+
+    <h3>4. Automatic numeric conversion</h3>
+    <p>A quoted literal head followed by a colon and a parenthesized number, or a parenthesized number followed by a colon and a quoted literal tail, provides an explicit numeric wrapper. The position of the literal is preserved in the resulting cartouche. The colon and parentheses are wrapper syntax, not visible glyphs.</p>
+    <table class="proposalCompare">
+      <thead><tr><th>Adjacent input or explicit wrapper</th><th>Explicit cartouche input</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">125</td><td class="mono">[nanpa½ :½ wan tu luka nanpa½]</td></tr>
+        <tr><td class="mono">"EUR":(123)</td><td class="mono">["EUR" wan tu seli nanpa½]</td></tr>
+        <tr><td class="mono">€125<br>"&amp;euro;":(125)</td><td class="mono">["&amp;euro;" wan tu luka nanpa½]</td></tr>
+        <tr><td class="mono">125kg<br>(125):"kg"</td><td class="mono">[wan tu luka nanpa½ "kg"]</td></tr>
+        <tr><td class="mono">125°C<br>(125):"&amp;deg;C"</td><td class="mono">[wan tu luka nanpa½ "&amp;deg;C"]</td></tr>
+        <tr><td class="mono">125µΩ<br>(125):"&amp;micro;&amp;Omega;"</td><td class="mono">[wan tu luka nanpa½ "&amp;micro;&amp;Omega;"]</td></tr>
+        <tr><td class="mono">(125):"m/s&amp;sup2;"</td><td class="mono">[wan tu luka nanpa½ "m/s&amp;sup2;"]</td></tr>
+        <tr><td class="mono">125K</td><td class="mono">[wan tu luka nanpa½ "K"]</td></tr>
+        <tr><td class="mono">125k</td><td class="mono">[nanpa½ :½ wan tu luka kulupu nanpa½]</td></tr>
+      </tbody>
+    </table>
+    <p>Each row gives equivalent inputs in the illustrated abbreviated numeric notation. Implicit literal heads are recognised for currency symbols; other heads such as <span class="mono">EUR</span> use the explicit wrapper. Implicit tails may start with a Unicode letter or degree sign, with letters, marks or numbers following. Thus <span class="mono">125°</span>, <span class="mono">125°C</span>, <span class="mono">125°F</span> and <span class="mono">125kg</span> are valid inputs without quotes. Compound units containing operators, such as m/s², can be expressed using a quoted tail.</p>
+    <p>The implicit numeric input syntax requires the literal and value to be adjacent: <span class="mono">125kg</span> is one numeric expression, while <span class="mono">125 kg</span> is separate text. This is a parser convention, not a change to the typographic conventions of SI units. A full stop starts a new sentence unless it belongs to a valid decimal number: <span class="mono">125.75kg</span> is one expression, but <span class="mono">125.Hello</span> and <span class="mono">125°C.Hello</span> retain the sentence boundary.</p>
+    <p>The existing magnitude suffixes are case-sensitive and reserved only when they form the complete suffix: <span class="mono">k</span>, <span class="mono">M</span>, <span class="mono">B</span> and <span class="mono">T</span>. For example, <span class="mono">125k</span> is 125 thousand and uses the existing <em>kulupu</em> glyph; <span class="mono">125K</span> has a literal tail for kelvin, and <span class="mono">125kg</span> has the literal tail kg. Explicit quoting disambiguates a reserved suffix, e.g. <span class="mono">(125):"T"</span> for a literal tesla symbol.</p>
+
+    <h3>5. Literal text, symbols and HTML named character references</h3>
+    <p>Literal text is not restricted to Latin characters. It may include symbols, Greek letters and other Unicode characters supported by the selected font configuration. HTML named character references provide an additional way to express these characters using ordinary keyboard input. A supported reference within a quoted segment represents its corresponding character in the rendered output, rather than the visible spelling of the reference.</p>
+    <table class="proposalCompare">
+      <thead><tr><th>Literal input</th><th>Intended visible text</th><th>Example use</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">"EUR"</td><td>EUR</td><td>Currency</td></tr>
+        <tr><td class="mono">"kg"</td><td>kg</td><td>Kilograms</td></tr>
+        <tr><td class="mono">"m&amp;Omega;"</td><td>mΩ</td><td>Milliohms</td></tr>
+        <tr><td class="mono">"&amp;euro;"</td><td>€</td><td>Euro symbol</td></tr>
+        <tr><td class="mono">"&amp;micro;&amp;Omega;"</td><td>µΩ</td><td>Microohms</td></tr>
+        <tr><td class="mono">"&amp;deg;C"</td><td>°C</td><td>Degrees Celsius</td></tr>
+        <tr><td class="mono">"m/s&amp;sup2;"</td><td>m/s²</td><td>Metres per second squared</td></tr>
+      </tbody>
+    </table>
+    <p>These character references substantially extend the expressive capabilities of literal cartouches without requiring new sitelen pona glyphs or a special keyboard layout. The examples describe the intended notation; actual reference and glyph coverage depends on the implementation. This is a character-input convention, not a facility for interpreting arbitrary HTML markup. Quoted fraction characters or fraction aliases are literal content, not glyph-scaling instructions.</p>
+    <h3>6. ASCII input and script segmentation</h3>
+    <p>HTML named character references have a further technical purpose when sitelen pona is produced through OpenType fonts in applications such as LibreOffice. Text shaping systems may divide a character sequence into separate runs according to its script, font, formatting or other properties. If a Latin-script cartouche input includes a direct Greek character such as Ω, script segmentation can prevent a font's contextual substitutions and positioning operations from acting across the complete sequence. This can interfere with constructing a continuous cartouche.</p>
+    <p>Using a named character reference for the Greek character, together with ASCII aliases for fractional scaling, allows the complete input to remain ASCII:</p>
+    <code class="proposalCode">["m&amp;Omega;" wan tu seli nanpa1/2]</code>
+    <code class="proposalCode">[wan tu seli nanpa1/2 "m&amp;Omega;"]</code>
+    <code class="proposalCode">[wan tu luka nanpa1/2 "&amp;micro;&amp;Omega;"]</code>
+    <p>The first two examples represent 123 milliohms, with the unit in the head or tail position; the third represents 125 microohms. Each is intended to form one continuous cartouche. In a font-based implementation, the ASCII reference must remain intact until the compatible font processes it; converting it to a Unicode Greek character before the application shapes the text would lose this particular advantage. The reference can instead be mapped to the intended symbol glyph during shaping.</p>
+    <p>This approach reduces script-driven fragmentation of the input and helps applications treat the cartouche as a single Latin-script shaping sequence. It does not guarantee a single run: changes in formatting, font selection or other application-specific shaping decisions may still introduce boundaries. The same notation can also be interpreted directly by a compatible parser and renderer.</p>
+
+    <h3>7. Fractional scaling</h3>
+    <p>Fraction modifiers apply only to eligible non-literal entries within the cartouche. A literal head or tail remains at its normal scale, while eligible punctuation or sitelen pona glyphs may be scaled independently. The modifier itself is not drawn. Literal-headed and literal-tailed numeric cartouches omit the opening numeric marker and its half-scale colon, while retaining the closing half-scale nanpa of the numeric content.</p>
+    <table class="proposalCompare">
+      <thead><tr><th>Unicode control</th><th>ASCII alias</th><th>Effect on the preceding eligible entry</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">¼</td><td class="mono">1/4</td><td>quarter scale</td></tr>
+        <tr><td class="mono">⅓</td><td class="mono">1/3</td><td>one-third scale</td></tr>
+        <tr><td class="mono">½</td><td class="mono">1/2</td><td>half scale</td></tr>
+        <tr><td class="mono">⅔</td><td class="mono">2/3</td><td>two-thirds scale</td></tr>
+        <tr><td class="mono">¾</td><td class="mono">3/4</td><td>three-quarter scale</td></tr>
+      </tbody>
+    </table>
+    <p>For example, <span class="mono">:1/2</span> and <span class="mono">:½</span> request the same half-scale colon in contexts where a colon is appropriate. Likewise, <span class="mono">nanpa1/2</span> and <span class="mono">nanpa½</span> request the same half-scale nanpa glyph. Unmodified sitelen pona entries remain full size.</p>
+
+    <h3>8. Cartouche continuity and font support</h3>
+    <p>The enclosure should remain continuous across literal text, punctuation and sitelen pona glyphs, including scaled entries. The proposal does not introduce new sitelen pona glyph meanings. Rendering depends on a compatible parser and renderer or a compatible font-based implementation, including support for the literal characters and character references used.</p>
+
+    <h3>9. Status and relationship to existing practice</h3>
+    <p>This page describes an experimental proposal and provides a demonstration for people to test. Its contribution is the definition of explicit literal-text delimitation and the semantic use of literal numeric heads and tails, supported by HTML named character references as an input mechanism. It is not a claim that literal cartouches are new, that the proposed conventions have no prior examples, or that these conventions or the numeric shorthand are part of the Common Sitelen Pona standard or an established community convention.</p>
+  </section>
+
+  <div class="proposalDisclaimer">
+    <strong>Disclaimer:</strong> This proposal and demonstration are provided “as is”. The examples are illustrative rather than prescriptive, and no claim is made that the proposed notation is standard, universally accepted, or suitable for every font size or cartouche. Users should judge legibility and usefulness for themselves.
+  </div>
+</main>
+
+<script type="module">
+import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=309";
+import {
+  createSitelenFontPairController,
+  TEXT_FONT_OPTION_SITELEN
+} from "./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=29";
+import { SitelenVectorExporter } from "./js/sitelen-vector-exporter.js?v=178";
+
+const DRAFT_DB = "cartouche-mixed-literal-proposal";
+const DRAFT_STORE = "kv";
+const DRAFT_KEY = "draft:cartouche-mixed-literal-proposal:textIn:v1";
+const FONT_SIZE_KEY = "cartoucheMixedLiteralProposalFontSize";
+const inputEl = document.getElementById("proposalInput");
+const DEFAULT_INPUT = inputEl.defaultValue.trim();
+const fontEl = document.getElementById("proposalFontFamily");
+const sizeEl = document.getElementById("proposalFontSize");
+const renderBtn = document.getElementById("proposalRender");
+const pdfBtn = document.getElementById("proposalDownloadPdf");
+const canvas = document.getElementById("renderCanvas");
+const statusEl = document.getElementById("proposalStatus");
+const loadingVeil = document.getElementById("loadingVeil");
+const loadingLabel = document.getElementById("loadingVeilLabel");
+
+function setStatus(message) { statusEl.textContent = String(message ?? ""); }
+function setLoading(message) { if (loadingLabel) loadingLabel.textContent = String(message ?? ""); }
+function hideLoading() {
+  loadingVeil?.classList.add("ready");
+  window.setTimeout(() => loadingVeil?.remove(), 250);
+}
+function fontPx() {
+  const n = Number(sizeEl?.value || 56);
+  return Number.isFinite(n) ? Math.max(8, n) : 56;
+}
+
+/* A single bootstrap entry is required by the existing controller. The
+   authoritative URLs, labels, families, settings and additional font pairs
+   are supplied by the existing preloaded-font-pairs manifest. */
+const bootstrapRegistry = {
+  nasinNanpa: {
+    key: "nasinNanpa",
+    label: "nasin nanpa",
+    parserMode: "sitelen-pona-ascii-extended",
+    textFamily: "nasinNanpa",
+    cartoucheFamily: "nasinNanpa-nanpa-linja-n",
+    literalCartoucheFamily: "nasinNanpa",
+    literalOptions: [[TEXT_FONT_OPTION_SITELEN, "sitelen font"]],
+    defaultTextFontOption: TEXT_FONT_OPTION_SITELEN,
+    faces: []
+  }
+};
+
+let renderer = null;
+let vectorExporter = null;
+let renderTimer = null;
+let saveTimer = null;
+
+const fontController = createSitelenFontPairController({
+  registry: bootstrapRegistry,
+  scriptSelect: fontEl,
+  textFontSelect: null,
+  storageKeyPrefix: "tpMixedLiteralProposal",
+  defaultPresetKey: "nasinNanpa",
+  defaultTextFontOption: TEXT_FONT_OPTION_SITELEN,
+  dynamicTextFontOption: TEXT_FONT_OPTION_SITELEN,
+  onInvalidate: () => {
+    renderer = null;
+    vectorExporter = null;
+  }
+});
+
+function openDraftDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DRAFT_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DRAFT_STORE)) db.createObjectStore(DRAFT_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function readDraft() {
+  const db = await openDraftDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE, "readonly");
+      const req = tx.objectStore(DRAFT_STORE).get(DRAFT_KEY);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  } finally { db.close(); }
+}
+
+async function writeDraft(value) {
+  const db = await openDraftDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(DRAFT_STORE, "readwrite");
+      tx.objectStore(DRAFT_STORE).put(String(value ?? ""), DRAFT_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("Draft save aborted."));
+    });
+  } finally { db.close(); }
+}
+
+function scheduleDraftSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    writeDraft(inputEl.value).catch(err => console.warn("[proposal draft] save failed", err));
+  }, 250);
+}
+
+function insertAtSelection(text) {
+  const start = Number.isFinite(inputEl.selectionStart) ? inputEl.selectionStart : inputEl.value.length;
+  const end = Number.isFinite(inputEl.selectionEnd) ? inputEl.selectionEnd : start;
+  const before = inputEl.value.slice(0, start);
+  const after = inputEl.value.slice(end);
+  inputEl.value = before + text + after;
+  const next = start + text.length;
+  inputEl.focus({ preventScroll: true });
+  inputEl.setSelectionRange(next, next);
+  inputEl.dispatchEvent(new Event("input", { bubbles:true }));
+}
+
+document.querySelectorAll("[data-fraction]").forEach(button => {
+  button.addEventListener("pointerdown", event => {
+    if (event.button == null || event.button === 0) event.preventDefault();
+  });
+  button.addEventListener("click", () => insertAtSelection(button.dataset.fraction || ""));
+});
+
+function buildBaseConfig() {
+  return {
+    layout: {
+      fontPx: fontPx(),
+      align: "left",
+      spacingPreset: "normal",
+      paddingPx: 18
+    },
+    paint: {
+      fillStyle: "#111111",
+      halo: { enabled:false, color:"#ffffff", widthPx:0 }
+    },
+    parser: {
+      mode: fontController.getActivePreset()?.parserMode || "sitelen-pona-ascii-extended",
+      literalStyle: "double-quote",
+      extensionStyle: "ssk",
+      cartoucheStyle: "ssk",
+      numericMode: "uniform",
+      mixedStyle: "short",
+      showUnknownText: true,
+      abbreviateNumericCartouches: true,
+      preserveNumericCartoucheBreaksInAbbreviation: false,
+      relaxedNanpaLinjanParsing: true,
+      relaxedNanpaLinjanRendering: true,
+      nanpaColonParsing: true,
+      nanpaColonRendering: true,
+      nasinNanpaPona: false,
+      interpretDoubleQuotesAsTeTo: false,
+      breakLinesAtFullStops: false,
+      enableHexParsing: false,
+      enableBinaryParsing: false,
+      enableBinaryRendering: false
+    }
+  };
+}
+
+function buildConfig() {
+  return fontController.buildRendererConfig({
+    textFontOptionKey: TEXT_FONT_OPTION_SITELEN,
+    baseConfig: buildBaseConfig()
+  });
+}
+
+async function ensureRenderer() {
+  if (!renderer) renderer = await SitelenRenderer.create({});
+  return renderer;
+}
+
+async function renderNow() {
+  const input = String(inputEl.value ?? "");
+  if (!input.trim()) {
+    canvas.width = 1;
+    canvas.height = 1;
+    canvas.getContext("2d").clearRect(0, 0, 1, 1);
+    setStatus("Nothing to render.");
+    return;
+  }
+
+  renderBtn.disabled = true;
+  pdfBtn.disabled = true;
+  setStatus("Rendering…");
+  try {
+    await fontController.waitForConfiguredFonts(fontPx());
+    const r = await ensureRenderer();
+    const config = buildConfig();
+    const rendered = await r.renderTextToNewCanvas({ input, ...config });
+    canvas.width = rendered.canvas.width;
+    canvas.height = rendered.canvas.height;
+    const ctx = canvas.getContext("2d", { alpha:true });
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(rendered.canvas, 0, 0);
+    pdfBtn.disabled = false;
+    setStatus(`Rendered with ${fontController.getActivePreset()?.label || "selected font"} at ${fontPx()} px.`);
+  } catch (err) {
+    console.error(err);
+    setStatus(`Render failed: ${err?.message ?? String(err)}`);
+  } finally {
+    renderBtn.disabled = false;
+  }
+}
+
+function scheduleRender() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => renderNow(), 90);
+}
+
+async function ensureVectorExporter() {
+  if (vectorExporter) return vectorExporter;
+  const r = await ensureRenderer();
+  vectorExporter = await SitelenVectorExporter.create({
+    renderer: r,
+    fontController,
+    wasmModuleUrl: new URL("./wasm/sitelen_vector_wasm.js?v=144", window.location.href).href,
+    onStatus: message => setStatus(message),
+    debug: false,
+    debugWasm: false
+  });
+  return vectorExporter;
+}
+
+async function downloadPdf() {
+  const input = String(inputEl.value ?? "");
+  if (!input.trim()) return;
+  pdfBtn.disabled = true;
+  setStatus("Preparing vector PDF…");
+  try {
+    await fontController.waitForConfiguredFonts(fontPx());
+    const exporter = await ensureVectorExporter();
+    const config = buildConfig();
+    await exporter.downloadPdf({
+      input,
+      config,
+      paddingPx: Math.max(18, Math.ceil(fontPx() * 0.20)),
+      fallbackWidthPx: canvas.width || null,
+      fallbackHeightPx: canvas.height || null,
+      filename: "cartouche-mixed-literal-proposal.pdf"
+    });
+    setStatus("Downloaded vector PDF.");
+  } catch (err) {
+    console.error(err);
+    setStatus(`PDF export failed: ${err?.message ?? String(err)}`);
+  } finally {
+    pdfBtn.disabled = false;
+  }
+}
+
+inputEl.addEventListener("input", () => { scheduleDraftSave(); scheduleRender(); });
+renderBtn.addEventListener("click", () => renderNow());
+document.getElementById("proposalLoadExamples").addEventListener("click", () => {
+  if (inputEl.value.trim() !== DEFAULT_INPUT && inputEl.value.trim() &&
+      !window.confirm("Replace the current input with the proposal examples?")) return;
+  inputEl.value = DEFAULT_INPUT;
+  inputEl.dispatchEvent(new Event("input", { bubbles:true }));
+});
+pdfBtn.addEventListener("click", () => downloadPdf());
+fontEl.addEventListener("change", async () => {
+  try {
+    fontController.setActivePreset(fontEl.value, { persist:true });
+    fontController.resetFontLoadState?.();
+    vectorExporter = null;
+    await renderNow();
+  } catch (err) {
+    setStatus(`Font change failed: ${err?.message ?? String(err)}`);
+  }
+});
+sizeEl.addEventListener("change", async () => {
+  try { localStorage.setItem(FONT_SIZE_KEY, sizeEl.value); } catch {}
+  fontController.resetFontLoadState?.();
+  vectorExporter = null;
+  await renderNow();
+});
+
+async function initialize() {
+  try {
+    setLoading("Preparing font controller…");
+    await fontController.ready;
+
+    setLoading("Loading font manifest…");
+    const syncResult = await fontController.syncPreloadedFontPairsFromManifest({
+      manifestUrl: "./fonts/preloaded-font-pairs.manifest.json?v=19",
+      onlyIfExisting: false,
+      force: false
+    });
+    if (!syncResult?.manifestLoaded) throw new Error("The preloaded font manifest could not be loaded.");
+
+    setLoading("Preparing fonts…");
+    await fontController.hydrateDynamicPresetsFromDb({ force:true });
+    fontController.populateScriptSelectOptions();
+    fontController.applyStoredSelections();
+
+    try {
+      const savedSize = localStorage.getItem(FONT_SIZE_KEY);
+      if (savedSize && Array.from(sizeEl.options).some(o => o.value === savedSize)) sizeEl.value = savedSize;
+    } catch {}
+
+    try {
+      const draft = await readDraft();
+      inputEl.value = (draft != null && String(draft).length) ? String(draft) : DEFAULT_INPUT;
+    } catch (err) {
+      console.warn("[proposal draft] restore failed", err);
+      inputEl.value = DEFAULT_INPUT;
+    }
+
+    await fontController.waitForConfiguredFonts(fontPx());
+    await ensureRenderer();
+    await renderNow();
+    hideLoading();
+  } catch (err) {
+    console.error(err);
+    setLoading(`Could not initialize: ${err?.message ?? String(err)}`);
+    setStatus(`Initialization failed: ${err?.message ?? String(err)}`);
+    renderBtn.disabled = false;
+  }
+}
+
+initialize();
+</script>
+
+
+
+<script>
+  const productionHosts = new Set([
+    'nanpa-linja-n.com',
+    'www.nanpa-linja-n.com'
+  ]);
+
+  if (!productionHosts.has(window.location.hostname)) {
+      window.goatcounter = { no_onload: true };
+  }
+ 
+
+  const pendingDownloadEvents = [];
+  let pendingDownloadEventsTimer = null;
+
+  function sendDownloadEvent(eventName) {
+    window.goatcounter.count({
+      path: eventName,
+      title: eventName,
+      event: true,
+      no_session: true
+    });
+  }
+
+  function flushPendingDownloadEvents() {
+    if (
+      !window.goatcounter ||
+      typeof window.goatcounter.count !== 'function'
+    ) {
+      return;
+    }
+
+    while (pendingDownloadEvents.length) {
+      sendDownloadEvent(pendingDownloadEvents.shift());
+    }
+
+    if (pendingDownloadEventsTimer !== null) {
+      clearInterval(pendingDownloadEventsTimer);
+      pendingDownloadEventsTimer = null;
+    }
+  }
+
+  function trackUsage(eventName) {
+    if (!productionHosts.has(window.location.hostname)) {
+      return;
+    }
+
+    if (
+      window.goatcounter &&
+      typeof window.goatcounter.count === 'function'
+    ) {
+      sendDownloadEvent(eventName);
+      return;
+    }
+
+    pendingDownloadEvents.push(eventName);
+
+    if (pendingDownloadEventsTimer === null) {
+      pendingDownloadEventsTimer = setInterval(flushPendingDownloadEvents, 100);
+    }
+  }
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest(
+      'a[data-download-track-type][data-download-track-name]'
+    );
+
+    if (!link) return;
+
+    const type = link.dataset.downloadTrackType;
+    const name = link.dataset.downloadTrackName;
+    trackUsage(`download-file-${type}-${name}`);
+  });
+</script>
+
+<script data-goatcounter="https://nanpalinjan.goatcounter.com/count" async src="./js/goatcounter-count.js">
+</script>
+ 
+</body>
+</html>

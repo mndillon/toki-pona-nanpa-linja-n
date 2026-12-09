@@ -17,29 +17,6 @@ function getStringFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
-/**
- * @param {number} width
- * @param {number} numerator
- * @param {number} denominator
- * @returns {number}
- */
-export function spacer_width(width, numerator, denominator) {
-    const ret = wasm.fractional_width(width, numerator, denominator);
-    return ret;
-}
-
-/**
- * @param {number} scaled_glyph_width
- * @param {number} tally_count
- * @param {number} tally_pitch
- * @param {number} tally_stroke
- * @param {number} side_clearance
- * @returns {number}
- */
-export function cell_width(scaled_glyph_width, tally_count, tally_pitch, tally_stroke, side_clearance) {
-    const ret = wasm.cell_width(scaled_glyph_width, tally_count, tally_pitch, tally_stroke, side_clearance);
-    return ret;
-}
 
 let WASM_VECTOR_LEN = 0;
 
@@ -68,6 +45,59 @@ export function inspect_attachment_geometry(source) {
         const ptr0 = passArray8ToWasm0(source, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.inspect_attachment_geometry(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * @param {Uint8Array} alpha
+ * @param {number} width
+ * @param {number} height
+ * @param {number} threshold
+ * @returns {string}
+ */
+export function trace_alpha(alpha, width, height, threshold) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(alpha, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.trace_alpha(ptr0, len0, width, height, threshold);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * @param {Uint8Array} source
+ * @returns {string}
+ */
+export function inspect_font(source) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(source, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.inspect_font(ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {
@@ -174,55 +204,42 @@ export function compile_project(project_json, source_font, kind) {
 }
 
 /**
- * @param {Uint8Array} source
- * @returns {string}
+ * @param {number} scaled_glyph_width
+ * @param {number} tally_count
+ * @param {number} tally_pitch
+ * @param {number} tally_stroke
+ * @param {number} side_clearance
+ * @returns {number}
  */
-export function inspect_font(source) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-        const ptr0 = passArray8ToWasm0(source, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.inspect_font(ptr0, len0);
-        var ptr2 = ret[0];
-        var len2 = ret[1];
-        if (ret[3]) {
-            ptr2 = 0; len2 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred3_0 = ptr2;
-        deferred3_1 = len2;
-        return getStringFromWasm0(ptr2, len2);
-    } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
+export function cell_width(scaled_glyph_width, tally_count, tally_pitch, tally_stroke, side_clearance) {
+    const ret = wasm.cell_width(scaled_glyph_width, tally_count, tally_pitch, tally_stroke, side_clearance);
+    return ret;
 }
 
 /**
- * @param {Uint8Array} alpha
  * @param {number} width
- * @param {number} height
- * @param {number} threshold
+ * @param {number} numerator
+ * @param {number} denominator
+ * @returns {number}
+ */
+export function spacer_width(width, numerator, denominator) {
+    const ret = wasm.fractional_width(width, numerator, denominator);
+    return ret;
+}
+
+/**
  * @returns {string}
  */
-export function trace_alpha(alpha, width, height, threshold) {
-    let deferred3_0;
-    let deferred3_1;
+export function font_template_profile() {
+    let deferred1_0;
+    let deferred1_1;
     try {
-        const ptr0 = passArray8ToWasm0(alpha, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.trace_alpha(ptr0, len0, width, height, threshold);
-        var ptr2 = ret[0];
-        var len2 = ret[1];
-        if (ret[3]) {
-            ptr2 = 0; len2 = 0;
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        deferred3_0 = ptr2;
-        deferred3_1 = len2;
-        return getStringFromWasm0(ptr2, len2);
+        const ret = wasm.font_template_profile();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
 }
 

@@ -291,7 +291,12 @@ function recordToStoredShape(record, fallbackLiteralOptions = DEFAULT_TEXT_FONT_
     createdAt: cleanString(record.createdAt || nowIso()),
     updatedAt: cleanString(record.updatedAt || nowIso()),
     support: record.support || null,
-    settings: normalizeStoredSettings(record.settings || null),
+    settings: normalizeStoredSettings({
+      // Older installed Font Maker pairs predate mixed quotes; preserve their
+      // behaviour with the new renderer rather than advertising V6 support.
+      ...(record.support?.generatedFontPair ? {mixedCartouches:false,htmlCartoucheReferences:false,htmlQuotedLiterals:false} : {}),
+      ...(record.settings || {})
+    }),
     notes: record.notes || null,
     metadataSuffix: cleanString(record.metadataSuffix || '-nanpa-linja-n'),
     manifestRev: cleanString(record.manifestRev || record.preloadedRev || ''),
@@ -851,6 +856,7 @@ export function createSitelenFontPairController({
       cartoucheVulgarFractions: tally.cartoucheVulgarFractions === true,
       emulateLegacyCartoucheScaling: tally.emulateLegacyCartoucheScaling === true,
       ...(tally.literalCartoucheEncoding === 'ascii-quoted' ? { literalCartoucheEncoding: 'ascii-quoted' } : {}),
+      ...Object.fromEntries(['mixedCartouches','htmlCartoucheReferences','htmlQuotedLiterals','scientificCartoucheAliases'].filter(k=>typeof tally[k]==='boolean').map(k=>[k,tally[k]])),
     };
   }
 
@@ -868,6 +874,7 @@ export function createSitelenFontPairController({
       ...(baseConfig || {}),
       fonts: {
         ...baseFonts,
+        settings: {...getPresetTallySettings(preset),...(baseFonts.settings||{})},
         renderAdapterId: cleanString(baseFonts.renderAdapterId || presetRenderAdapterId, DEFAULT_RENDER_ADAPTER_ID),
         renderAdapterSettings: {
           ...presetRenderAdapterSettings,
