@@ -410,7 +410,7 @@
   </div>
 
 <script type="module">
-import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=312";
+import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=313";
 
 (() => {
   "use strict";
@@ -2087,7 +2087,8 @@ import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-d
         if (drag.type === "tableau") flipTopTableauCardIfNeeded(game.tableau[drag.tableauIndex]);
         if (drag.type === "waste") autoMoveTopWasteAcesToFoundations();
         maybeAutoWinCheck();
-        if (!game.finished) maybeStartAutoSolve();
+        // Respect an intentional withdrawal from a foundation.
+        if (!game.finished && drag.type !== "foundation") maybeStartAutoSolve();
         updateButtons();
         setStatusI18n(game && game.autoSolving ? "statusAutoFinishing" : "statusMovedToTableau");
         persistGameSoon();
@@ -2121,7 +2122,8 @@ import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-d
     if (drag.type === "tableau") flipTopTableauCardIfNeeded(game.tableau[drag.tableauIndex]);
     if (drag.type === "waste") autoMoveTopWasteAcesToFoundations();
     maybeAutoWinCheck();
-    if (!game.finished) maybeStartAutoSolve();
+    // Respect an intentional withdrawal from a foundation.
+    if (!game.finished && drag.type !== "foundation") maybeStartAutoSolve();
     updateButtons();
     setStatusI18n(game && game.autoSolving ? "statusAutoFinishing" : "statusMovedToTableau");
     persistGameSoon();
@@ -2228,7 +2230,10 @@ import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-d
 
   function finishDrag(e) {
     if (!drag) return;
+    // The release position can differ from the last pointermove position.
     const p = pointerPos(e);
+    drag.x = p.x - drag.offsetX;
+    drag.y = p.y - drag.offsetY;
     const ok = tryPlaceDrag(p.x, p.y);
     if (!ok) setStatusI18n("statusMoveNotAllowed");
     drag = null;
@@ -2237,7 +2242,12 @@ import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-d
   }
 
   canvas.addEventListener("pointerup", finishDrag);
-  canvas.addEventListener("pointercancel", finishDrag);
+  canvas.addEventListener("pointercancel", () => {
+    if (!drag) return;
+    // Cancellation is not a drop; the source has not yet been modified.
+    drag = null;
+    draw();
+  });
   canvas.addEventListener("dblclick", (e) => {
     if (!game || game.finished || game.autoSolving || optionsOverlay.classList.contains("show")) return;
     const p = pointerPos(e);
@@ -3357,9 +3367,12 @@ import SitelenRenderer from "./js/renderer-fontuploads-renderer-preview-bottom-d
     if (!game) return;
     for (let i = 0; i < 4; i++) {
       const pile = game.foundations[i];
-      if (!pile.length) continue;
-      if (drag && drag.type === "foundation" && drag.foundationIndex === i) continue;
-      drawCard(pile[pile.length - 1], layout.foundations[i].x, layout.foundations[i].y);
+      // During a drag, reveal the card underneath the selected top card.
+      // The source pile remains unchanged until a legal drop is committed.
+      const draggingTop = drag && drag.type === "foundation" && drag.foundationIndex === i;
+      const visibleIndex = pile.length - (draggingTop ? 2 : 1);
+      if (visibleIndex < 0) continue;
+      drawCard(pile[visibleIndex], layout.foundations[i].x, layout.foundations[i].y);
     }
   }
 

@@ -2683,7 +2683,11 @@ const SitelenRenderer = (() => {
       b.append('[',[0]);
       for (let i=0;i<body.length;i++) {
         const word = body[i] === _NP_CP_COLON ? ':' : _npCodepointsToWords([body[i]])[0];
-        const marker = display.scaleMarkers[payload[i].i];
+        // A literal tail identifies the quantity at the closing boundary.
+        // De-emphasize only the terminal nanpa; retain the ordinary opening
+        // pair and all internal numeric scaling and canonical source indices.
+        const isTerminalNanpa = payload[i].sourceIndex === parsed.numericBodyCodepoints.length - 1 && body[i] === _NP_CP_NANPA;
+        const marker = isTerminalNanpa ? 0x2153 : display.scaleMarkers[payload[i].i];
         if (i) b.append(' ');
         b.append(word + (marker ? mixedScaleControlText(marker,useScientificAliases) : ''),[i+1]);
       }
