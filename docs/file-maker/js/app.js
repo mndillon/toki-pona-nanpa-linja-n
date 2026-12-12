@@ -21,12 +21,12 @@ import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_A
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
 import {importedGlyphContours} from './imported-outline.js?v=0.3.42.2';
-import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62';
+import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62.1';
 import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject} from './storage.js';
 import {makeZip} from './zip.js';
 import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';
 import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.62.1';
-import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.66';
+import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.67';
 import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.62';
 import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.41';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';

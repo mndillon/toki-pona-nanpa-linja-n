@@ -420,7 +420,7 @@ function item(
 
 async function getNanpaParser() {
   if (!nanpaModulePromise) {
-    nanpaModulePromise = import('./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=313');
+    nanpaModulePromise = import('./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=314');
   }
   const mod = await nanpaModulePromise;
   return mod.NanpaParser;
