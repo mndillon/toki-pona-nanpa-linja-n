@@ -2,7 +2,7 @@ import {ARTBOARD_WIDTH,ARTBOARD_HEIGHT,fitScale,clampOffset,zoomAt,artboardPoint
 import {DEFAULT_GRID_SPACING,GRID_STORAGE_KEY,normalizeGridSpacing,snapGridPoint,shouldSnapDrawingTool,drawGridOverlay} from './editor-grid.js?v=0.3.51';
 import {computeEditorShift,fontToPixel} from './font-coordinates.js';
 import {referenceSilhouettePixels} from './reference-silhouette.js';
-import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.41.1';
+import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.62.2';
 import {validTokiPonaCustomName} from './toki-pona-name.js';
 import {svgFromTrace} from './tracer.js';
 import {makeBezierAnchor,moveBezierAnchor,dragBezierTangent,dragBezierClosingTangent,bezierPath,bezierDraftPath,combineGlyphPaths,inferRasterPath} from './bezier.js?v=0.3.42.2';
@@ -21,7 +21,7 @@ import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_A
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
 import {importedGlyphContours} from './imported-outline.js?v=0.3.42.2';
-import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62.1';
+import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62.2';
 import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject} from './storage.js';
 import {makeZip} from './zip.js';
 import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';

@@ -98,7 +98,7 @@ export async function loadFairfaxReferenceFont(slot) {
   if (!kind) return null;
   if (!referenceCache.has(kind)) {
     const request = (async () => {
-      const url = new URL(`../assets/fairfax-templates/${FAIRFAX_REFERENCE_FILES[kind]}`, import.meta.url);
+      const url = new URL(`../assets/fairfax-templates/${FAIRFAX_REFERENCE_FILES[kind]}?v=0.3.62.2`, import.meta.url);
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Cannot load Fairfax reference ${url.pathname} (HTTP ${response.status})`);
       const bytes = new Uint8Array(await response.arrayBuffer());
