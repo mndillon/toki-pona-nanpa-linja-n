@@ -1,4 +1,4 @@
-import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=314";
+import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=315";
 import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN,
@@ -482,7 +482,7 @@ let sitelenVectorReady = false;
 
 const VECTOR_DIAGNOSTIC_DEBUG = true;
 const VECTOR_DIAG_IMPORTS = Object.freeze({
-  renderer: "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=314",
+  renderer: "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=315",
   fontController: "./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=29",
   cartoucheApi: "./js/cartouche-api-v3-previewdesc.js?v=35",
   vectorExporter: "./js/sitelen-vector-exporter.js?v=178",
@@ -2011,11 +2011,13 @@ try {
 }
 
 const NANPA_RELAXED_MODE_STORAGE_KEY = "tpNanpaRelaxedMode";
-const NANPA_RELAXED_MODE_DEFAULT = "strict";
+const NANPA_RELAXED_MODE_DEFAULT = "relaxed";
 
 function normalizeNanpaRelaxedMode(value) {
   const s = String(value ?? "").trim().toLowerCase();
-  return s === "relaxed" ? "relaxed" : "strict";
+  return (s === "strict" || s === "relaxed")
+    ? s
+    : NANPA_RELAXED_MODE_DEFAULT;
 }
 
 function loadNanpaRelaxedModeFromStorage() {
@@ -6374,7 +6376,7 @@ async function loadWordToUcsurCpMapFromRendererSource() {
 return __wordToUcsurCpCache;
   }
 
-  const rendererUrl = new URL("./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=314", import.meta.url);
+  const rendererUrl = new URL("./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=315", import.meta.url);
   const res = await fetch(rendererUrl.href, { cache: "no-store" });
   if (!res.ok) throw new Error(`Failed to load renderer source: ${res.status}`);
 

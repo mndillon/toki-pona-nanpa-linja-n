@@ -9305,7 +9305,8 @@ function wireHaloControls() {
       // No lookbehind: capture a non-digit boundary (or start-of-string) in group 1.
       // Candidate validation is delegated to timeStrToNanpaCaps so malformed
       // ranges and fractional-second syntax is validated as a complete value.
-      const re = /(^|[^0-9])([+-]?\d+(?::\d{2}){1,3}(?:\.\d+)?)(?![0-9.:])/g;
+      //const re = /(^|[^0-9])([+-]?\d+(?::\d{2}){1,3}(?:\.\d+)?)(?![0-9.:])/g;
+      const re = /(^|[^0-9])([+-]?\d+(?::\d{2}){1,3}(?:\.\d+)?)(?![0-9:]|\.+[0-9:])/g;
 
       const out = [];
       let m;
