@@ -359,6 +359,10 @@ const SitelenRenderer = (() => {
   function readConventionalLiteralTail(s) {
     const m = CONVENTIONAL_LITERAL_TAIL_RE.exec(s);
     if (!m || /^[kMBT]$/.test(m[2]) || /[,_-]$/.test(m[1])) return null;
+
+     // A signed scientific exponent is not a literal e/E unit followed by a number.
+    if (/^[eE]$/.test(m[2]) && /^[+\-\u2212\u2012\u2013\u2014]\d/.test(s.slice(m[0].length))) return null;
+
     // Do not repurpose reserved radix notation, or silently truncate an
     // unquoted compound unit. Use explicit quoted tails for these cases.
     if (/^[+\-−]?0(?:[xX][0-9A-Fa-f]+|[bB][01]+)(?![\p{L}\p{N}])/u.test(s) ||
