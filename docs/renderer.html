@@ -553,7 +553,7 @@
           aria-controls="latinOut numberCodeOut tpWordsOut canvasSmall canvasLarge digitTable"
         />
         <div id="decimalHelp" class="help">
-          Examples: <span class="mono">0.00</span>; <span class="mono">.75</span>; <span class="mono">-12,340</span>; <span class="mono">#12AF</span>; <span class="mono">#12-AF</span>; <span class="mono">0b101</span>; <span class="mono">2000</span>; <span class="mono">5,000</span>; 
+          Examples: <span class="mono">$440</span>; <span class="mono">440Hz</span>; <span class="mono">0.00</span>; <span class="mono">.75</span>; <span class="mono">-12,340</span>; <span class="mono">#12AF</span>; <span class="mono">#12-AF</span>; <span class="mono">0b101</span>; <span class="mono">2000</span>; <span class="mono">5,000</span>; 
           <span class="mono">9¾</span>; <span class="mono">8+1/2</span>; <span class="mono">7/8</span>; <span class="mono">64.5M</span>; 
           <span class="mono">007</span>; <span class="mono">432-555-0189</span>; <span class="mono">10.5%</span>; <span class="mono">3:49</span>; <span class="mono">14:53:27</span>; <span class="mono">4.5e-3</span>; <span class="mono">#ABCDEF</span>.
           nanpa-linja-n encoder decides how to represent these.
@@ -851,12 +851,14 @@
   <script type="module">
     "use strict";
     import SitelenRenderer, { NanpaParser } from "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=316";
-    import { createTokiPonaVoice } from "./js/toki-pona-voice-api.js?v=91";
+    import { createTokiPonaVoice } from "./js/toki-pona-voice-api.js?v=92";
     import {
       trySourceTextToNanpaProperName,
       nanpaCapsForAudioMode,
-      speechUnitsForRenderRun
-    } from "./js/sitelen-audio-plan.js?v=84";
+      speechUnitsForRenderRun,
+      resolveLiteralHeadAudio,
+      renderSpeechSegmentsToAudioBuffers
+    } from "./js/sitelen-audio-plan.js?v=85";
 
     const voice = await createTokiPonaVoice();
 
@@ -1212,6 +1214,29 @@
 
     const FONT_FAMILY = "TP-Cartouche-Font";
     let sharedRenderer = null;
+    // Keep the existing calculator font for ordinary numeric cartouches.
+    // Only mixed literal numbers require the native V6 ASCII/HTML shaping font.
+    const MIXED_NUMBER_FONT_FAMILY = "TP-Mixed-Number-Font";
+    const MIXED_NUMBER_FONT_URL = "./fonts/NasinNanpaMixedExperimentalV6-HTML-expanded.ttf";
+    let mixedNumberFontPromise = null;
+
+    function isLiteralNumeric(parsed) {
+      return parsed?.isLiteralHead === true || parsed?.isLiteralTail === true;
+    }
+
+    async function ensureMixedNumberFontLoaded() {
+      if (!mixedNumberFontPromise) {
+        mixedNumberFontPromise = (async () => {
+          const face = new FontFace(MIXED_NUMBER_FONT_FAMILY, `url(${JSON.stringify(MIXED_NUMBER_FONT_URL)})`);
+          document.fonts.add(await face.load());
+          await document.fonts.ready;
+        })().catch(err => {
+          mixedNumberFontPromise = null;
+          throw new Error(`Mixed numeric cartouche font could not be loaded: ${MIXED_NUMBER_FONT_URL}`, { cause: err });
+        });
+      }
+      await mixedNumberFontPromise;
+    }
 
     function sharedRendererParserOptions() {
       const relaxed = getRelaxedNanpaLinjanProperNamesEnabled();
@@ -1291,11 +1316,21 @@
       return runs.find(run => String(run?.kind || "").toLowerCase() === "cartouche" || run?._element?.type === "cartouche") || null;
     }
 
-    async function buildSharedRun(input, fontPx, { numeric = false, numericCartoucheStartGlyph = null } = {}) {
+    async function buildSharedRun(input, fontPx, { numeric = false, numericCartoucheStartGlyph = null, mixedNumeric = false } = {}) {
       const renderer = await ensureSharedRenderer();
       const parserOptions = sharedRendererParserOptions();
       parserOptions.cartoucheVulgarFractions = numeric === true;
-      if (numericCartoucheStartGlyph) parserOptions.numericCartoucheStartGlyph = numericCartoucheStartGlyph;
+      if (mixedNumeric) {
+        await ensureMixedNumberFontLoaded();
+        // Literal units always use Nanpa format internally, regardless of the
+        // user's ordinary-number checkbox. Use the same native mixed encoding
+        // as text-to-sitelen, without changing ordinary cartouche preferences.
+        Object.assign(parserOptions, {
+          nanpaColonParsing: true, nanpaColonRendering: true,
+          mixedCartouches: true, htmlCartoucheReferences: true,
+          htmlQuotedLiterals: true, scientificCartoucheAliases: false
+        });
+      } else if (numericCartoucheStartGlyph) parserOptions.numericCartoucheStartGlyph = numericCartoucheStartGlyph;
       const plan = await renderer.buildRenderPlan({
         input: String(input ?? ""),
         layout: { fontPx, align: "left" },
@@ -1309,11 +1344,14 @@
             word: FONT_FAMILY,
             text: FONT_FAMILY,
             cartouche: FONT_FAMILY,
-            number: FONT_FAMILY
+            number: mixedNumeric ? MIXED_NUMBER_FONT_FAMILY : FONT_FAMILY
           }
         }
       });
       const run = findCartoucheRun(plan, { numeric });
+      if (mixedNumeric && (!run?.isMixedCartouche || !run?.isNumericCartouche || flattenPlanRuns(plan).length !== 1)) {
+        throw new Error("Shared renderer did not produce one intact mixed numeric cartouche.");
+      }
       if (!run) throw new Error(numeric ? "Shared renderer did not produce a numeric cartouche run." : "Shared renderer did not produce a cartouche run.");
       return { plan, run };
     }
@@ -1359,9 +1397,10 @@
       ).trim();
       if (!source) throw new Error("No canonical numeric source was available for shared rendering.");
 
-      const numericCartoucheStartGlyph = String(parsed?.semanticStartGlyph || "").trim().toLowerCase() || null;
-      const small = await buildSharedRun(source, LARGE_TINY_FONT_SIZE, { numeric: true, numericCartoucheStartGlyph });
-      const large = await buildSharedRun(source, LARGE_FONT_SIZE, { numeric: true, numericCartoucheStartGlyph });
+      const mixedNumeric = isLiteralNumeric(parsed);
+      const numericCartoucheStartGlyph = mixedNumeric ? null : String(parsed?.semanticStartGlyph || "").trim().toLowerCase() || null;
+      const small = await buildSharedRun(source, LARGE_TINY_FONT_SIZE, { numeric: true, numericCartoucheStartGlyph, mixedNumeric });
+      const large = await buildSharedRun(source, LARGE_FONT_SIZE, { numeric: true, numericCartoucheStartGlyph, mixedNumeric });
       await blitSharedRunToCanvas(canvasSmall, small.run);
       await blitSharedRunToCanvas(canvasLarge, large.run);
 
@@ -1375,6 +1414,7 @@
       return {
         run: small.run,
         largeRun: large.run,
+        mixedNumeric,
         displayedCodepoints,
         fullCodepoints: fullCodepoints.length ? fullCodepoints : displayedCodepoints.slice()
       };
@@ -1455,6 +1495,7 @@
         }
         const cp = cps[i];
         scaled.push(cp);
+        if (rendered.mixedNumeric && (i === 0 || i === cps.length - 1)) continue;
         const word = tokiPonaWordsOutputTextFromCodepoints([cp]);
         const marker = !inLiteral(index) ? markers.get(index) : null;
         if (marker && !VULGAR_FRACTION_OUTPUT_CPS.has(cps[i + 1])) {
@@ -1467,10 +1508,45 @@
       }
       if (!changed) return null;
       return {
-        // Preserve the existing hex wrapper policy (including mixed runs).
-        hex: NanpaParser.codepointsToHexWithCartouche(scaled),
+        // Mixed runs already contain both cartouche boundary codepoints.
+        hex: rendered.mixedNumeric ? NanpaParser.codepointsToHex(scaled) : NanpaParser.codepointsToHexWithCartouche(scaled),
         words: `[${words.join(" ")}]`
       };
+    }
+
+    // Mixed cartouche Latin output must use the exact font-facing stream.
+    // The shared renderer owns all HTML named-reference conversion. Work in
+    // code points (not UTF-16 offsets), matching canonicalToRenderSpans.
+    function mixedNumericLatinTextOutputs(run) {
+      const property = name => run?.[name] ?? run?._element?.[name];
+      const scaled = run?.encodedText;
+      if (typeof scaled !== "string" || !scaled) return null;
+      const renderCps = Array.from(scaled, ch => ch.codePointAt(0));
+      const canonical = property("canonicalFullCps");
+      const spans = property("canonicalToRenderSpans");
+      const mappedRender = property("renderFullCps");
+      if (!Array.isArray(canonical) || !Array.isArray(spans) ||
+          spans.length !== canonical.length || !Array.isArray(mappedRender) ||
+          mappedRender.length !== renderCps.length ||
+          !mappedRender.every((cp, i) => cp === renderCps[i])) return null;
+      const literalSpans = [property("literalHeadSpan"), property("literalTailSpan")].filter(Boolean);
+      if (!literalSpans.length) return null;
+      const omit = new Set();
+      for (let i = 1; i < canonical.length - 1; i++) {
+        if (literalSpans.some(span => i >= span.start && i < span.end)) continue;
+        const span = spans[i];
+        if (!span || span.canonicalIndex !== i ||
+            !Number.isInteger(span.renderStart) || !Number.isInteger(span.renderEnd) ||
+            span.renderStart < 0 || span.renderEnd > renderCps.length ||
+            span.renderEnd <= span.renderStart) return null;
+        const segment = renderCps.slice(span.renderStart, span.renderEnd);
+        const suffix = segment.slice(-3).map(cp => String.fromCodePoint(cp)).join("");
+        const count = VULGAR_FRACTION_OUTPUT_CPS.has(segment.at(-1)) ? 1
+          : VULGAR_FRACTION_ASCII_CPS.has(suffix) ? 3 : 0;
+        for (let j = span.renderEnd - count; j < span.renderEnd; j++) omit.add(j);
+      }
+      return { scaled, legacy: renderCps.filter((_, i) => !omit.has(i))
+        .map(cp => String.fromCodePoint(cp)).join("") };
     }
 
     function refreshNumericTextOutputs() {
@@ -1482,14 +1558,28 @@
     }
 
     function publishNumericTextOutputs(rendered) {
+      const mixed = rendered.mixedNumeric === true;
+      const inner = mixed ? NanpaParser.stripCartoucheMarkers(rendered.displayedCodepoints) : rendered.displayedCodepoints;
       const legacy = {
-        hex: NanpaParser.codepointsToHexWithCartouche(rendered.displayedCodepoints),
-        words: numericTokiPonaWordsOutputTextFromCodepoints(rendered.displayedCodepoints)
+        hex: NanpaParser.codepointsToHexWithCartouche(inner),
+        words: numericTokiPonaWordsOutputTextFromCodepoints(inner)
       };
       // Optional serialization must never prevent an otherwise valid render.
       let scaled = null;
       try { scaled = numericScaledTextOutputs(rendered); }
       catch (err) { console.warn("[renderer] Could not serialize numeric glyph scaling", err); }
+      if (mixed) {
+        const latin = mixedNumericLatinTextOutputs(rendered.run);
+        if (latin) {
+          // Only Latin serialization changes; canonical UCSUR/Unicode output
+          // and its optional scaling retain the existing implementation.
+          if (!scaled) scaled = { ...legacy };
+          scaled.words = latin.scaled;
+          legacy.words = latin.legacy;
+        } else {
+          console.warn("[renderer] Mixed numeric render metadata unavailable; using canonical Latin output.");
+        }
+      }
       lastNumericTextOutput = { legacy, scaled };
       refreshNumericTextOutputs();
     }
@@ -1532,6 +1622,15 @@
         : parserOptions);
       if (parsed) return parsed;
 
+      // Try the existing literal grammar only when ordinary parsing failed.
+      // Do not turn Nanpa format on globally or reinterpret ordinary numbers.
+      if (!parserOptions.nanpaColonParsing) {
+        const literal = NanpaParser.parseNumber(source, {
+          ...parserOptions, nanpaColonParsing: true, nanpaColonRendering: true
+        });
+        if (isLiteralNumeric(literal)) return literal;
+      }
+
       // The shared binary parser accepts the canonical bracketed cartouche form.
       // On this dedicated "Toki Pona words" page input, also accept the same
       // cartouche body without brackets: noka : ... noka / noka ... noka.
@@ -1565,6 +1664,7 @@
 
     function numericProperNameFromRun(_run, parsed) {
       if (!parsed) return "";
+      if (isLiteralNumeric(parsed)) return String(parsed.properName || "").trim();
       if (
         parsed.isHex === true || Number(parsed.numberBase) === 16 ||
         parsed.isBinary === true || Number(parsed.numberBase) === 2
@@ -1612,6 +1712,7 @@
         run,
         properName,
         sharedAudioOptions({
+          ...(run?.fontFamily === MIXED_NUMBER_FONT_FAMILY ? { nanpaColonParsing: true, nanpaColonRendering: true, audioManifest: voice.manifest } : {}),
           fallbackRunIndex: Number.isFinite(Number(run?.runIndex)) ? Number(run.runIndex) : 0,
           lineIndex: Number.isFinite(Number(run?.lineIndex)) ? Number(run.lineIndex) : 0
         })
@@ -2223,7 +2324,9 @@
         node.classList.remove("is-speaking");
       });
       elCartoucheValueTextTp
-        ?.querySelector(`[data-cartouche-audio-unit-index="${index}"]`)
+        ?.querySelector(currentCartoucheAudioModel?.isMixedLiteral
+          ? `[data-cartouche-audio-unit-index="${index}"], [data-cartouche-audio-unit-indices~="${index}"]`
+          : `[data-cartouche-audio-unit-index="${index}"]`)
         ?.classList.add("is-speaking");
 
       elCartoucheValueText?.querySelectorAll(".cartouche-value-character.is-speaking").forEach(node => {
@@ -2295,15 +2398,117 @@
       return map;
     }
 
+    // The literal dictionary is owned by the shared audio planner. Keep its
+    // Unicode character offsets separate from the numeric body and from speech.
+    function mixedCartoucheAudioParts(parsed, value, units) {
+      const tail = parsed.isLiteralTail === true;
+      const literal = String(tail ? parsed.literalTail : parsed.literalHead);
+      const literalChars = Array.from(literal);
+      const rawValue = String(parsed.conventionalValue ?? value);
+      const chars = Array.from(rawValue);
+      const trimmedOffset = Array.from(rawValue.slice(0, rawValue.length - rawValue.trimStart().length)).length;
+      const visibleLength = Array.from(String(value)).length;
+      const visiblePositions = positions => positions.map(i => i - trimmedOffset).filter(i => i >= 0 && i < visibleLength);
+      const literalOffset = tail ? chars.length - literalChars.length : 0;
+      const bodyOffset = tail ? 0 : literalChars.length;
+      const bodyLength = chars.length - literalChars.length;
+      const literalUnits = units.filter(unit => unit.cartoucheAudioMode === "literal");
+      const components = resolveLiteralHeadAudio(literal, voice.manifest);
+      const spoken = components.filter(component => component.spoken);
+      if (spoken.length !== literalUnits.length || spoken.some((component, i) =>
+        component.key !== literalUnits[i].audioUnitKey || component.bank !== literalUnits[i].audioBank)) {
+        throw new Error("Mixed cartouche literal pronunciation plan mismatch.");
+      }
+      if (bodyLength < 0 || chars.slice(literalOffset, literalOffset + literalChars.length).join("") !== literal) {
+        throw new Error("Mixed cartouche literal value alignment mismatch.");
+      }
+      const bodyUnits = units.filter(unit => unit.cartoucheAudioMode !== "literal");
+      const wordOffset = bodyUnits[0]?.wordIndex || 0;
+      const localUnits = bodyUnits.map((unit, index) => ({...unit, index, wordIndex: unit.wordIndex - wordOffset}));
+      const body = chars.slice(bodyOffset, bodyOffset + bodyLength).join("");
+      const bodyMap = buildCartoucheValueHighlightMap(body, localUnits);
+      // In colon-format numeric names the explicit positive marker is a
+      // separate spoken Ne, unlike the legacy initial Nene word.
+      if (body.startsWith("+")) {
+        const sign = localUnits.findIndex(unit => /^ne$/i.test(unit.text));
+        if (sign >= 0) bodyMap[sign] = [0];
+      }
+      const map = units.map(() => []);
+      bodyUnits.forEach((unit, index) => {
+        map[unit.index] = visiblePositions((bodyMap[index] || []).map(position => bodyOffset + position));
+      });
+      spoken.forEach((component, index) => {
+        map[literalUnits[index].index] = visiblePositions(Array.from({length: component.end - component.start}, (_, i) => literalOffset + component.start + i));
+      });
+      return {tail, literal, literalChars, components, literalUnits, bodyUnits, map,
+        serializedLiteral: String(tail ? parsed.tailGlyph : parsed.headGlyph)};
+    }
+
+    function renderMixedCartoucheAudioProperName(parts) {
+      if (!elCartoucheValueTextTp) return;
+      const target = elCartoucheValueTextTp;
+      target.replaceChildren();
+      const appendUnit = (text, unit) => {
+        const span = document.createElement("span");
+        span.className = "cartouche-audio-unit";
+        span.dataset.cartoucheAudioUnitIndex = String(unit.index);
+        span.textContent = text;
+        target.appendChild(span);
+      };
+      const appendLiteral = () => {
+        // Escapes or a multi-character named reference may encode several
+        // decoded characters in one indivisible written token. Preserve the
+        // canonical spelling and highlight that token for each of its units.
+        if (parts.serializedLiteral !== '"' + parts.literal + '"') {
+          target.append(parts.serializedLiteral.slice(0, 1));
+          const span = document.createElement("span");
+          span.className = "cartouche-audio-unit";
+          span.dataset.cartoucheAudioUnitIndices = parts.literalUnits.map(unit => unit.index).join(" ");
+          span.textContent = parts.serializedLiteral.slice(1, -1);
+          target.appendChild(span);
+          target.append(parts.serializedLiteral.slice(-1));
+          return;
+        }
+        target.append('"');
+        let spokenIndex = 0;
+        for (const component of parts.components) {
+          const text = parts.literalChars.slice(component.start, component.end).join("");
+          if (component.spoken) appendUnit(text, parts.literalUnits[spokenIndex++]);
+          else target.append(text);
+        }
+        target.append('"');
+      };
+      const appendBody = () => {
+        let previousWord = null;
+        for (const unit of parts.bodyUnits) {
+          if (previousWord !== null && previousWord !== unit.wordIndex) target.append(" ");
+          appendUnit(unit.text, unit);
+          previousWord = unit.wordIndex;
+        }
+      };
+      if (parts.tail) {
+        target.append("("); appendBody(); target.append("):"); appendLiteral();
+      } else {
+        appendLiteral(); target.append(":("); appendBody(); target.append(")");
+      }
+      // The visible proper name retains its canonical notation; literal audio
+      // translations are not substituted for the written unit symbols.
+    }
+
     function configureCartoucheAudioModel({ properName, value, fullCodepoints, displayedCodepoints, run, parsed = null }) {
       stopCartoucheAudioPlayback();
       const units = numericAudioUnitsFromRun(run, properName);
       if (!units.length) throw new Error("Shared audio planner did not produce numeric-cartouche audio units.");
 
-      renderCartoucheAudioProperName(properName, units);
+      const mixed = isLiteralNumeric(parsed);
+      const parts = mixed ? mixedCartoucheAudioParts(parsed, value, units) : null;
+      if (mixed) renderMixedCartoucheAudioProperName(parts);
+      else renderCartoucheAudioProperName(properName, units);
       renderCartoucheAudioValue(value);
       const layout = canvasSmall?._cartoucheAudioLayout;
-      const cartoucheHighlightMap = buildSharedCartoucheAudioHighlightMap(units, run, layout);
+      const cartoucheHighlightMap = isLiteralNumeric(parsed)
+        ? units.map(() => [{ x: 0, y: 0, width: canvasSmall.width, height: canvasSmall.height }])
+        : buildSharedCartoucheAudioHighlightMap(units, run, layout);
 
       currentCartoucheAudioModel = {
         properName,
@@ -2312,7 +2517,8 @@
         fullCodepoints: Array.from(fullCodepoints || [], Number),
         displayedCodepoints: Array.from(displayedCodepoints || [], Number),
         abbreviated: getNumericCartoucheAbbrevEnabled(),
-        valueHighlightMap: buildCartoucheValueHighlightMap(value, units),
+        valueHighlightMap: mixed ? parts.map : buildCartoucheValueHighlightMap(value, units),
+        isMixedLiteral: mixed,
         cartoucheHighlightMap,
         isHex: parsed?.isHex === true || Number(parsed?.numberBase) === 16,
         isBinary: parsed?.isBinary === true || Number(parsed?.numberBase) === 2,
@@ -2439,7 +2645,93 @@
       });
     }
 
+    // A numeric punctuation word may lack a dedicated nanpa recording (e.g.
+    // Keken). Keep the shared numeric phrase path wherever possible and send
+    // only an unavailable whole word through its ordinary syllable fallback.
+    // Do not change the ordinary cartouche path or the shared audio manifest.
+    function mixedCartoucheSynthesisUnits(units) {
+      const bank = voice.manifest?.nanpa_units || {};
+      const unavailable = unit => unit.numericCartouche && unit.wholeNumericPunctuationWord &&
+        !bank[String(unit.numericAudioUnitKey || unit.text).toLowerCase()] &&
+        units.filter(other => other.wordIndex === unit.wordIndex).length === 1;
+      if (!units.some(unavailable)) return units;
+      const result = [];
+      for (let i = 0; i < units.length;) {
+        const unit = units[i];
+        if (unavailable(unit)) {
+          result.push({...unit, numericCartouche: false, forceOrdinarySyllableAudio: true});
+          i++;
+          continue;
+        }
+        if (!unit.numericCartouche) { result.push(unit); i++; continue; }
+        let end = i + 1;
+        while (end < units.length && units[end].numericCartouche && !unavailable(units[end]) &&
+          units[end].numericCartouchePhrase === unit.numericCartouchePhrase) end++;
+        const group = units.slice(i, end);
+        const words = group.filter((item, index) => !index || item.wordIndex !== group[index - 1].wordIndex);
+        const phrase = words.map(item => item.word).join(" ");
+        result.push(...group.map(item => ({...item, numericCartouchePhrase: phrase})));
+        i = end;
+      }
+      return result;
+    }
+
+    async function prepareMixedCartoucheAudio(model, generation) {
+      if (generation !== cartoucheAudioGeneration) return null;
+      // Include the ordered speech plan in the key: a literal may be spoken
+      // as one dictionary entry or as multiple character components.
+      const key = "mixed|" + JSON.stringify([model.properName, model.units.map(unit => [
+        unit.text, unit.timingText, unit.audioBank, unit.audioUnitKey,
+        unit.numericCartouchePhrase, unit.numericAudioUnitKey, unit.literalNumericBody,
+        unit.suppressActiveHighlight
+      ])]);
+      if (cartoucheAudioCache.has(key)) return cartoucheAudioCache.get(key);
+      const result = await renderSpeechSegmentsToAudioBuffers({
+        segments: [{text: model.units.map(unit => unit.text).join(" "), speechUnits: mixedCartoucheSynthesisUnits(model.units), lineIndex: 0}],
+        voice,
+        renderOptions: {
+          synthesis_mode: "reference_audio",
+          pauseScale: CARTOUCHE_AUDIO_PAUSE_SCALE,
+          syllableGapSeconds: CARTOUCHE_AUDIO_SYLLABLE_GAP_SECONDS,
+          nanpaColonParsing: true,
+          nanpaColonRendering: true
+        },
+        shouldCancel: () => generation !== cartoucheAudioGeneration
+      });
+      if (result.cancelled || generation !== cartoucheAudioGeneration) return null;
+      const sampleRate = Number(result.sampleRate);
+      if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new Error("Invalid mixed cartouche audio sample rate.");
+      const chunks = [], timeline = [];
+      let cursor = 0, nextUnit = 0;
+      for (const entry of result.entries || []) {
+        const samples = entry.samples instanceof Float32Array ? entry.samples : Float32Array.from(entry.samples || []);
+        if (!samples.length || Number(entry.sampleRate) !== sampleRate) throw new Error("Invalid mixed cartouche audio buffer.");
+        const index = entry.segmentSpeechUnitIndex;
+        const isSpeech = Number.isInteger(index);
+        if (isSpeech && (index !== nextUnit || !model.units[index])) throw new Error("Mixed cartouche audio unit order mismatch.");
+        if (isSpeech) nextUnit++;
+        const highlightIndex = isSpeech && !entry.suppressActiveHighlight ? model.units[index].index : null;
+        chunks.push(samples);
+        timeline.push({kind: highlightIndex == null ? "gap" : "unit", highlightIndex, startSample: cursor, endSample: cursor + samples.length});
+        cursor += samples.length;
+        const pause = Math.max(0, Math.round((Number(entry.pauseAfterSeconds) || 0) * sampleRate));
+        if (pause) {
+          chunks.push(new Float32Array(pause));
+          timeline.push({kind: "gap", highlightIndex: null, startSample: cursor, endSample: cursor + pause});
+          cursor += pause;
+        }
+      }
+      if (!cursor || nextUnit !== model.units.length) throw new Error("Incomplete mixed cartouche audio timeline.");
+      const samples = new Float32Array(cursor);
+      let offset = 0;
+      for (const chunk of chunks) { samples.set(chunk, offset); offset += chunk.length; }
+      const prepared = {samples, sampleRate, timeline};
+      cartoucheAudioCache.set(key, prepared);
+      return prepared;
+    }
+
     async function prepareCartoucheAudio(model, generation) {
+      if (model.isMixedLiteral) return prepareMixedCartoucheAudio(model, generation);
       const key = `${model.properName}|${model.isHex ? "hex" : model.isBinary ? "binary" : "normal"}`;
       if (cartoucheAudioCache.has(key)) return cartoucheAudioCache.get(key);
       const semanticStartGlyph = String(model?.semanticStartGlyph || "").trim().toLowerCase();
@@ -2815,6 +3107,10 @@
     }
 
     function decodedDisplayValues(parsed, originalInput = null) {
+      if (isLiteralNumeric(parsed)) {
+        const value = String(parsed.conventionalValue ?? originalInput ?? "").trim();
+        return { display: value, cartouche: value };
+      }
       if (
         parsed?.isHex === true || Number(parsed?.numberBase) === 16 ||
         parsed?.isBinary === true || Number(parsed?.numberBase) === 2
