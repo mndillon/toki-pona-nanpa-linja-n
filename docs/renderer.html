@@ -684,6 +684,11 @@
         </span>
       </div>
 
+      <label for="includeVulgarFractionOutputEnable" style="display:flex; align-items:flex-start; gap:8px; margin:18px 0 8px; font-size:13px; color:#111;">
+        <input id="includeVulgarFractionOutputEnable" type="checkbox" checked style="flex:0 0 auto; margin:2px 0 0;">
+        <span>Include vulgar fraction glyph scaling in text of numeric cartouche outputs</span>
+      </label>
+
       <div id="hexSection">
         <h3>
           nasin-nanpa UCSUR code points (including cartouche start and end codes) (hex)
@@ -1385,6 +1390,121 @@
     function numericTokiPonaWordsOutputTextFromCodepoints(cps) {
       const inner = String(tokiPonaWordsOutputTextFromCodepoints(cps) || "").trim();
       return inner ? `[${inner}]` : "[]";
+    }
+
+    // Output-only preference. Keep the last published numeric output separate
+    // from parsing, canvas rendering and the audio model.
+    const VULGAR_FRACTION_OUTPUT_STORAGE_KEY = "tpIncludeVulgarFractionOutput";
+    const VULGAR_FRACTION_OUTPUT_CPS = new Set([0x00BC, 0x2153, 0x00BD, 0x2154, 0x00BE]);
+    const VULGAR_FRACTION_ASCII_CPS = new Map([
+      ["1/4", 0x00BC], ["1/3", 0x2153], ["1/2", 0x00BD], ["2/3", 0x2154], ["3/4", 0x00BE]
+    ]);
+    let lastNumericTextOutput = null;
+
+    function numericScaledTextOutputs(rendered) {
+      const run = rendered.run;
+      const property = name => run?.[name] ?? run?._element?.[name];
+      const cps = rendered.displayedCodepoints;
+      const full = property("canonicalFullCps");
+      // Ordinary cartouches expose inner cps; mixed cartouches expose the
+      // complete canonical stream. Only apply metadata when identities match.
+      const matchesAt = offset => Array.isArray(full) &&
+        cps.every((cp, i) => cp === full[i + offset]);
+      const offset = Array.isArray(full) && full.length === cps.length + 2 &&
+        matchesAt(1) ? 1 : Array.isArray(full) && full.length === cps.length &&
+        matchesAt(0) ? 0 : null;
+      if (offset === null) return null;
+      const markers = new Map();
+      for (const item of property("cartoucheVulgarScaleMarkers") || []) {
+        if (Number.isInteger(item.canonicalIndex) && VULGAR_FRACTION_OUTPUT_CPS.has(item.marker)) {
+          markers.set(item.canonicalIndex, item.marker);
+        }
+      }
+      const literalSpans = [property("literalHeadSpan"), property("literalTailSpan")].filter(Boolean);
+      const inLiteral = index => literalSpans.some(span => index >= span.start && index < span.end);
+      // Mixed runs retain their scaling in the mapped font-facing glyph spans,
+      // not in cartoucheVulgarScaleMarkers. Never inspect a literal payload.
+      if (property("isMixedCartouche")) {
+        const spans = property("canonicalToRenderSpans") || [];
+        const renderCps = property("unaliasedRenderCps") || property("renderFullCps") || [];
+        for (let i = 0; i < cps.length; i++) {
+          const index = i + offset;
+          if (inLiteral(index) || markers.has(index)) continue;
+          const span = spans[index];
+          if (!span || !Number.isInteger(span.renderStart) || !Number.isInteger(span.renderEnd)) continue;
+          const segment = renderCps.slice(span.renderStart, span.renderEnd);
+          const last = segment.at(-1);
+          const ascii = segment.slice(-3).map(cp => String.fromCodePoint(cp)).join("");
+          const marker = VULGAR_FRACTION_OUTPUT_CPS.has(last) ? last : VULGAR_FRACTION_ASCII_CPS.get(ascii);
+          if (marker) markers.set(index, marker);
+        }
+      }
+      const scaled = [], words = [];
+      let changed = false;
+      for (let i = 0; i < cps.length; i++) {
+        const index = i + offset;
+        const literal = literalSpans.find(span => span.start === index);
+        if (literal) {
+          const length = literal.end - literal.start;
+          const part = cps.slice(i, i + length);
+          scaled.push(...part);
+          const text = tokiPonaWordsOutputTextFromCodepoints(part);
+          if (text) words.push(text);
+          i += length - 1;
+          continue;
+        }
+        const cp = cps[i];
+        scaled.push(cp);
+        const word = tokiPonaWordsOutputTextFromCodepoints([cp]);
+        const marker = !inLiteral(index) ? markers.get(index) : null;
+        if (marker && !VULGAR_FRACTION_OUTPUT_CPS.has(cps[i + 1])) {
+          scaled.push(marker);
+          changed = true;
+          if (word) words.push(word + String.fromCodePoint(marker));
+        } else if (VULGAR_FRACTION_OUTPUT_CPS.has(cp) && words.length) {
+          words[words.length - 1] += String.fromCodePoint(cp);
+        } else if (word) words.push(word);
+      }
+      if (!changed) return null;
+      return {
+        // Preserve the existing hex wrapper policy (including mixed runs).
+        hex: NanpaParser.codepointsToHexWithCartouche(scaled),
+        words: `[${words.join(" ")}]`
+      };
+    }
+
+    function refreshNumericTextOutputs() {
+      if (!lastNumericTextOutput) return;
+      const enabled = document.getElementById("includeVulgarFractionOutputEnable")?.checked ?? true;
+      const output = (enabled && lastNumericTextOutput.scaled) || lastNumericTextOutput.legacy;
+      if (elCodepointsOut) elCodepointsOut.value = output.hex;
+      if (elTpWordsOut) elTpWordsOut.value = output.words;
+    }
+
+    function publishNumericTextOutputs(rendered) {
+      const legacy = {
+        hex: NanpaParser.codepointsToHexWithCartouche(rendered.displayedCodepoints),
+        words: numericTokiPonaWordsOutputTextFromCodepoints(rendered.displayedCodepoints)
+      };
+      // Optional serialization must never prevent an otherwise valid render.
+      let scaled = null;
+      try { scaled = numericScaledTextOutputs(rendered); }
+      catch (err) { console.warn("[renderer] Could not serialize numeric glyph scaling", err); }
+      lastNumericTextOutput = { legacy, scaled };
+      refreshNumericTextOutputs();
+    }
+
+    function initVulgarFractionOutputPreference() {
+      const el = document.getElementById("includeVulgarFractionOutputEnable");
+      if (!el) return;
+      try {
+        const saved = localStorage.getItem(VULGAR_FRACTION_OUTPUT_STORAGE_KEY);
+        el.checked = saved !== "0" && saved !== "false";
+      } catch { el.checked = true; }
+      el.addEventListener("change", () => {
+        try { localStorage.setItem(VULGAR_FRACTION_OUTPUT_STORAGE_KEY, el.checked ? "1" : "0"); } catch {}
+        refreshNumericTextOutputs();
+      });
     }
 
     function ordinaryCartoucheSourceFromCodepoints(cps) {
@@ -2763,12 +2883,7 @@
 
       elLatinOut.value = properName;
       elNumberCodeOut.value = String(parsed.uniqueCode ?? "");
-      if (elCodepointsOut) {
-        elCodepointsOut.value = NanpaParser.codepointsToHexWithCartouche(rendered.displayedCodepoints);
-      }
-      if (elTpWordsOut) {
-        elTpWordsOut.value = numericTokiPonaWordsOutputTextFromCodepoints(rendered.displayedCodepoints);
-      }
+      publishNumericTextOutputs(rendered);
 
       setDecimalValueLine(values.display, values.cartouche, properName);
       configureCartoucheAudioModel({
@@ -2818,6 +2933,7 @@
         if (parsed) {
           await applyParsedNumberToUi(parsed, wordsText);
         } else {
+          lastNumericTextOutput = null;
           elLatinOut.value = String.fromCodePoint(...cps);
           elNumberCodeOut.value = "";
           if (elCodepointsOut) elCodepointsOut.value = NanpaParser.codepointsToHexWithCartouche(cps);
@@ -2849,6 +2965,7 @@
 
         const cps = NanpaParser.parseTpWordsToCodepoints(raw);
         if (!Array.isArray(cps) || !cps.length) throw new Error("No valid Toki Pona words to render.");
+        lastNumericTextOutput = null;
         elLatinOut.value = String.fromCodePoint(...cps);
         elNumberCodeOut.value = "";
         if (elCodepointsOut) elCodepointsOut.value = NanpaParser.codepointsToHexWithCartouche(cps);
@@ -2939,6 +3056,7 @@
         wireNumericCartoucheAbbrevToggle();
         wireNanpaLinjanProperNameModeSelect();
         wireNanpaFormatToggle();
+        initVulgarFractionOutputPreference();
         wireDownloadButton();
         wireCartoucheAudioButton();
 
