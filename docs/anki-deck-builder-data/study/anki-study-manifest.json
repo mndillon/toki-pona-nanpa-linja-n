@@ -3,17 +3,21 @@
   "decks": [
     {
       "id": "nanpa-practice",
-      "version": 6,
+      "version": 7,
       "format": "tsv",
       "file": "nanpa-practice/cards.tsv",
-      "mediaBase": "nanpa-practice/media/"
+      "mediaBase": "nanpa-practice/media/",
+      "name": "Nanpa-linja-n Practice",
+      "cardCount": 1072
     },
     {
       "id": "toki-pona-vocabulary",
-      "version": 6,
+      "version": 7,
       "format": "tsv",
       "file": "toki-pona-vocabulary/cards.tsv",
-      "mediaBase": "toki-pona-vocabulary/media/"
+      "mediaBase": "toki-pona-vocabulary/media/",
+      "name": "Toki Pona Vocabulary",
+      "cardCount": 952
     }
   ]
 }

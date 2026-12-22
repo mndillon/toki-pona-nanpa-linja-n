@@ -6,7 +6,7 @@ import {crc32} from './simple-zip.js';
 import {COLLECTION_SCHEMA,referencedMedia} from './anki-package-exporter.js?v=92';
 import {readLegacyCollection} from './anki-binary-records.js?v=92';
 import {validateMedia} from './anki-interchange-media.js?v=4';
-import {prepareBuiltDeck} from './anki-study-storage.js?v=92';
+import {prepareBuiltDeck} from './anki-study-storage.js?v=94';
 const MAX=128*1024*1024, ITEM=16*1024*1024, DBMAX=32*1024*1024, COUNT=22000;
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const decoder=new TextDecoder('utf-8',{fatal:true});
