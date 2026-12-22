@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-21-nanpa-v4",
+  "scope": "Feature groups taught by this curriculum. Coverage reports presence of valid notes, not mastery or actual media validation.",
+  "features": [
+    {
+      "id": "digits",
+      "label": "Decimal digits",
+      "module": "foundations"
+    },
+    {
+      "id": "digit-glyphs",
+      "label": "Decimal digit glyph recognition in nanpa-linja-n numeric cartouches",
+      "module": "foundations"
+    },
+    {
+      "id": "strict-relaxed",
+      "label": "Strict and relaxed digit syllables",
+      "module": "foundations"
+    },
+    {
+      "id": "integers",
+      "label": "Multi-digit integers",
+      "module": "foundations"
+    },
+    {
+      "id": "sign",
+      "label": "Explicit positive and negative",
+      "module": "foundations"
+    },
+    {
+      "id": "leading-zero",
+      "label": "Leading zeros",
+      "module": "foundations"
+    },
+    {
+      "id": "preferred-format",
+      "label": "Preferred Nanpa format and abbreviated cartouches",
+      "module": "nanpa-format"
+    },
+    {
+      "id": "head-meaning",
+      "label": "Semantic heads identify the notation or context",
+      "module": "nanpa-format"
+    },
+    {
+      "id": "abbreviated-production",
+      "label": "Abbreviated cartouche reading and writing",
+      "module": "nanpa-format"
+    },
+    {
+      "id": "decimal-point",
+      "label": "Decimal point",
+      "module": "decimal"
+    },
+    {
+      "id": "grouping",
+      "label": "Digit grouping",
+      "module": "decimal"
+    },
+    {
+      "id": "fraction",
+      "label": "Fractions",
+      "module": "decimal"
+    },
+    {
+      "id": "mixed-fraction",
+      "label": "Mixed fractions",
+      "module": "decimal"
+    },
+    {
+      "id": "percentage",
+      "label": "Percentages",
+      "module": "decimal"
+    },
+    {
+      "id": "scientific",
+      "label": "Scientific notation",
+      "module": "decimal"
+    },
+    {
+      "id": "magnitude",
+      "label": "Magnitude suffixes",
+      "module": "decimal"
+    },
+    {
+      "id": "dates",
+      "label": "Calendar dates",
+      "module": "calendar"
+    },
+    {
+      "id": "yearless",
+      "label": "Yearless dates",
+      "module": "calendar"
+    },
+    {
+      "id": "clock",
+      "label": "Clock times",
+      "module": "calendar"
+    },
+    {
+      "id": "temporal-heads",
+      "label": "Typed temporal positions",
+      "module": "calendar"
+    },
+    {
+      "id": "duration",
+      "label": "Position versus duration",
+      "module": "calendar"
+    },
+    {
+      "id": "weekdays",
+      "label": "Weekday expressions",
+      "module": "calendar"
+    },
+    {
+      "id": "time-date-contrast",
+      "label": "Distinguish time, date and yearless date",
+      "module": "calendar"
+    },
+    {
+      "id": "offsets",
+      "label": "Signed time offsets",
+      "module": "calendar"
+    },
+    {
+      "id": "timestamps",
+      "label": "Composite ISO timestamps",
+      "module": "calendar"
+    },
+    {
+      "id": "compact",
+      "label": "Compact #~ representation",
+      "module": "representation"
+    },
+    {
+      "id": "names",
+      "label": "Preferred proper-name inputs (relaxed and strict recognition)",
+      "module": "representation"
+    },
+    {
+      "id": "cartouche-input",
+      "label": "Bracketed numeric glyph input",
+      "module": "representation"
+    },
+    {
+      "id": "representation-rule",
+      "label": "Representation distinctions",
+      "module": "representation"
+    },
+    {
+      "id": "binary",
+      "label": "Binary recognition and leading zeros",
+      "module": "bases"
+    },
+    {
+      "id": "hex",
+      "label": "Hexadecimal recognition and explicit separators",
+      "module": "bases"
+    },
+    {
+      "id": "radix-heads",
+      "label": "Base recognition and essential conventions",
+      "module": "bases"
+    },
+    {
+      "id": "currency",
+      "label": "Literal currency heads",
+      "module": "mixed"
+    },
+    {
+      "id": "unit",
+      "label": "Literal measurement tails",
+      "module": "mixed"
+    },
+    {
+      "id": "case",
+      "label": "Case-sensitive magnitude and units",
+      "module": "mixed"
+    },
+    {
+      "id": "telephone",
+      "label": "Telephone-style numeric head",
+      "module": "context"
+    },
+    {
+      "id": "coordinates",
+      "label": "General coordinates and geographic latitude/longitude",
+      "module": "context"
+    },
+    {
+      "id": "coordinate-rule",
+      "label": "Coordinate contextual heads",
+      "module": "context"
+    },
+    {
+      "id": "contextual-text",
+      "label": "Numeric values in complete phrases",
+      "module": "context"
+    },
+    {
+      "id": "legacy-recognition",
+      "label": "Optional traditional proper-name recognition",
+      "module": "legacy"
+    },
+    {
+      "id": "scaled-glyphs",
+      "label": "Vulgar glyph scaling",
+      "module": "typography"
+    },
+    {
+      "id": "quoted-literal",
+      "label": "Quoted literals and named references",
+      "module": "typography"
+    },
+    {
+      "id": "literal-rules",
+      "label": "Literal syntax rules",
+      "module": "typography"
+    },
+    {
+      "id": "decimal-sign-contrast",
+      "label": "Unsigned versus explicitly signed values",
+      "module": "decimal"
+    },
+    {
+      "id": "number-construction",
+      "label": "Reversibility and preferred proper-name construction",
+      "module": "foundations"
+    },
+    {
+      "id": "decimal-precision",
+      "label": "Preserving written decimal precision",
+      "module": "foundations"
+    },
+    {
+      "id": "numeric-spacer",
+      "label": "Spacers and spoken punctuation boundaries",
+      "module": "decimal"
+    },
+    {
+      "id": "relative-ordinal",
+      "label": "Absolute positions, durations and relative ordinals",
+      "module": "calendar"
+    },
+    {
+      "id": "subsecond-duration",
+      "label": "Fractional and scientific durations in seconds",
+      "module": "calendar"
+    },
+    {
+      "id": "timezone",
+      "label": "Local timestamp composition and IANA zone identifiers",
+      "module": "calendar"
+    },
+    {
+      "id": "epoch",
+      "label": "Signed and fractional Unix seconds",
+      "module": "calendar"
+    },
+    {
+      "id": "numeric-glyph-scaling",
+      "label": "Numeric cartouche glyph scaling",
+      "module": "representation"
+    },
+    {
+      "id": "hex-digits",
+      "label": "Individual hexadecimal A–F syllables and glyph words",
+      "module": "bases"
+    },
+    {
+      "id": "radix-separators",
+      "label": "Explicit separators in hexadecimal and binary",
+      "module": "bases"
+    },
+    {
+      "id": "mixed-literal-rules",
+      "label": "Mixed literal syntax, equivalence and scaling",
+      "module": "mixed"
+    }
+  ]
+}

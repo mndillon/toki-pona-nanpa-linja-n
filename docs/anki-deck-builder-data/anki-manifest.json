@@ -1,0 +1,316 @@
+{
+  "schemaVersion": 1,
+  "formatVersion": 1,
+  "fields": [
+    {
+      "name": "Front",
+      "role": "frontText",
+      "type": "text",
+      "aliases": [
+        "Question",
+        "Prompt",
+        "FrontText"
+      ],
+      "label": "Front",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Back",
+      "role": "backText",
+      "type": "text",
+      "aliases": [
+        "Answer",
+        "Response",
+        "BackText"
+      ],
+      "label": "Back",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "FrontImages",
+      "role": "frontImages",
+      "type": "mediaList",
+      "aliases": [
+        "FrontImage",
+        "QuestionImage",
+        "QuestionImages"
+      ],
+      "label": "FrontImages",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "BackImages",
+      "role": "backImages",
+      "type": "mediaList",
+      "aliases": [
+        "BackImage",
+        "AnswerImage",
+        "AnswerImages"
+      ],
+      "label": "BackImages",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "FrontAudio",
+      "role": "frontAudio",
+      "type": "mediaList",
+      "aliases": [
+        "QuestionAudio",
+        "FrontSound"
+      ],
+      "label": "FrontAudio",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "BackAudio",
+      "role": "backAudio",
+      "type": "mediaList",
+      "aliases": [
+        "AnswerAudio",
+        "BackSound"
+      ],
+      "label": "BackAudio",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Extra",
+      "role": "extra",
+      "type": "text",
+      "aliases": [
+        "Explanation",
+        "Notes",
+        "Back Extra"
+      ],
+      "label": "Extra",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Context",
+      "role": "context",
+      "type": "text",
+      "aliases": [],
+      "label": "Context",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Tags",
+      "role": "tags",
+      "type": "text",
+      "aliases": [
+        "Tag"
+      ],
+      "label": "Tags",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Deck",
+      "role": "deck",
+      "type": "text",
+      "aliases": [
+        "DeckName"
+      ],
+      "label": "Deck",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Module",
+      "role": "module",
+      "type": "text",
+      "aliases": [
+        "ModuleName"
+      ],
+      "label": "Module",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "CardId",
+      "role": "cardId",
+      "type": "text",
+      "aliases": [
+        "CardIdentifier"
+      ],
+      "label": "CardId",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "NoteId",
+      "role": "noteId",
+      "type": "text",
+      "aliases": [
+        "NoteIdentifier"
+      ],
+      "label": "NoteId",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "CardType",
+      "role": "cardType",
+      "type": "text",
+      "aliases": [
+        "Direction"
+      ],
+      "label": "CardType",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "FrontLayout",
+      "role": "frontLayout",
+      "type": "layout",
+      "aliases": [],
+      "label": "FrontLayout",
+      "required": false,
+      "default": "",
+      "maxLength": 262144
+    },
+    {
+      "name": "BackLayout",
+      "role": "backLayout",
+      "type": "layout",
+      "aliases": [],
+      "label": "BackLayout",
+      "required": false,
+      "default": "",
+      "maxLength": 262144
+    },
+    {
+      "name": "Label",
+      "role": "label",
+      "type": "text",
+      "aliases": [],
+      "label": "Label",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "ProjectId",
+      "role": "projectId",
+      "type": "text",
+      "aliases": [],
+      "label": "ProjectId",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "CurriculumId",
+      "role": "curriculumId",
+      "type": "text",
+      "aliases": [],
+      "label": "CurriculumId",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Source",
+      "role": "source",
+      "type": "text",
+      "aliases": [],
+      "label": "Source",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "NanpaFormat",
+      "role": "nanpaFormat",
+      "type": "boolean",
+      "aliases": [],
+      "label": "NanpaFormat",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Description",
+      "role": "description",
+      "type": "text",
+      "aliases": [],
+      "label": "Description",
+      "required": false,
+      "default": "",
+      "maxLength": 8192
+    },
+    {
+      "name": "Attribution",
+      "role": "attribution",
+      "type": "text",
+      "aliases": [],
+      "label": "Attribution",
+      "required": false,
+      "default": "",
+      "maxLength": 32768
+    },
+    {
+      "name": "Original metadata",
+      "role": "provenance",
+      "type": "text",
+      "aliases": [
+        "Provenance"
+      ],
+      "label": "Original metadata (non-displayed)",
+      "required": false,
+      "default": "",
+      "maxLength": 65536
+    },
+    {
+      "name": "Anki identity",
+      "role": "ankiIdentity",
+      "type": "text",
+      "aliases": [],
+      "label": "Anki identity (non-displayed)",
+      "required": false,
+      "default": "",
+      "maxLength": 262144
+    },
+    {
+      "name": "ModifiedAt",
+      "role": "modifiedAt",
+      "type": "text",
+      "aliases": [],
+      "label": "ModifiedAt (Unix seconds)",
+      "required": false,
+      "default": "",
+      "maxLength": 32
+    },
+    {
+      "name": "Legacy Anki identity",
+      "role": "legacyAnkiIdentity",
+      "type": "boolean",
+      "aliases": [],
+      "label": "Legacy Anki identity (requires original APKG)",
+      "required": false,
+      "default": "",
+      "maxLength": 8
+    }
+  ]
+}

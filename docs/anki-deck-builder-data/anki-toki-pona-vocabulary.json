@@ -1,0 +1,1410 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-21-toki-pona-v1",
+  "sourceUrl": "https://sitelenpona.net/common",
+  "semanticSourceUrl": "https://www.kreativekorp.com/ucsur/charts/sitelenpona_org/semantic.html",
+  "release": "2026-01-17",
+  "scope": "All lexical readings of Common Sitelen Pona word characters, including ali as a separate pronunciation. Directional ni and alternate sewi are writing variants, not additional words.",
+  "words": [
+    {
+      "word": "a",
+      "glyph": "a",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 10,
+      "meaning": "emphasis; emotion; exclamation",
+      "example": "pona a!",
+      "translation": "How good!"
+    },
+    {
+      "word": "akesi",
+      "glyph": "akesi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "reptile; amphibian",
+      "example": "akesi li lon ma.",
+      "translation": "A reptile is on the ground."
+    },
+    {
+      "word": "ala",
+      "glyph": "ala",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "no; not; none; zero",
+      "example": "mi moku ala.",
+      "translation": "I am not eating."
+    },
+    {
+      "word": "alasa",
+      "glyph": "alasa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "hunt; forage; seek",
+      "example": "waso li alasa e pipi.",
+      "translation": "A bird hunts insects."
+    },
+    {
+      "word": "ale",
+      "glyph": "ale",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 12,
+      "meaning": "all; everything; abundance; one hundred in additive counting",
+      "example": "ijo ale li ante.",
+      "translation": "Everything changes."
+    },
+    {
+      "word": "ali",
+      "glyph": "ale",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 12,
+      "meaning": "alternative form of ale: all; everything; abundance; one hundred in additive counting",
+      "example": "jan ali li kama.",
+      "translation": "Everyone arrives."
+    },
+    {
+      "word": "anpa",
+      "glyph": "anpa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "below; low; humble; lower",
+      "example": "poki li lon anpa supa.",
+      "translation": "The box is under the table."
+    },
+    {
+      "word": "ante",
+      "glyph": "ante",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "different; change; other",
+      "example": "sina ken ante e nasin.",
+      "translation": "You can change the method."
+    },
+    {
+      "word": "anu",
+      "glyph": "anu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "or; alternative",
+      "example": "sina wile e telo anu moku?",
+      "translation": "Do you want water or food?"
+    },
+    {
+      "word": "awen",
+      "glyph": "awen",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "stay; keep; protect; continue",
+      "example": "soweli li awen lon tomo.",
+      "translation": "The animal stays in the house."
+    },
+    {
+      "word": "e",
+      "glyph": "e",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 5,
+      "meaning": "direct-object marker",
+      "example": "jan li pana e lipu.",
+      "translation": "Someone gives a document."
+    },
+    {
+      "word": "en",
+      "glyph": "en",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "joins subjects",
+      "example": "waso en pipi li tawa.",
+      "translation": "Birds and insects move."
+    },
+    {
+      "word": "esun",
+      "glyph": "esun",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "market; trade; exchange",
+      "example": "mi tawa esun.",
+      "translation": "I am going to the market."
+    },
+    {
+      "word": "ijo",
+      "glyph": "ijo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "thing; object; entity; matter",
+      "example": "ijo li suli.",
+      "translation": "Something is large."
+    },
+    {
+      "word": "ike",
+      "glyph": "ike",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "bad; harmful; unpleasant; unnecessary",
+      "example": "telo ni li ike.",
+      "translation": "This water is bad."
+    },
+    {
+      "word": "ilo",
+      "glyph": "ilo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "tool; instrument; machine",
+      "example": "ilo li pona.",
+      "translation": "The tool is useful."
+    },
+    {
+      "word": "insa",
+      "glyph": "insa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "inside; interior; centre; organ",
+      "example": "pipi li lon insa poki.",
+      "translation": "An insect is inside the container."
+    },
+    {
+      "word": "jaki",
+      "glyph": "jaki",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "dirty; disgusting; toxic",
+      "example": "len li jaki.",
+      "translation": "The cloth is dirty."
+    },
+    {
+      "word": "jan",
+      "glyph": "jan",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "person; human; somebody",
+      "example": "jan li pona.",
+      "translation": "The person is good."
+    },
+    {
+      "word": "jelo",
+      "glyph": "jelo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "yellow",
+      "example": "kili li jelo.",
+      "translation": "The fruit is yellow."
+    },
+    {
+      "word": "jo",
+      "glyph": "jo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 5,
+      "meaning": "have; hold; carry; contain",
+      "example": "mi jo e lipu.",
+      "translation": "I have a book."
+    },
+    {
+      "word": "kala",
+      "glyph": "kala",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "fish; aquatic creature",
+      "example": "kala li lon telo.",
+      "translation": "Fish are in the water."
+    },
+    {
+      "word": "kalama",
+      "glyph": "kalama",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 5,
+      "meaning": "sound; make a sound; utter",
+      "example": "mi kute e kalama.",
+      "translation": "I hear a sound."
+    },
+    {
+      "word": "kama",
+      "glyph": "kama",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "come; arrive; become; manage to",
+      "example": "mi kama sona.",
+      "translation": "I am learning."
+    },
+    {
+      "word": "kasi",
+      "glyph": "kasi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 3,
+      "meaning": "plant; vegetation; leaf",
+      "example": "kasi li kama suli.",
+      "translation": "The plant is growing."
+    },
+    {
+      "word": "ken",
+      "glyph": "ken",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 13,
+      "meaning": "can; may; possible; ability",
+      "example": "sina ken pali.",
+      "translation": "You can work."
+    },
+    {
+      "word": "kepeken",
+      "glyph": "kepeken",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "use; by means of; using",
+      "example": "mi sitelen kepeken ilo.",
+      "translation": "I write using a tool."
+    },
+    {
+      "word": "kili",
+      "glyph": "kili",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "fruit; vegetable; edible fungus",
+      "example": "ni li kili.",
+      "translation": "This is fruit."
+    },
+    {
+      "word": "kin",
+      "glyph": "kin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "also; indeed; emphasis or confirmation",
+      "example": "mi kama kin.",
+      "translation": "I am coming too."
+    },
+    {
+      "word": "kiwen",
+      "glyph": "kiwen",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "hard object; stone; metal",
+      "example": "kiwen li lon poka kasi.",
+      "translation": "A stone is beside the plant."
+    },
+    {
+      "word": "ko",
+      "glyph": "ko",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "paste; powder; soft or semi-solid substance",
+      "example": "ko li lon poki.",
+      "translation": "Paste is in the container."
+    },
+    {
+      "word": "kon",
+      "glyph": "kon",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "air; breath; spirit; essence",
+      "example": "kon li tawa.",
+      "translation": "Air moves."
+    },
+    {
+      "word": "kule",
+      "glyph": "kule",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "colour; colourful; pigment",
+      "example": "mi lukin e kule mute.",
+      "translation": "I see many colours."
+    },
+    {
+      "word": "kulupu",
+      "glyph": "kulupu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "group; community; society",
+      "example": "kulupu mi li lili.",
+      "translation": "My group is small."
+    },
+    {
+      "word": "kute",
+      "glyph": "kute",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 5,
+      "meaning": "ear; hear; listen; heed",
+      "example": "jan li kute e waso.",
+      "translation": "A person hears a bird."
+    },
+    {
+      "word": "la",
+      "glyph": "la",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "separates context from main clause",
+      "example": "tenpo ni la mi moku.",
+      "translation": "Now I am eating."
+    },
+    {
+      "word": "lape",
+      "glyph": "lape",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "sleep; rest",
+      "example": "mi lape lon tomo.",
+      "translation": "I sleep in the house."
+    },
+    {
+      "word": "laso",
+      "glyph": "laso",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "blue; green",
+      "example": "telo li laso.",
+      "translation": "The water is blue."
+    },
+    {
+      "word": "lawa",
+      "glyph": "lawa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "head; mind; guide; control",
+      "example": "jan lawa li pana e nasin.",
+      "translation": "The leader provides guidance."
+    },
+    {
+      "word": "len",
+      "glyph": "len",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "cloth; clothing; covering",
+      "example": "len mi li loje.",
+      "translation": "My clothes are red."
+    },
+    {
+      "word": "lete",
+      "glyph": "lete",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "cold; cool; raw",
+      "example": "telo lete li pona.",
+      "translation": "Cold water is good."
+    },
+    {
+      "word": "li",
+      "glyph": "li",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "introduces predicate after subject",
+      "example": "kili li suli.",
+      "translation": "The fruit is large."
+    },
+    {
+      "word": "lili",
+      "glyph": "lili",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "small; short; few; little; young",
+      "example": "tomo li lili.",
+      "translation": "The house is small."
+    },
+    {
+      "word": "linja",
+      "glyph": "linja",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "long flexible thing; rope; hair; line",
+      "example": "linja li lon ma.",
+      "translation": "A rope is on the ground."
+    },
+    {
+      "word": "lipu",
+      "glyph": "lipu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "document; flat object; book; page",
+      "example": "ni li lipu.",
+      "translation": "This is a document."
+    },
+    {
+      "word": "loje",
+      "glyph": "loje",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "red",
+      "example": "suno li loje.",
+      "translation": "The sun is red."
+    },
+    {
+      "word": "lon",
+      "glyph": "lon",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "at; in; exist; real; true",
+      "example": "mi lon tomo.",
+      "translation": "I am at home."
+    },
+    {
+      "word": "luka",
+      "glyph": "luka",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 12,
+      "meaning": "hand; arm; five in additive counting",
+      "example": "mi jo e luka tu.",
+      "translation": "I have two hands."
+    },
+    {
+      "word": "lukin",
+      "glyph": "lukin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 13,
+      "meaning": "see; look; read; eye; try to",
+      "example": "mi lukin e kasi.",
+      "translation": "I see a plant."
+    },
+    {
+      "word": "lupa",
+      "glyph": "lupa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "hole; door; opening; window",
+      "example": "lupa li open.",
+      "translation": "The door is open."
+    },
+    {
+      "word": "ma",
+      "glyph": "ma",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 9,
+      "meaning": "land; country; outdoors; soil",
+      "example": "kasi li lon ma.",
+      "translation": "Plants are on land."
+    },
+    {
+      "word": "mama",
+      "glyph": "mama",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "parent; ancestor; creator; caretaker",
+      "example": "mama li pana e moku.",
+      "translation": "A parent gives food."
+    },
+    {
+      "word": "mani",
+      "glyph": "mani",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "money; wealth; valuable resources",
+      "example": "mi pana e mani tawa esun.",
+      "translation": "I give money at the market."
+    },
+    {
+      "word": "meli",
+      "glyph": "meli",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "woman; female; feminine person",
+      "example": "meli li toki.",
+      "translation": "A woman speaks."
+    },
+    {
+      "word": "mi",
+      "glyph": "mi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "I; me; we; us",
+      "example": "mi pona.",
+      "translation": "I am well."
+    },
+    {
+      "word": "mije",
+      "glyph": "mije",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "man; male; masculine person",
+      "example": "mije li pali.",
+      "translation": "A man works."
+    },
+    {
+      "word": "moku",
+      "glyph": "moku",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "eat; drink; consume; food",
+      "example": "mi moku e kili.",
+      "translation": "I eat fruit."
+    },
+    {
+      "word": "moli",
+      "glyph": "moli",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "dead; die; kill",
+      "example": "kasi li moli.",
+      "translation": "The plant is dead."
+    },
+    {
+      "word": "monsi",
+      "glyph": "monsi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "back; behind; rear",
+      "example": "soweli li lon monsi tomo.",
+      "translation": "An animal is behind the house."
+    },
+    {
+      "word": "monsuta",
+      "glyph": "monsuta",
+      "tier": 1,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "fear; frightening thing; monster",
+      "example": "mi pilin monsuta.",
+      "translation": "I feel afraid."
+    },
+    {
+      "word": "mu",
+      "glyph": "mu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 10,
+      "meaning": "animal sound; animal communication",
+      "example": "soweli li mu.",
+      "translation": "The animal makes a sound."
+    },
+    {
+      "word": "mun",
+      "glyph": "mun",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "moon; star; night-sky object",
+      "example": "mun li lon sewi.",
+      "translation": "The moon is above."
+    },
+    {
+      "word": "musi",
+      "glyph": "musi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "play; fun; art; entertainment",
+      "example": "jan lili li musi.",
+      "translation": "Children play."
+    },
+    {
+      "word": "mute",
+      "glyph": "mute",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "many; much; very; quantity; twenty in additive counting",
+      "example": "jan mute li toki.",
+      "translation": "Many people speak."
+    },
+    {
+      "word": "nanpa",
+      "glyph": "nanpa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 12,
+      "meaning": "number; ordinal marker",
+      "example": "lipu nanpa tu li lili.",
+      "translation": "The second document is small."
+    },
+    {
+      "word": "nasa",
+      "glyph": "nasa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "strange; unusual; foolish; intoxicated",
+      "example": "kalama ni li nasa.",
+      "translation": "This sound is unusual."
+    },
+    {
+      "word": "nasin",
+      "glyph": "nasin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 9,
+      "meaning": "way; path; method; custom",
+      "example": "nasin li suli.",
+      "translation": "The road is large."
+    },
+    {
+      "word": "nena",
+      "glyph": "nena",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 9,
+      "meaning": "bump; hill; nose; protrusion",
+      "example": "nena li lon ma.",
+      "translation": "A hill is on the land."
+    },
+    {
+      "word": "ni",
+      "glyph": "ni",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "this; that",
+      "example": "ni li pona.",
+      "translation": "This is good."
+    },
+    {
+      "word": "nimi",
+      "glyph": "nimi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 9,
+      "meaning": "word; name",
+      "example": "nimi ni li sin.",
+      "translation": "This word is new."
+    },
+    {
+      "word": "noka",
+      "glyph": "noka",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "foot; leg; bottom; below",
+      "example": "mi telo e noka mi.",
+      "translation": "I wash my feet."
+    },
+    {
+      "word": "o",
+      "glyph": "o",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 10,
+      "meaning": "call; command; request; wish",
+      "example": "o kute!",
+      "translation": "Listen!"
+    },
+    {
+      "word": "olin",
+      "glyph": "olin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "love; care for; respect",
+      "example": "mi olin e mama mi.",
+      "translation": "I love my parent."
+    },
+    {
+      "word": "ona",
+      "glyph": "ona",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "he; she; it; they",
+      "example": "ona li lape.",
+      "translation": "They are resting."
+    },
+    {
+      "word": "open",
+      "glyph": "open",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "start; open; begin",
+      "example": "mi open e lupa.",
+      "translation": "I open the door."
+    },
+    {
+      "word": "pakala",
+      "glyph": "pakala",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "broken; damaged; error; break",
+      "example": "ilo li pakala.",
+      "translation": "The tool is broken."
+    },
+    {
+      "word": "pali",
+      "glyph": "pali",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "do; work; make; build",
+      "example": "mi pali e tomo.",
+      "translation": "I build a house."
+    },
+    {
+      "word": "palisa",
+      "glyph": "palisa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "long rigid object; stick; rod",
+      "example": "mi jo e palisa.",
+      "translation": "I hold a stick."
+    },
+    {
+      "word": "pan",
+      "glyph": "pan",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "grain; cereal; bread; pasta",
+      "example": "mi moku e pan.",
+      "translation": "I eat bread."
+    },
+    {
+      "word": "pana",
+      "glyph": "pana",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "give; send; release; provide",
+      "example": "mi pana e kili tawa sina.",
+      "translation": "I give fruit to you."
+    },
+    {
+      "word": "pi",
+      "glyph": "pi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "regroups modifiers",
+      "example": "tomo pi jan mute li suli.",
+      "translation": "The building for many people is large."
+    },
+    {
+      "word": "pilin",
+      "glyph": "pilin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 10,
+      "meaning": "feel; feeling; heart; sense",
+      "example": "mi pilin pona.",
+      "translation": "I feel good."
+    },
+    {
+      "word": "pimeja",
+      "glyph": "pimeja",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "dark; black",
+      "example": "tomo li pimeja.",
+      "translation": "The room is dark."
+    },
+    {
+      "word": "pini",
+      "glyph": "pini",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "end; finish; completed; past",
+      "example": "pali li pini.",
+      "translation": "The work is finished."
+    },
+    {
+      "word": "pipi",
+      "glyph": "pipi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "insect; bug; small crawling creature",
+      "example": "pipi li lon kasi.",
+      "translation": "A bug is on a plant."
+    },
+    {
+      "word": "poka",
+      "glyph": "poka",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "side; nearby; vicinity; hip",
+      "example": "mi lon poka sina.",
+      "translation": "I am beside you."
+    },
+    {
+      "word": "poki",
+      "glyph": "poki",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "container; bag; box; vessel",
+      "example": "poki li jo e telo.",
+      "translation": "The container holds water."
+    },
+    {
+      "word": "pona",
+      "glyph": "pona",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "good; useful; simple; friendly; improve",
+      "example": "lipu li pona.",
+      "translation": "The book is good."
+    },
+    {
+      "word": "pu",
+      "glyph": "pu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "interact with the first official Toki Pona book",
+      "example": "mi pu lon tomo.",
+      "translation": "I consult the official book at home."
+    },
+    {
+      "word": "sama",
+      "glyph": "sama",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "same; similar; like; peer",
+      "example": "tomo ni li sama tomo ante.",
+      "translation": "This house is like another house."
+    },
+    {
+      "word": "seli",
+      "glyph": "seli",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "heat; fire; cook; warm",
+      "example": "mi seli e pan.",
+      "translation": "I heat the bread."
+    },
+    {
+      "word": "selo",
+      "glyph": "selo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "outer layer; skin; boundary; shell",
+      "example": "selo kili li kiwen.",
+      "translation": "The fruit skin is hard."
+    },
+    {
+      "word": "seme",
+      "glyph": "seme",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 7,
+      "meaning": "what; which; question word",
+      "example": "sina lukin e seme?",
+      "translation": "What do you see?"
+    },
+    {
+      "word": "sewi",
+      "glyph": "sewi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "above; high; sacred; awe-inspiring",
+      "example": "waso li lon sewi tomo.",
+      "translation": "A bird is above the house."
+    },
+    {
+      "word": "sijelo",
+      "glyph": "sijelo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "body; physical state",
+      "example": "sijelo mi li wawa.",
+      "translation": "My body is strong."
+    },
+    {
+      "word": "sike",
+      "glyph": "sike",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "circle; round object; cycle; year",
+      "example": "sike li lon lipu.",
+      "translation": "A circle is on the paper."
+    },
+    {
+      "word": "sin",
+      "glyph": "sin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "new; fresh; additional",
+      "example": "mi jo e lipu sin.",
+      "translation": "I have a new book."
+    },
+    {
+      "word": "sina",
+      "glyph": "sina",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "you",
+      "example": "sina pona.",
+      "translation": "You are good."
+    },
+    {
+      "word": "sinpin",
+      "glyph": "sinpin",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "front; face; wall",
+      "example": "jan li lon sinpin tomo.",
+      "translation": "A person is in front of the house."
+    },
+    {
+      "word": "sitelen",
+      "glyph": "sitelen",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "image; writing; symbol; draw; write",
+      "example": "mi sitelen e waso.",
+      "translation": "I draw a bird."
+    },
+    {
+      "word": "sona",
+      "glyph": "sona",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 5,
+      "meaning": "knowledge; know; know how",
+      "example": "mi sona e nasin.",
+      "translation": "I know the method."
+    },
+    {
+      "word": "soweli",
+      "glyph": "soweli",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "land mammal; animal",
+      "example": "soweli li lili.",
+      "translation": "The animal is small."
+    },
+    {
+      "word": "suli",
+      "glyph": "suli",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "big; long; tall; important; adult",
+      "example": "kasi li suli.",
+      "translation": "The plant is large."
+    },
+    {
+      "word": "suno",
+      "glyph": "suno",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "sun; light; brightness",
+      "example": "suno li pana e seli.",
+      "translation": "The sun gives heat."
+    },
+    {
+      "word": "supa",
+      "glyph": "supa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 15,
+      "meaning": "horizontal surface; support",
+      "example": "lipu li lon supa.",
+      "translation": "The book is on the table."
+    },
+    {
+      "word": "suwi",
+      "glyph": "suwi",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 10,
+      "meaning": "sweet; cute; pleasant",
+      "example": "kili li suwi.",
+      "translation": "The fruit is sweet."
+    },
+    {
+      "word": "tan",
+      "glyph": "tan",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "from; because of; cause",
+      "example": "mi kama tan tomo.",
+      "translation": "I come from home."
+    },
+    {
+      "word": "taso",
+      "glyph": "taso",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 16,
+      "meaning": "only; but; however",
+      "example": "mi wile moku, taso mi jo ala e moku.",
+      "translation": "I want to eat, but I have no food."
+    },
+    {
+      "word": "tawa",
+      "glyph": "tawa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 8,
+      "meaning": "go; move; towards; for; in the view of",
+      "example": "mi tawa tomo.",
+      "translation": "I am going home."
+    },
+    {
+      "word": "telo",
+      "glyph": "telo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 3,
+      "meaning": "water; liquid; beverage; wash",
+      "example": "telo li lon poki.",
+      "translation": "Water is in a container."
+    },
+    {
+      "word": "tenpo",
+      "glyph": "tenpo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "time; moment; period",
+      "example": "tenpo pini la mi pali.",
+      "translation": "I worked previously."
+    },
+    {
+      "word": "toki",
+      "glyph": "toki",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 2,
+      "meaning": "speak; communicate; language; greeting",
+      "example": "mi toki tawa sina.",
+      "translation": "I speak to you."
+    },
+    {
+      "word": "tomo",
+      "glyph": "tomo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 3,
+      "meaning": "building; room; house; indoor space",
+      "example": "tomo mi li suli.",
+      "translation": "My house is large."
+    },
+    {
+      "word": "tonsi",
+      "glyph": "tonsi",
+      "tier": 1,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "non-binary; gender-diverse person",
+      "example": "jan ni li tonsi.",
+      "translation": "This person is non-binary."
+    },
+    {
+      "word": "tu",
+      "glyph": "tu",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 12,
+      "meaning": "two; divide; separate",
+      "example": "mi jo e lipu tu.",
+      "translation": "I have two books."
+    },
+    {
+      "word": "unpa",
+      "glyph": "unpa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "sexual relations; have sex",
+      "example": "ona li toki e unpa.",
+      "translation": "They talk about sex."
+    },
+    {
+      "word": "uta",
+      "glyph": "uta",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "mouth; lips; oral cavity",
+      "example": "uta mi li lili.",
+      "translation": "My mouth is small."
+    },
+    {
+      "word": "utala",
+      "glyph": "utala",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 9,
+      "meaning": "fight; struggle; compete; challenge",
+      "example": "jan tu li utala.",
+      "translation": "Two people compete."
+    },
+    {
+      "word": "walo",
+      "glyph": "walo",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 14,
+      "meaning": "white; pale; light-coloured",
+      "example": "len li walo.",
+      "translation": "The cloth is white."
+    },
+    {
+      "word": "wan",
+      "glyph": "wan",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 6,
+      "meaning": "one; united; combine",
+      "example": "mi jo e kili wan.",
+      "translation": "I have one fruit."
+    },
+    {
+      "word": "waso",
+      "glyph": "waso",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 11,
+      "meaning": "bird; flying creature",
+      "example": "waso li tawa sewi.",
+      "translation": "A bird flies upward."
+    },
+    {
+      "word": "wawa",
+      "glyph": "wawa",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 4,
+      "meaning": "strong; power; energy; confident",
+      "example": "jan li wawa.",
+      "translation": "A person is strong."
+    },
+    {
+      "word": "weka",
+      "glyph": "weka",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 17,
+      "meaning": "away; absent; remove",
+      "example": "mi weka e ko.",
+      "translation": "I remove the paste."
+    },
+    {
+      "word": "wile",
+      "glyph": "wile",
+      "tier": 1,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 13,
+      "meaning": "want; need; require; must",
+      "example": "mi wile lape.",
+      "translation": "I want to sleep."
+    },
+    {
+      "word": "kijetesantakalu",
+      "glyph": "kijetesantakalu",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "raccoon; related musteloid animal",
+      "example": "kijetesantakalu li lon ma kasi.",
+      "translation": "A raccoon is in the forest."
+    },
+    {
+      "word": "kipisi",
+      "glyph": "kipisi",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "cut; divide; segment; piece",
+      "example": "mi kipisi e pan.",
+      "translation": "I cut the bread."
+    },
+    {
+      "word": "ku",
+      "glyph": "ku",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "interact with the Toki Pona Dictionary",
+      "example": "mi ku lon tenpo ni.",
+      "translation": "I consult the Toki Pona Dictionary now."
+    },
+    {
+      "word": "leko",
+      "glyph": "leko",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "square; block; cube; stair",
+      "example": "leko li lon supa.",
+      "translation": "A block is on the table."
+    },
+    {
+      "word": "misikeke",
+      "glyph": "misikeke",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "medicine; medical treatment",
+      "example": "jan li pana e misikeke.",
+      "translation": "Someone gives medicine."
+    },
+    {
+      "word": "n",
+      "glyph": "n",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "thinking; hesitation; acknowledgement sound",
+      "example": "n... mi sona ala.",
+      "translation": "Hmm... I do not know."
+    },
+    {
+      "word": "namako",
+      "glyph": "namako",
+      "tier": 2,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "extra; spice; seasoning; ornament",
+      "example": "mi pana e namako tawa moku.",
+      "translation": "I add seasoning to food."
+    },
+    {
+      "word": "soko",
+      "glyph": "soko",
+      "tier": 2,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "mushroom; fungus",
+      "example": "soko li lon ma kasi.",
+      "translation": "A mushroom is in the forest."
+    },
+    {
+      "word": "epiku",
+      "glyph": "epiku",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "epic; impressive; awesome",
+      "example": "musi ni li epiku.",
+      "translation": "This game is awesome."
+    },
+    {
+      "word": "jasima",
+      "glyph": "jasima",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "reflect; mirror; reverse; opposite",
+      "example": "telo li jasima e suno.",
+      "translation": "The water reflects the sun."
+    },
+    {
+      "word": "lanpan",
+      "glyph": "lanpan",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "take; seize; obtain",
+      "example": "waso li lanpan e moku.",
+      "translation": "The bird takes food."
+    },
+    {
+      "word": "linluwi",
+      "glyph": "linluwi",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "network; internet; interconnected links",
+      "example": "mi toki lon linluwi.",
+      "translation": "I communicate on the internet."
+    },
+    {
+      "word": "majuna",
+      "glyph": "majuna",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "old; aged",
+      "example": "tomo ni li majuna.",
+      "translation": "This house is old."
+    },
+    {
+      "word": "meso",
+      "glyph": "meso",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "middle; moderate; average",
+      "example": "poki li meso.",
+      "translation": "The container is medium-sized."
+    },
+    {
+      "word": "oko",
+      "glyph": "oko",
+      "tier": 3,
+      "source": "pu public-domain dictionary; modern usage notes where needed",
+      "lesson": 18,
+      "meaning": "eye; organ of sight",
+      "example": "oko mi li lukin e suno.",
+      "translation": "My eyes see the sun."
+    },
+    {
+      "word": "su",
+      "glyph": "su",
+      "tier": 3,
+      "source": "Common Sitelen Pona semantic sheet",
+      "lesson": 18,
+      "meaning": "interact with an official illustrated Toki Pona storybook",
+      "example": "mi su lon tomo.",
+      "translation": "I read an official Toki Pona storybook at home."
+    }
+  ]
+}

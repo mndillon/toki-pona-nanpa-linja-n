@@ -1,0 +1,3267 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-21-nanpa-v4",
+  "scope": "Preferred Nanpa format, relaxed names and abbreviated cartouches. Short conceptual questions accompany decimal, temporal, radix, mixed literal and contextual practice. Traditional recognition and non-numeric typography are optional.",
+  "modules": [
+    {
+      "id": "foundations",
+      "title": "01 — Decimal digits and relaxed pronunciation",
+      "notes": [
+        {
+          "id": "foundations-v4-concept-reversible",
+          "featureIds": [
+            "number-construction"
+          ],
+          "prompt": "What does reversibility mean in nanpa-linja-n?",
+          "answer": "The encoded digit sequence and meaningful punctuation can be recovered; 007 is not reduced to 7.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-v4-concept-words",
+          "featureIds": [
+            "number-construction"
+          ],
+          "prompt": "Does nanpa-linja-n add new Toki Pona words?",
+          "answer": "No. It uses existing words as glyphs and constructs numeric proper names.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-v4-concept-construction",
+          "featureIds": [
+            "number-construction"
+          ],
+          "prompt": "How do you construct the preferred decimal proper name?",
+          "answer": "Nanpa + digit syllables and punctuation markers + final n. Example: 125 → Nanpa Watulun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-v4-concept-ending",
+          "featureIds": [
+            "number-construction"
+          ],
+          "prompt": "What does the final n of a numeric proper name signal?",
+          "answer": "It closes a digit segment; punctuation may then introduce another spoken segment.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-v4-concept-precision",
+          "featureIds": [
+            "decimal-precision"
+          ],
+          "prompt": "Why keep the final zero in 1.20?",
+          "answer": "1.20 and 1.2 have the same arithmetic value, but the final zero preserves the written precision.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-v4-concept-alternatives",
+          "featureIds": [
+            "strict-relaxed"
+          ],
+          "prompt": "Which conventions are preferred for routine nanpa-linja-n use?",
+          "answer": "Nanpa format, relaxed syllables and abbreviated cartouches. Ne-format, strict syllables and full cartouches are alternatives.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-1",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "0",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-2",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "1",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-3",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "2",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-4",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-5",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "4",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-6",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "5",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-7",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "6",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-8",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "7",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-9",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "8",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digits-10",
+          "featureIds": [
+            "digits"
+          ],
+          "source": "9",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-digit-glyphs-1",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "ijo",
+          "answer": "The ijo glyph represents the digit 0 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: ni.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 0"
+        },
+        {
+          "id": "foundations-digit-glyphs-2",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "wan",
+          "answer": "The wan glyph represents the digit 1 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: wa.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 1"
+        },
+        {
+          "id": "foundations-digit-glyphs-3",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "tu",
+          "answer": "The tu glyph represents the digit 2 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: tu.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 2"
+        },
+        {
+          "id": "foundations-digit-glyphs-4",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "seli",
+          "answer": "The seli glyph represents the digit 3 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: se.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 3"
+        },
+        {
+          "id": "foundations-digit-glyphs-5",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "awen",
+          "answer": "The awen glyph represents the digit 4 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: na.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 4"
+        },
+        {
+          "id": "foundations-digit-glyphs-6",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "luka",
+          "answer": "The luka glyph represents the digit 5 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: lu.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 5"
+        },
+        {
+          "id": "foundations-digit-glyphs-7",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "utala",
+          "answer": "The utala glyph represents the digit 6 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: nu.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 6"
+        },
+        {
+          "id": "foundations-digit-glyphs-8",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "mun",
+          "answer": "The mun glyph represents the digit 7 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: mu.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 7"
+        },
+        {
+          "id": "foundations-digit-glyphs-9",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "pipi",
+          "answer": "The pipi glyph represents the digit 8 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: pi.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 8"
+        },
+        {
+          "id": "foundations-digit-glyphs-10",
+          "featureIds": [
+            "digit-glyphs"
+          ],
+          "kind": "visual",
+          "source": "jo",
+          "answer": "The jo glyph represents the digit 9 in nanpa-linja-n numeric sitelen pona cartouches.",
+          "prompt": "Which decimal digit does this glyph represent in nanpa-linja-n numeric sitelen pona cartouches?",
+          "extra": "Relaxed numeric proper-name syllable: jo.",
+          "nanpaFormat": true,
+          "visualProductionPrompt": "Which sitelen pona glyph represents this digit in nanpa-linja-n numeric cartouches?",
+          "visualProductionCue": "Decimal digit 9"
+        },
+        {
+          "id": "foundations-strict-relaxed-1",
+          "featureIds": [
+            "strict-relaxed"
+          ],
+          "prompt": "Which additional relaxed syllables correspond to we, te, le, me, pe, je?",
+          "answer": "wa, tu, lu, mu, pi, jo",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-strict-relaxed-2",
+          "featureIds": [
+            "strict-relaxed"
+          ],
+          "prompt": "Which digit is jo in relaxed pronunciation?",
+          "answer": "9",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-strict-relaxed-3",
+          "featureIds": [
+            "strict-relaxed"
+          ],
+          "prompt": "Which digit is ni?",
+          "answer": "0",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-strict-relaxed-4",
+          "featureIds": [
+            "strict-relaxed"
+          ],
+          "prompt": "Which strict syllable corresponds to 9?",
+          "answer": "je",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-1",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "10",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-2",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "11",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-3",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "12",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-4",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "19",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-5",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "20",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-6",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "21",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-7",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "42",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-8",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "99",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-9",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "100",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-10",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "101",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-11",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "125",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-12",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "190",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-13",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "909",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-14",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "1000",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-15",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "12345",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-integers-16",
+          "featureIds": [
+            "integers"
+          ],
+          "source": "9876543210",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-1",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "+1",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-2",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "+42",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-3",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "-1",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-4",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "-42",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-5",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "-125",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-sign-6",
+          "featureIds": [
+            "sign"
+          ],
+          "source": "-0.01",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-leading-zero-1",
+          "featureIds": [
+            "leading-zero"
+          ],
+          "source": "00",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-leading-zero-2",
+          "featureIds": [
+            "leading-zero"
+          ],
+          "source": "007",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-leading-zero-3",
+          "featureIds": [
+            "leading-zero"
+          ],
+          "source": "0007",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-leading-zero-4",
+          "featureIds": [
+            "leading-zero"
+          ],
+          "source": "010",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "foundations-leading-zero-5",
+          "featureIds": [
+            "leading-zero"
+          ],
+          "source": "00125",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "nanpa-format",
+      "title": "02 — Preferred Nanpa format and abbreviated cartouches",
+      "notes": [
+        {
+          "id": "nanpa-format-preferred-1",
+          "featureIds": [
+            "preferred-format"
+          ],
+          "prompt": "What is the recommended proper-name opening for an ordinary unsigned decimal value?",
+          "answer": "Nanpa, followed by the digit syllables.",
+          "extra": "For 125: Nanpa Watulun.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-preferred-2",
+          "featureIds": [
+            "preferred-format"
+          ],
+          "prompt": "What is the preferred visual form for routine numeric reading?",
+          "answer": "The abbreviated numeric cartouche in Nanpa format.",
+          "extra": "The full cartouche is retained as an alternate representation.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-preferred-3",
+          "featureIds": [
+            "preferred-format"
+          ],
+          "prompt": "What marks the beginning of an ordinary numeric cartouche in Nanpa format?",
+          "answer": "The nanpa head followed by a colon.",
+          "extra": "The closing marker is nanpa.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-preferred-4",
+          "featureIds": [
+            "preferred-format"
+          ],
+          "prompt": "How are explicit positive and negative signs pronounced in Nanpa format?",
+          "answer": "Ne (explicit +) and No (−), after Nanpa.",
+          "extra": "+42: Nanpa Nenatun; −42: Nanpa Nonatun.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-1",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "prompt": "Which head distinguishes clock time from an ordinary decimal number?",
+          "answer": "Tenpo (tenpo glyph).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-2",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "prompt": "Which head distinguishes a calendar date from a clock time?",
+          "answer": "Suno (suno glyph).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-3",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "prompt": "Tenpo Watun Eke Senin or Suno Watun Eke Senin: which means 12:30?",
+          "answer": "Tenpo Watun Eke Senin.",
+          "extra": "Suno Watun Eke Senin is the yearless date --12-30.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-4",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "prompt": "Which number bases do Nanpa, Nasa and Noka distinguish?",
+          "answer": "Decimal, hexadecimal and binary, respectively, in these numeric contexts.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-visual-1",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "kind": "visual",
+          "source": "nanpa",
+          "answer": "Nanpa — ordinary decimal numeric head",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-visual-2",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "kind": "visual",
+          "source": "tenpo",
+          "answer": "Tenpo — clock-time head",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-head-visual-3",
+          "featureIds": [
+            "head-meaning"
+          ],
+          "kind": "visual",
+          "source": "suno",
+          "answer": "Suno — calendar-date head",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-practice-1",
+          "featureIds": [
+            "abbreviated-production"
+          ],
+          "source": "314",
+          "extra": "Practise reading and writing the abbreviated cartouche.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-practice-2",
+          "featureIds": [
+            "abbreviated-production"
+          ],
+          "source": "-207",
+          "extra": "Keep the negative marker and zero digit.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-practice-3",
+          "featureIds": [
+            "abbreviated-production"
+          ],
+          "source": "+68",
+          "extra": "Keep the explicit positive marker.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "nanpa-format-practice-4",
+          "featureIds": [
+            "abbreviated-production"
+          ],
+          "source": "0.125",
+          "extra": "Keep the decimal separator and leading zero.",
+          "answerValue": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "decimal",
+      "title": "03 — Decimal notation: signs, fractions, percentages and magnitude",
+      "notes": [
+        {
+          "id": "decimal-v4-concept-one",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "prompt": "What does One encode in Nanpa Nin One Lun?",
+          "answer": "A decimal point: 0.5.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-eke",
+          "featureIds": [
+            "grouping"
+          ],
+          "prompt": "What does Eke encode in Nanpa Nan Eke Setuwan?",
+          "answer": "The thousands grouping separator: 4,321. Its meaning also depends on the typed head.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-oke",
+          "featureIds": [
+            "percentage"
+          ],
+          "prompt": "What does Oke at the end of a number encode?",
+          "answer": "Percent. Example: Nanpa Numun Oken means 67%.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-eko",
+          "featureIds": [
+            "scientific"
+          ],
+          "prompt": "What does Eko separate in scientific notation?",
+          "answer": "The coefficient from the exponent of ten. Example: 9.8e-3 means 9.8 × 10⁻³.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-ono",
+          "featureIds": [
+            "fraction"
+          ],
+          "prompt": "What does Ono separate in a fraction?",
+          "answer": "Numerator and denominator. Nanpa Wan Ono Tun = 1/2.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-oko",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "prompt": "What does Oko separate in a mixed fraction?",
+          "answer": "The whole-number part from the fraction. Nanpa Jon Oko Sen Ono Nan = 9¾.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-ene",
+          "featureIds": [
+            "numeric-spacer"
+          ],
+          "prompt": "What does Ene do in a telephone identifier?",
+          "answer": "It marks a group boundary, not a decimal point or arithmetic operation.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-unsigned",
+          "featureIds": [
+            "decimal-sign-contrast"
+          ],
+          "prompt": "How does Nanpa Watun differ from Nanpa Newatun?",
+          "answer": "12 is unsigned; +12 has an explicit positive marker Ne.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-v4-concept-spoken-break",
+          "featureIds": [
+            "numeric-spacer"
+          ],
+          "prompt": "Why can a numeric proper name have several spoken words?",
+          "answer": "Punctuation boundaries make the sequence easier to pronounce and communicate.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-1",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "0.1",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-2",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "0.005",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-3",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": ".5",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-4",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "1.25",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-5",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "2.50",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-6",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "3.14159",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-7",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "-4.25",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-8",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "+0.5",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-decimal-point-9",
+          "featureIds": [
+            "decimal-point"
+          ],
+          "source": "100.000",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-grouping-1",
+          "featureIds": [
+            "grouping"
+          ],
+          "source": "1,000",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-grouping-2",
+          "featureIds": [
+            "grouping"
+          ],
+          "source": "12,345",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-grouping-3",
+          "featureIds": [
+            "grouping"
+          ],
+          "source": "1,234,567",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-grouping-4",
+          "featureIds": [
+            "grouping"
+          ],
+          "source": "-123,456",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-grouping-5",
+          "featureIds": [
+            "grouping"
+          ],
+          "source": "1,234.56",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-1",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "1/2",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-2",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "1/3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-3",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "2/3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-4",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "3/4",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-5",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "7/8",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-6",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "12/25",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-7",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "-3/7",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-8",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "½",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-9",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "⅔",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-fraction-10",
+          "featureIds": [
+            "fraction"
+          ],
+          "source": "¾",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-1",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "2+1/3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-2",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "2½",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-3",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "9¾",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-4",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "3+3/4",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-5",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "-2+1/3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-mixed-fraction-6",
+          "featureIds": [
+            "mixed-fraction"
+          ],
+          "source": "12+7/8",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-1",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "0%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-2",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "1%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-3",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "25%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-4",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "50%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-5",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "99.9%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-6",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "100%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-7",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "125%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-percentage-8",
+          "featureIds": [
+            "percentage"
+          ],
+          "source": "-5%",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-1",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "1e3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-2",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "4.5e+3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-3",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "4.5e-3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-4",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "-4.5e-3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-5",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "1.25e-3",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-6",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "1e+9",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-7",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "1e-12",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-8",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "1.2*10^6",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-scientific-9",
+          "featureIds": [
+            "scientific"
+          ],
+          "source": "6.022e23",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-1",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "1k",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-2",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "125k",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-3",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "1M",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-4",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "2B",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-5",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "3T",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "decimal-magnitude-6",
+          "featureIds": [
+            "magnitude"
+          ],
+          "source": "2.5M",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "calendar",
+      "title": "04 — Calendar dates, clock times and temporal units",
+      "notes": [
+        {
+          "id": "calendar-v4-concept-year-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish year 5, five years, and the fifth year relative to a reference.",
+          "answer": "tenpo Sike Lun; tenpo sike Nanpa Lun; tenpo sike nanpa Nanpa Lun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-month-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish month 3, three months, and the third month relative to a reference.",
+          "answer": "tenpo Mun Sen; tenpo mun Nanpa Sen; tenpo mun nanpa Nanpa Sen.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-day-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish day 5 of a month, five days, and the fifth day relative to a reference.",
+          "answer": "tenpo Suno Lun; tenpo suno Nanpa Lun; tenpo suno nanpa Nanpa Lun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-hour-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish hour 2, two hours, and the second hour relative to a reference.",
+          "answer": "tenpo Ilo Tun; tenpo ilo Nanpa Tun; tenpo ilo nanpa Nanpa Tun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-minute-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish minute 5, five minutes, and the fifth minute relative to a reference.",
+          "answer": "tenpo Meso Lun; tenpo meso Nanpa Lun; tenpo meso nanpa Nanpa Lun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-second-contrast",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "Distinguish second 12, twelve seconds, and the twelfth second relative to a reference.",
+          "answer": "tenpo Lili Watun; tenpo lili Nanpa Watun; tenpo lili nanpa Nanpa Watun.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-ordinal-rule",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "What changes a temporal duration into a relative ordinal?",
+          "answer": "Insert ordinary nanpa before the Nanpa numeric proper name: tenpo mun nanpa Nanpa Sen = third month.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-duration-decode",
+          "featureIds": [
+            "duration"
+          ],
+          "prompt": "What does tenpo ilo Nanpa Tun mean?",
+          "answer": "A duration of two hours, not the clock position hour 2.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-ordinal-decode",
+          "featureIds": [
+            "relative-ordinal"
+          ],
+          "prompt": "What does tenpo suno nanpa Nanpa Lun mean?",
+          "answer": "The fifth day relative to a reference, not necessarily day 5 of a calendar month.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-weekday-order",
+          "featureIds": [
+            "weekdays"
+          ],
+          "prompt": "Which day begins the weekday convention in this curriculum?",
+          "answer": "Monday, tenpo suno mun. Weekday words are labels, not numeric quantities.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-millisecond",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "Express 1 millisecond as a duration in seconds.",
+          "answer": "tenpo lili Nanpa Wan Eko Nosen (10⁻³ seconds).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-microsecond",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "Express 1 microsecond as a duration in seconds.",
+          "answer": "tenpo lili Nanpa Wan Eko Nonun (10⁻⁶ seconds).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-nanosecond",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "Express 1 nanosecond as a duration in seconds.",
+          "answer": "tenpo lili Nanpa Wan Eko Nojon (10⁻⁹ seconds).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-fractional-duration",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "What does tenpo lili Nanpa Sen One Nalun mean?",
+          "answer": "A duration of 3.45 seconds.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-345ms",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "Express 345 ms using a decimal quantity of seconds.",
+          "answer": "tenpo lili Nanpa Nin One Senalun (0.345 seconds).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-equivalent-duration",
+          "featureIds": [
+            "subsecond-duration"
+          ],
+          "prompt": "How do 0.345 s, 3.45e-1 s and 345 × 0.001 s compare?",
+          "answer": "All equal 345 ms. The last can be written as a count and a separate unit quantity.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-clock-fraction",
+          "featureIds": [
+            "clock"
+          ],
+          "prompt": "What does the decimal point in 14:45:32.345 qualify?",
+          "answer": "The seconds field: 32.345 seconds within that minute.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-offset-negative",
+          "featureIds": [
+            "offsets"
+          ],
+          "prompt": "What does ilo:(-04:00) specify in a timestamp?",
+          "answer": "A UTC offset of minus four hours, not a negative duration.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-timestamp-compose",
+          "featureIds": [
+            "timezone"
+          ],
+          "prompt": "How can a complete local timestamp include a time zone?",
+          "answer": "Combine Suno date, Tenpo clock time, signed Ilo UTC offset, and a quoted IANA zone identifier.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-iana",
+          "featureIds": [
+            "timezone"
+          ],
+          "prompt": "Why include an IANA zone such as \"Asia/Kolkata\" in addition to an offset?",
+          "answer": "The zone identifies regional time rules; the offset alone does not identify a zone.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-timestamp-negative",
+          "featureIds": [
+            "timestamps"
+          ],
+          "prompt": "Identify the date, local clock time and offset in 2026-11-04T21:59:17-10:00.",
+          "answer": "Suno: 2026-11-04; Tenpo: 21:59:17; Ilo: -10:00.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-timestamp-z",
+          "featureIds": [
+            "timestamps"
+          ],
+          "prompt": "What does Z mean in 2026-11-04T21:59:17Z?",
+          "answer": "UTC, equivalent to a zero UTC offset.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-epoch",
+          "featureIds": [
+            "epoch"
+          ],
+          "prompt": "What does a Sitelen-headed Unix timestamp measure?",
+          "answer": "Signed seconds since 1970-01-01 00:00:00 UTC.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-epoch-fraction",
+          "featureIds": [
+            "epoch"
+          ],
+          "prompt": "What does the fractional part of sitelen:(1704067200.678) mean?",
+          "answer": "0.678 seconds after the whole-second timestamp (678 milliseconds).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-v4-concept-epoch-negative",
+          "featureIds": [
+            "epoch"
+          ],
+          "prompt": "What does sitelen:(-1) represent?",
+          "answer": "One second before the Unix epoch, 1969-12-31 23:59:59 UTC.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-contrast-clock",
+          "featureIds": [
+            "time-date-contrast"
+          ],
+          "source": "12:30",
+          "extra": "Tenpo denotes a time; compare --12-30.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-contrast-date",
+          "featureIds": [
+            "time-date-contrast"
+          ],
+          "source": "--12-30",
+          "extra": "Suno denotes a date without a year; compare 12:30.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-contrast-rule",
+          "featureIds": [
+            "time-date-contrast"
+          ],
+          "prompt": "Which head disambiguates 12:30 from --12-30?",
+          "answer": "Tenpo for 12:30; Suno for --12-30.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-dates-1",
+          "featureIds": [
+            "dates"
+          ],
+          "source": "2026-12-20",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-dates-2",
+          "featureIds": [
+            "dates"
+          ],
+          "source": "2024-02-29",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-dates-3",
+          "featureIds": [
+            "dates"
+          ],
+          "source": "2000-01-01",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-dates-4",
+          "featureIds": [
+            "dates"
+          ],
+          "source": "1999-12-31",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-dates-5",
+          "featureIds": [
+            "dates"
+          ],
+          "source": "2026/12/20",
+          "answerValue": "2026-12-20",
+          "extra": "Slash input is normalised to the conventional YYYY-MM-DD date.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-yearless-1",
+          "featureIds": [
+            "yearless"
+          ],
+          "source": "--12-25",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-yearless-2",
+          "featureIds": [
+            "yearless"
+          ],
+          "source": "--02-29",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-yearless-3",
+          "featureIds": [
+            "yearless"
+          ],
+          "source": "--01-01",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-1",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "00:00",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-2",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "03:05",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-3",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "12:00",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-4",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "23:59",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-5",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "23:59:59",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-6",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "06:30:45.123",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-7",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "12:00:00.001",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-clock-fraction",
+          "featureIds": [
+            "clock"
+          ],
+          "source": "12:30:45.123",
+          "extra": "Preserve seconds and fractional seconds.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-offset-plus",
+          "featureIds": [
+            "offsets"
+          ],
+          "source": "ilo:(+05:30)",
+          "extra": "Ilo is the signed time-offset head.",
+          "answerValue": "ilo:(+05:30)",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-offset-minus",
+          "featureIds": [
+            "offsets"
+          ],
+          "source": "ilo:(-03:30)",
+          "extra": "Preserve the negative sign.",
+          "answerValue": "ilo:(-03:30)",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-timestamp-1",
+          "featureIds": [
+            "timestamps"
+          ],
+          "source": "2026-12-20T12:30:45.123+05:30",
+          "extra": "Composite date, time and offset; recognise Suno, Tenpo and Ilo in sequence.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-timestamp-rule",
+          "featureIds": [
+            "timestamps"
+          ],
+          "prompt": "Which heads make up an ISO timestamp with an explicit time offset?",
+          "answer": "Suno (date), Tenpo (time), Ilo (offset).",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-1",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[sike : tu ijo tu utala nanpa]",
+          "answerValue": "year 2026",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-2",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[mun : wan tu nanpa]",
+          "answerValue": "month 12",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-3",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[suno : tu ijo nanpa]",
+          "answerValue": "day 20",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-4",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[ilo : wan tu nanpa]",
+          "answerValue": "hour 12",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-5",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[meso : tu luka nanpa]",
+          "answerValue": "minute 25",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-6",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[lili : seli ijo o luka nanpa]",
+          "answerValue": "second 30.5",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-7",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[sitelen : wan tu seli nanpa]",
+          "answerValue": "epoch seconds 123",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-temporal-heads-8",
+          "featureIds": [
+            "temporal-heads"
+          ],
+          "source": "[tenpo : ijo seli kasi ijo luka nanpa]",
+          "answerValue": "03:05",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-duration-1",
+          "featureIds": [
+            "duration"
+          ],
+          "prompt": "What does a temporal unit used as the numeric head express?",
+          "answer": "A position in that unit, rather than a duration. For example, tenpo Ilo Tun is hour 2.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-duration-2",
+          "featureIds": [
+            "duration"
+          ],
+          "prompt": "How do you express an unanchored temporal duration?",
+          "answer": "Use tenpo + ordinary unit word + Nanpa number. For example, tenpo ilo Nanpa Tun is two hours.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-1",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno mun",
+          "answer": "Monday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-2",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno seli",
+          "answer": "Tuesday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-3",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno telo",
+          "answer": "Wednesday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-4",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno kasi",
+          "answer": "Thursday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-5",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno kiwen",
+          "answer": "Friday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-6",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno ma",
+          "answer": "Saturday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "calendar-weekdays-7",
+          "featureIds": [
+            "weekdays"
+          ],
+          "kind": "visual",
+          "source": "tenpo suno suno",
+          "answer": "Sunday",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "representation",
+      "title": "05 — Alternate input and compact-code recognition",
+      "notes": [
+        {
+          "id": "representation-v4-concept-scale-purpose",
+          "featureIds": [
+            "numeric-glyph-scaling"
+          ],
+          "prompt": "Why are structural glyphs sometimes smaller than digit glyphs?",
+          "answer": "To distinguish structural markers from digits and improve readability; the scale is not part of the numeric value.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-v4-concept-scale-default",
+          "featureIds": [
+            "numeric-glyph-scaling"
+          ],
+          "prompt": "In the preferred ordinary Nanpa Latin cartouche [nanpa½ :½ wan tu luka nanpa½], what is the value?",
+          "answer": "125. The fractional suffixes specify glyph size, not fractions of the number.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-compact-1",
+          "featureIds": [
+            "compact"
+          ],
+          "source": "#~WTL",
+          "answerValue": "125",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-compact-2",
+          "featureIds": [
+            "compact"
+          ],
+          "source": "#~oAT",
+          "answerValue": "-42",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-compact-3",
+          "featureIds": [
+            "compact"
+          ],
+          "source": "#~WooT",
+          "answerValue": "1/2",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-compact-4",
+          "featureIds": [
+            "compact"
+          ],
+          "source": "#~TLok",
+          "answerValue": "25%",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-cartouche-input-1",
+          "featureIds": [
+            "cartouche-input"
+          ],
+          "source": "[nanpa : wan tu luka nanpa]",
+          "answerValue": "125",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-cartouche-input-2",
+          "featureIds": [
+            "cartouche-input"
+          ],
+          "source": "[nanpa : luka nanpa]",
+          "answerValue": "5",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-representation-rule-1",
+          "featureIds": [
+            "representation-rule"
+          ],
+          "prompt": "What is the difference between a full and abbreviated numeric cartouche?",
+          "answer": "The abbreviated form reduces redundant glyph components, preserving the value and semantic head.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-representation-rule-2",
+          "featureIds": [
+            "representation-rule"
+          ],
+          "prompt": "What does #~ introduce?",
+          "answer": "A compact nanpa-linja-n numeric code.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-representation-rule-3",
+          "featureIds": [
+            "representation-rule"
+          ],
+          "prompt": "Why preserve leading zeros in a numeric representation?",
+          "answer": "They may encode formatting or identifiers, not merely arithmetic magnitude.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-preferred-name-1",
+          "featureIds": [
+            "names"
+          ],
+          "source": "Nanpa Watulun",
+          "extra": "",
+          "answerValue": "125",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-preferred-name-2",
+          "featureIds": [
+            "names"
+          ],
+          "source": "Nanpa Wetelen",
+          "extra": "Strict input; normal study output uses relaxed pronunciation.",
+          "answerValue": "125",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-preferred-name-3",
+          "featureIds": [
+            "names"
+          ],
+          "source": "Tenpo Watun Eke Senin",
+          "extra": "",
+          "answerValue": "12:30",
+          "nanpaFormat": true
+        },
+        {
+          "id": "representation-preferred-name-4",
+          "featureIds": [
+            "names"
+          ],
+          "source": "Suno Watun Eke Senin",
+          "extra": "",
+          "answerValue": "--12-30",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "bases",
+      "title": "06 — Hexadecimal and binary essentials",
+      "notes": [
+        {
+          "id": "bases-v4-concept-hex-a",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal A?",
+          "answer": "ja; jan.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-b",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal B?",
+          "answer": "la; lawa.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-c",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal C?",
+          "answer": "ma; mani.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-d",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal D?",
+          "answer": "pa; pan.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-e",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal E?",
+          "answer": "sa; sama.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-f",
+          "featureIds": [
+            "hex-digits"
+          ],
+          "prompt": "Which syllable and glyph word encode hexadecimal F?",
+          "answer": "ta; tan.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-hex-prefix",
+          "featureIds": [
+            "hex"
+          ],
+          "prompt": "What ASCII prefix identifies hexadecimal input such as #AF?",
+          "answer": "# (hash); the numeric head is Nasa.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-bin-prefix",
+          "featureIds": [
+            "binary"
+          ],
+          "prompt": "What ASCII prefix identifies binary input?",
+          "answer": "Lowercase 0b; the numeric head is Noka, and digits are 0 and 1.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-base-separators",
+          "featureIds": [
+            "radix-separators"
+          ],
+          "prompt": "How are explicit colon, hyphen or dot separators treated in hexadecimal and binary?",
+          "answer": "They become Ene boundaries. No automatic Eke grouping is inserted.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-binary-example",
+          "featureIds": [
+            "radix-separators"
+          ],
+          "prompt": "What is the role of the separator in 0b10:01?",
+          "answer": "Noka Wanin Ene Niwan. Ene separates the groups 10 and 01; it does not change the base.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-v4-concept-base-close",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "prompt": "Which glyph closes Nasa and Noka numeric cartouches?",
+          "answer": "Nasa closes with nasa; Noka closes with noka. Decimal-family cartouches close with nanpa.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-binary-1",
+          "featureIds": [
+            "binary"
+          ],
+          "source": "0b0",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-binary-2",
+          "featureIds": [
+            "binary"
+          ],
+          "source": "0b1",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-binary-4",
+          "featureIds": [
+            "binary"
+          ],
+          "source": "0b101",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-binary-5",
+          "featureIds": [
+            "binary"
+          ],
+          "source": "0b0001",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-3",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#A",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-8",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#F",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-10",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#FF",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-11",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#ABCDEF",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-example",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#AF",
+          "extra": "Hexadecimal A–F extend the decimal digits. The opening and closing glyph are nasa.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-hex-separated",
+          "featureIds": [
+            "hex"
+          ],
+          "source": "#FE:DC:BA",
+          "extra": "Explicit separators are retained.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-binary-leading",
+          "featureIds": [
+            "binary"
+          ],
+          "source": "0b00101",
+          "extra": "Leading zeros are preserved; the opening and closing glyph are noka.",
+          "answerValue": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-head-1",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "prompt": "What does Nasa identify in a numeric proper name?",
+          "answer": "Hexadecimal (base 16), e.g. #AF → Nasa Jatan.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-head-2",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "prompt": "What does Noka identify in a numeric proper name?",
+          "answer": "Binary (base 2), e.g. 0b101 → Noka Waniwan.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-head-3",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "prompt": "How do 101, #101 and 0b101 differ?",
+          "answer": "Decimal, hexadecimal and binary. The head identifies the base.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-head-visual-1",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "kind": "visual",
+          "source": "nasa",
+          "answer": "Nasa — hexadecimal head",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "bases-head-visual-2",
+          "featureIds": [
+            "radix-heads"
+          ],
+          "kind": "visual",
+          "source": "noka",
+          "answer": "Noka — binary head",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "mixed",
+      "title": "07 — Currency and measurement",
+      "notes": [
+        {
+          "id": "mixed-v4-concept-literal-quotes",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "Are the double quotes delimiting literal text printed in a mixed cartouche?",
+          "answer": "No. They mark literal content, not visible quotation marks.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-literal-forms",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "How can you enter the dollar amount $125 in conventional and explicit head syntax?",
+          "answer": "$125 or \"$\":(125). Both express the same mixed literal cartouche.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-literal-glyph",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "How can you write $125 as explicit Latin cartouche glyph notation?",
+          "answer": "[\"&dollar;\" nanpa⅓:⅓ wan tu luka nanpa½]",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-tail-equivalence",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "How can you enter 125°C using conventional and explicit literal-tail syntax?",
+          "answer": "125°C or (125):\"&deg;C\".",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-named-ref",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "Where are HTML named character references interpreted for literal symbols?",
+          "answer": "Inside quoted literal sections, e.g. \"&euro;\" or \"&Omega;\". They are not arbitrary HTML.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-entity-currency",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "Which symbols do &dollar; and &euro; represent?",
+          "answer": "$ and €, respectively.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-entity-units",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "Which symbols do &deg;, &micro; and &Omega; represent?",
+          "answer": "°, µ and Ω, respectively.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-micro-ohm",
+          "featureIds": [
+            "unit"
+          ],
+          "prompt": "Write 125 micro-ohms using an explicit literal tail.",
+          "answer": "(125):\"&micro;&Omega;\"",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-head-scale",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "What is scaled in the preferred Latin mixed cartouche notation with a literal head?",
+          "answer": "Opening nanpa and colon use ⅓ scale; the literal itself remains unscaled.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-tail-scale",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "What is scaled when a literal unit follows the numeric cartouche?",
+          "answer": "Closing nanpa uses ⅓ scale; the literal itself remains unscaled.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-v4-concept-unit-purpose",
+          "featureIds": [
+            "mixed-literal-rules"
+          ],
+          "prompt": "Why retain conventional currency and SI unit symbols in sitelen pona?",
+          "answer": "They preserve internationally recognisable quantitative notation without inventing new glyphs.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-1",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "€125",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-2",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "$12.50",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-3",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "£20",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-4",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "€-42",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-5",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "₿0.05",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-6",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "\"EUR\":(125)",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-currency-7",
+          "featureIds": [
+            "currency"
+          ],
+          "source": "\"&euro;\":(125)",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-1",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125kg",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-2",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125°C",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-3",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125m",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-4",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125K",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-5",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125°",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-6",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125°F",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-7",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "125.75kg",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-8",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "(125):\"kg\"",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-9",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "(125):\"m/s\"",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-10",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "(125):\"&deg;C\"",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-unit-11",
+          "featureIds": [
+            "unit"
+          ],
+          "source": "(125):\"m&Omega;\"",
+          "answerValue": "",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-case-1",
+          "featureIds": [
+            "case"
+          ],
+          "prompt": "What distinguishes 125k from 125K?",
+          "answer": "125k: magnitude suffix; 125K: Kelvin literal unit.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-case-2",
+          "featureIds": [
+            "case"
+          ],
+          "prompt": "What distinguishes 125m from 125M?",
+          "answer": "125m: metres; 125M: millions.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-case-3",
+          "featureIds": [
+            "case"
+          ],
+          "prompt": "How do you explicitly write a literal tail kg after 125?",
+          "answer": "(125):\"kg\"",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-case-4",
+          "featureIds": [
+            "case"
+          ],
+          "prompt": "How do you explicitly write EUR as a literal head before 125?",
+          "answer": "\"EUR\":(125)",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "mixed-case-5",
+          "featureIds": [
+            "case"
+          ],
+          "prompt": "Does 125 kg parse as one mixed numeric cartouche?",
+          "answer": "No. The implicit unit must immediately follow the number: 125kg.",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "context",
+      "title": "08 — Contextual and sentence use",
+      "notes": [
+        {
+          "id": "context-v4-concept-geographic-example",
+          "featureIds": [
+            "coordinates"
+          ],
+          "prompt": "What does ma:(+12.3,-4.56) encode?",
+          "answer": "Latitude +12.3 and longitude -4.56, in that order.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-v4-concept-coordinate-name",
+          "featureIds": [
+            "coordinates"
+          ],
+          "prompt": "Read Lon Tusen One Nan Eke Nolun One Numun Eke Nepiwan One Tun.",
+          "answer": "lon:(23.4,-5.67,+81.2) — three ordered components.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-v4-concept-geographic-name",
+          "featureIds": [
+            "coordinates"
+          ],
+          "prompt": "Read Ma Newatun One Sen Eke Nonan One Lunun.",
+          "answer": "ma:(+12.3,-4.56) — latitude, then longitude.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-v4-concept-coordinate-sign",
+          "featureIds": [
+            "coordinate-rule"
+          ],
+          "prompt": "Why retain the sign on each coordinate component?",
+          "answer": "Each sign belongs to that component and can change its position; it is not a sign for the whole tuple.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-v4-concept-phone-zeros",
+          "featureIds": [
+            "telephone"
+          ],
+          "prompt": "Why should a telephone identifier keep leading zeros and explicit group boundaries?",
+          "answer": "It is an identifier, not an arithmetic magnitude; dropping digits or groups can change the identifier.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-telephone-1",
+          "featureIds": [
+            "telephone"
+          ],
+          "source": "[toki : wan tu seli nanpa]",
+          "answerValue": "telephone identifier 123",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-telephone-2",
+          "featureIds": [
+            "telephone"
+          ],
+          "source": "[toki : en wan tu seli awen luka luka luka utala mun pipi jo nanpa]",
+          "answerValue": "+1 234 555 6789",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-coordinates-1",
+          "featureIds": [
+            "coordinates"
+          ],
+          "source": "lon:(23.4,-5.67,+81.2)",
+          "answerValue": "",
+          "extra": "Recognise the coordinate head and component separators. The parser does not expose a coordinate proper name; name/audio directions are omitted.",
+          "allowedCardTypes": [
+            "abbreviated-to-number",
+            "full-cartouche-to-number",
+            "number-to-abbreviated",
+            "number-to-full",
+            "hash-to-number",
+            "number-to-hash"
+          ],
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-coordinates-2",
+          "featureIds": [
+            "coordinates"
+          ],
+          "source": "ma:(+12.3,-4.56)",
+          "answerValue": "",
+          "extra": "Recognise the coordinate head and component separators. The parser does not expose a coordinate proper name; name/audio directions are omitted.",
+          "allowedCardTypes": [
+            "abbreviated-to-number",
+            "full-cartouche-to-number",
+            "number-to-abbreviated",
+            "number-to-full",
+            "hash-to-number",
+            "number-to-hash"
+          ],
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-coordinate-rule-1",
+          "featureIds": [
+            "coordinate-rule"
+          ],
+          "prompt": "Which head identifies general coordinates?",
+          "answer": "lon",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-coordinate-rule-2",
+          "featureIds": [
+            "coordinate-rule"
+          ],
+          "prompt": "Which head identifies geographic latitude/longitude?",
+          "answer": "ma",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-coordinate-rule-3",
+          "featureIds": [
+            "coordinate-rule"
+          ],
+          "prompt": "Which glyph separates coordinate components?",
+          "answer": "kiwen",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-contextual-text-1",
+          "featureIds": [
+            "contextual-text"
+          ],
+          "kind": "visual",
+          "source": "mi jo e 125",
+          "answer": "I have 125.",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-contextual-text-2",
+          "featureIds": [
+            "contextual-text"
+          ],
+          "kind": "visual",
+          "source": "mi esun e 125kg",
+          "answer": "I trade/buy/sell 125 kilograms.",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-contextual-text-3",
+          "featureIds": [
+            "contextual-text"
+          ],
+          "kind": "visual",
+          "source": "tenpo 03:05 la mi lape",
+          "answer": "At 03:05, I sleep.",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-contextual-text-4",
+          "featureIds": [
+            "contextual-text"
+          ],
+          "kind": "visual",
+          "source": "mi jo e €125",
+          "answer": "I have €125.",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "context-contextual-text-5",
+          "featureIds": [
+            "contextual-text"
+          ],
+          "kind": "visual",
+          "source": "mi moku e 1/2",
+          "answer": "I eat one half.",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": true
+    },
+    {
+      "id": "legacy",
+      "title": "09 — Optional: traditional proper-name recognition",
+      "defaultSelected": false,
+      "notes": [
+        {
+          "id": "legacy-1",
+          "featureIds": [
+            "legacy-recognition"
+          ],
+          "prompt": "Newatulun → preferred relaxed name?",
+          "answer": "Nanpa Watulun",
+          "extra": "125. Traditional Ne- opening is recognised but not the primary teaching format.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "legacy-2",
+          "featureIds": [
+            "legacy-recognition"
+          ],
+          "prompt": "Newetelen → preferred relaxed name?",
+          "answer": "Nanpa Watulun",
+          "extra": "125. Traditional strict recognition.",
+          "nanpaFormat": true
+        },
+        {
+          "id": "legacy-3",
+          "featureIds": [
+            "legacy-recognition"
+          ],
+          "prompt": "Why prefer contextual heads over a traditional Ne- opening for date/time?",
+          "answer": "They distinguish calendar dates (Suno) from clock times (Tenpo).",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ]
+    },
+    {
+      "id": "typography",
+      "title": "10 — Optional: typography and other extensions",
+      "notes": [
+        {
+          "id": "typography-scaled-glyphs-1",
+          "featureIds": [
+            "scaled-glyphs"
+          ],
+          "kind": "visual",
+          "source": "[jan½]",
+          "answer": "jan scaled to one half",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-scaled-glyphs-2",
+          "featureIds": [
+            "scaled-glyphs"
+          ],
+          "kind": "visual",
+          "source": "[jan⅓]",
+          "answer": "jan scaled to one third",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-scaled-glyphs-3",
+          "featureIds": [
+            "scaled-glyphs"
+          ],
+          "kind": "visual",
+          "source": "[jan⅔]",
+          "answer": "jan scaled to two thirds",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-scaled-glyphs-4",
+          "featureIds": [
+            "scaled-glyphs"
+          ],
+          "kind": "visual",
+          "source": "[jan¾]",
+          "answer": "jan scaled to three quarters",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-scaled-glyphs-5",
+          "featureIds": [
+            "scaled-glyphs"
+          ],
+          "kind": "visual",
+          "source": "[jan1/2]",
+          "answer": "ASCII half-size notation",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-quoted-literal-1",
+          "featureIds": [
+            "quoted-literal"
+          ],
+          "kind": "visual",
+          "source": "[\"EUR\"]",
+          "answer": "Literal EUR",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-quoted-literal-2",
+          "featureIds": [
+            "quoted-literal"
+          ],
+          "kind": "visual",
+          "source": "[\"&Omega;\"]",
+          "answer": "Literal Ω",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-quoted-literal-3",
+          "featureIds": [
+            "quoted-literal"
+          ],
+          "kind": "visual",
+          "source": "[\"A&amp;B\"]",
+          "answer": "Literal A&B",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-quoted-literal-4",
+          "featureIds": [
+            "quoted-literal"
+          ],
+          "kind": "visual",
+          "source": "[\"&sung;F&sharp;\"]",
+          "answer": "Musical note F sharp",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-quoted-literal-5",
+          "featureIds": [
+            "quoted-literal"
+          ],
+          "kind": "visual",
+          "source": "[\"&sung;G&flat;\"]",
+          "answer": "Musical note G flat",
+          "prompt": "Identify this sitelen pona",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-literal-rules-1",
+          "featureIds": [
+            "literal-rules"
+          ],
+          "prompt": "Where are named HTML references interpreted?",
+          "answer": "Inside quoted literal sections.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-literal-rules-2",
+          "featureIds": [
+            "literal-rules"
+          ],
+          "prompt": "Are the delimiting quotation marks themselves rendered?",
+          "answer": "No. They delimit literal text.",
+          "extra": "",
+          "nanpaFormat": true
+        },
+        {
+          "id": "typography-literal-rules-3",
+          "featureIds": [
+            "literal-rules"
+          ],
+          "prompt": "How do you include a literal ampersand in a quoted entity-enabled section?",
+          "answer": "&amp;",
+          "extra": "",
+          "nanpaFormat": true
+        }
+      ],
+      "defaultSelected": false
+    }
+  ]
+}

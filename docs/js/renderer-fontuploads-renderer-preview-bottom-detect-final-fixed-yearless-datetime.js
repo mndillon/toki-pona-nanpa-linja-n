@@ -5470,6 +5470,30 @@ const SitelenRenderer = (() => {
     return { kind: "binary", index, end: i, binarySemantic: semantic };
   }
 
+  function findMalformedBinaryDigitSequences(text) {
+    const s = String(text ?? "");
+    const out = [];
+    for (let i = 0; i + 1 < s.length; i++) {
+      if (!s.startsWith("0b", i) || (i > 0 && /[A-Za-z0-9_]/.test(s[i - 1]))) continue;
+      const hit = parseBinaryPrefixAt(s, i);
+      const stop = hit ? hit.end : i + 2;
+      const next = s[stop] || "";
+      let end = stop;
+      if (/[2-9]/.test(next)) {
+        // A non-binary decimal digit invalidates this reserved digit run;
+        // don't render the valid prefix and the invalid digit separately.
+        const suffix = /^\d+(?:[,:_-]\d+)*/.exec(s.slice(stop));
+        end += suffix[0].length;
+      } else if (!hit && (!next || /[\s.,;:!?()[\]{}]/.test(next))) {
+        // An empty standalone 0b prefix is also incomplete.
+        end = i + 2;
+      } else continue;
+      out.push({ index: i, end });
+      i = end - 1;
+    }
+    return out;
+  }
+
   function findBinaryPrefixSequences(text) {
     const s = String(text ?? "");
     if (!s) return [];
@@ -12318,6 +12342,29 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
         return;
       }
 
+      // Invalid reserved binary digit runs must not fall through to decimal,
+      // glyph-suffix, or literal-unit recognition. Keep surrounding text and
+      // ordinary punctuation on the existing rendering path.
+      if (getEnableBinaryParsing()) {
+        const malformed = findMalformedBinaryDigitSequences(s);
+        if (malformed.length) {
+          let pos = 0;
+          for (const hit of malformed) {
+            if (hit.index > pos) parseTextSegmentToElements(s.slice(pos, hit.index), elements, {
+              fontPx, sourceBaseStart: sourceBaseStart + pos, sourceKind, sourceSegmentIndex, mixedStyle, allowRawCodepoints: false
+            });
+            emitUnknownTextElement(elements, s.slice(hit.index, hit.end), {
+              fontPx, sourceStart: sourceBaseStart + hit.index, sourceEnd: sourceBaseStart + hit.end, sourceKind, sourceSegmentIndex
+            });
+            pos = hit.end;
+          }
+          if (pos < s.length) parseTextSegmentToElements(s.slice(pos), elements, {
+            fontPx, sourceBaseStart: sourceBaseStart + pos, sourceKind, sourceSegmentIndex, mixedStyle, allowRawCodepoints: false
+          });
+          return;
+        }
+      }
+
       // Protect the six exact digit-bearing alternative-glyph aliases from
       // every numeric scanner. Then, for non-alias tokens such as ni2 or ni020,
       // create a dedicated hit for the complete numeric suffix, including any
@@ -14950,12 +14997,12 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
 
   function _npCapsForOutputRendering(caps, opts = {}) {
     const canonical = _npCanonicalizeScientificCaps(caps);
-    if (!_npRelaxedRenderingFromOpts(opts)) return canonical;
+    const relaxed = _npRelaxedRenderingFromOpts(opts);
     const tokens = _npTokenizeNanpaCaps(canonical, {
       ...opts,
       relaxedNanpaLinjanParsing: true
     });
-    return tokens.map(token => _NP_STRICT_TO_RELAXED_OUTPUT_TOKEN[token] || token).join("");
+    return tokens.map(token => (relaxed ? _NP_STRICT_TO_RELAXED_OUTPUT_TOKEN[token] : _NP_RELAXED_TOKEN_TO_STRICT_TOKEN[token]) || token).join("");
   }
 
   function _npNanpaColonRenderingFromOpts(opts = {}) {
@@ -16744,7 +16791,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           (opts.enableTemporalNumericHeads !== false && TEMPORAL_NUMERIC_POSITION_HEADS.has(tokens[0]))) ||
         tokens[tokens.length - 1] !== "nanpa") return null;
     const head = tokens[0];
-    const hasColon = tokens[1] === ":";
+    const hasColon = tokens[1] === ":" || tokens[1] === "kolon";
     if (!hasColon && head !== "suno") return null;
     const body = tokens.slice(hasColon ? 2 : 1, -1);
     if (!body.length || body.includes("nanpa") || body.includes("nasin")) return null;
@@ -16795,7 +16842,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       } catch { return null; }
     };
 
-    const preferAbbreviated = _npAbbreviateNumericCartouchesFromOpts(opts);
+    const preferAbbreviated = _npAbbreviateNumericCartouchesFromOpts(opts) &&
+      !(head !== "nanpa" && (body.at(-1) === "e" || body.includes("nena")));
     let parsedForm = null;
     const parseAbbreviated = () => {
       const value = tryAbbreviated();
@@ -16807,9 +16855,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       if (value) parsedForm = "full";
       return value;
     };
-    let caps = head === "sitelen" && preferAbbreviated
-      ? parseAbbreviated()
-      : (preferAbbreviated ? (parseAbbreviated() || parseFull()) : (parseFull() || parseAbbreviated()));
+    let caps = preferAbbreviated ? (parseAbbreviated() || parseFull()) : (parseFull() || parseAbbreviated());
     if (!caps) return null;
 
     if (head === "suno") {
@@ -17087,7 +17133,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     if (!_npNanpaColonParsingFromOpts(opts)) return null;
     const tokens = _npTokenizeNanpaColonCartoucheSource(raw);
     if (!tokens || tokens.length < 5 || !_npCoordinateHeadIsValid(tokens[0]) ||
-        tokens[1] !== ":" || tokens[tokens.length - 1] !== "nanpa") return null;
+        ![":", "kolon"].includes(tokens[1]) || tokens[tokens.length - 1] !== "nanpa") return null;
 
     const head = tokens[0];
     const split = _npSplitCoordinateCartoucheBody(tokens.slice(2, -1));
@@ -17098,7 +17144,10 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const scalarSource = `[nanpa: ${words.join(" ")} nanpa]`;
       const parsed = _npTryParseTypedNanpaColonCartouche(scalarSource, {
         ...opts,
-        nanpaColonParsing: true
+        nanpaColonParsing: true,
+        abbreviateNumericCartouches: split.form === "abbreviated",
+        numericCartoucheAbbreviation: false,
+        abbreviatedNumericCartouches: false
       });
       if (!parsed?.caps || parsed.semanticKind) return null;
       const uniqueCode = _npCapsToCanonicalUniqueCodeForCoordinate(parsed.caps, opts);
@@ -17287,7 +17336,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     }
     const titled = words.map(word => word ? word[0].toUpperCase() + word.slice(1) : "").filter(Boolean);
     const semanticHead = normalizeNumericCartoucheStartGlyph(semanticStartGlyph);
-    const properNameHead = semanticHead === "toki" ? "Toki" : (semanticHead === "suno" ? "Suno" : "Nanpa");
+    const properNameHead = semanticHead ? semanticHead[0].toUpperCase() + semanticHead.slice(1) : "Nanpa";
     return titled.length ? `${properNameHead} ${titled.join(" ")}` : "";
   }
 
@@ -17333,7 +17382,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       semanticStartGlyph: wrapper.head,
       headGlyph: wrapper.head,
       uniqueCode: numericHeadCodeFromLegacy(parsed.uniqueCode, wrapper.head, parsed.semanticKind),
-      properName: String(parsed.properName || "").replace(/^Nanpa\b/, wrapper.head[0].toUpperCase() + wrapper.head.slice(1)),
+      properName: String(parsed.properName || "").replace(/^(?:Nanpa|Suno|Tenpo)\b/, wrapper.head[0].toUpperCase() + wrapper.head.slice(1)),
       renderStartGlyph: wrapper.head,
       genericNumericStartGlyph: wrapper.head,
       ucsurCodepoints: innerCodepoints.slice(),
@@ -17584,14 +17633,19 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     }
     // A numeric export may also be supplied as its ordinary UCSUR stream.
     // Translate complete glyph runs, never arbitrary quoted or Latin text.
-    if (!s.includes('"') && (marked || s.codePointAt(0)===_NP_WORD_TO_UCSUR_CP.nanpa)) {
-      const words=mixedBodyWords(marked ? s.slice(2,-2) : s);
-      if (words && /^nanpa$/i.test(words[0].replace(/[¼⅓½⅔¾]$/u,''))) {
-        s='['+words.join(' ')+']';
+    if (!s.includes('"')) {
+      const firstCp = marked ? s.codePointAt(2) : s.codePointAt(0);
+      const firstWord = _npCodepointsToWords([firstCp])[0];
+      const recognizedHead = ALLOWED_NUMERIC_CARTOUCHE_START_GLYPHS.has(firstWord) ||
+        TEMPORAL_NUMERIC_POSITION_HEADS.has(firstWord) || ["nasa", "noka", "ma", "lon"].includes(firstWord);
+      if (recognizedHead) {
+        const words=mixedBodyWords(marked ? s.slice(2,-2) : s);
+        if (words) s='['+stripMixedBodyScales(words.join(' '))+']';
       }
     }
     if (opts.enableLiteralNumericHeads !== false && _npNanpaColonParsingFromOpts(opts)) {
-      const syntax = readLiteralNumericSyntax(s);
+      const reservedBinary = (opts.enableBinaryParsing === true || opts.enableBinaryRendering === true) && /^0b(?:[0-9]|$)/.test(s);
+      const syntax = reservedBinary ? null : readLiteralNumericSyntax(s);
       if (syntax) {
         // An existing complete scalar, scientific notation, date or enabled
         // binary/hex form has priority over the new conventional suffix grammar.
@@ -17696,11 +17750,17 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const wrapperValue = genericStartGlyphWrapper.inner.trim();
       if (wrapperHead === "sitelen" && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(wrapperValue)) return null;
       if (wrapperHead === "ilo" && /^[-+]?\d{2}:\d{2}$/.test(wrapperValue)) {
+        // Typed offsets/timestamps have always required Nanpa-format output.
+        // Keep the historical legacy-mode boundary rather than creating a
+        // composite timestamp with untyped legacy date/time cartouches.
+        if (!_npNanpaColonRenderingFromOpts(opts)) return null;
         const offsetCaps = _npIloOffsetStringToCaps(wrapperValue, opts);
         if (!offsetCaps) return null;
-        const plain = this.parseNumber(offsetCaps, opts);
-        if (!plain?.properName) return null;
-        const typed = this.parseNumber(plain.properName.replace(/^Nanpa /, "Ilo "), opts);
+        // The intermediate code is mode-independent. Re-parsing a generated
+        // proper name would fail when strict recognition and relaxed output
+        // are independently selected.
+        const typedCode = numericHeadCodeFromLegacy(capsToCanonicalUniqueCode(offsetCaps, opts), "ilo", "time");
+        const typed = this.parseNumber(typedCode, opts);
         if (!typed || typed.semanticKind !== "time") return null;
         return { ...typed, input: s, wrappedNumericInput: wrapperValue,
           renderStartGlyph: "ilo", genericNumericStartGlyph: "ilo" };
@@ -17739,6 +17799,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
         };
       }
     }
+
+    if ((opts.enableBinaryParsing === true || opts.enableBinaryRendering === true) && /^0b(?:[0-9]|$)/.test(s)) return null;
 
     if (opts.enableHexParsing === true) {
       const hexSemantic = parseCompleteHexInput(s, {
@@ -18257,8 +18319,10 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const legacyProperNameRaw = _npSplitFinalHundredIninWords(splitCapsLetters(properNameCaps), {
         relaxedNanpaLinjanParsing: relaxedParsing || relaxedRendering
       });
+      const inferredHead = semanticKind === "date" ? "suno" : (semanticKind === "time" ? "tenpo" : "nanpa");
+      const headGlyph = explicitHead || semanticStartGlyph || inferredHead;
       let properName = (semanticStartGlyph === "toki" || _npNanpaColonRenderingFromOpts(opts))
-        ? _npNanpaColonProperNameFromLegacy(legacyProperNameRaw, { semanticStartGlyph })
+        ? _npNanpaColonProperNameFromLegacy(legacyProperNameRaw, { semanticStartGlyph: headGlyph })
         : titleCaseCapsLabel(legacyProperNameRaw);
       // New typed scalar proper names retain their opening head in output.
       if (explicitHead && explicitHead !== "nanpa" &&
@@ -18266,8 +18330,6 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           !(explicitHead === "tenpo" && semanticKind === "time")) {
         properName = properName.replace(/^Nanpa\b/, explicitHead[0].toUpperCase() + explicitHead.slice(1));
       }
-      const inferredHead = semanticKind === "date" ? "suno" : (semanticKind === "time" ? "tenpo" : "nanpa");
-      const headGlyph = explicitHead || semanticStartGlyph || inferredHead;
       const uniqueCode = numericHeadCodeFromLegacy(capsToCanonicalUniqueCode(caps, opts, structuredKind), headGlyph, semanticKind);
       const hexCodepoints = codepointsToHexString(ucsurCodepoints);
       const hexWithCartouche = codepointsToHexString(withCartoucheMarkers(ucsurCodepoints));
@@ -18275,7 +18337,10 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const iloOffset = explicitHead === "ilo" && isTime ? _npDecodeIloOffsetCaps(caps, opts) : null;
       const displayValue = yearlessParts
         ? `--${yearlessParts.mmStr}-${yearlessParts.ddStr}`
-        : iloOffset ? iloOffset.displayValue : decodeCapsToDisplayValue(caps, opts);
+        : iloOffset ? iloOffset.displayValue : isDate
+          ? decodeCapsToDisplayValue(caps, { ...opts, intGroupSep: "-" })
+          : isTime ? decodeCapsToDisplayValue(caps, { ...opts, intGroupSep: ":" })
+          : decodeCapsToDisplayValue(caps, opts);
 
       return {
         input: s,

@@ -1,7 +1,7 @@
 export const REFERENCE_AUDIO_MANIFEST = {
   "version": "1.5",
   "sample_rate": 48000,
-  "license_note": "Toki_Pona_audio_by_jan_Lakuse.zip contains _licence.txt: \"You can redistribute these files or use them in your project, but please mention audio provided by jan Lakuse.\" ku.zip did not include a licence file in the uploaded archive; treat those two files as local-project assets unless separately licensed.",
+  "license_note": "Audio provided by jan Lakuse.",
   "words": {
     "a": {
       "word": "a",

@@ -1,0 +1,553 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-21-toki-pona-v1",
+  "sourceCoverage": "Each answer-key exercise has an original practice item for its lesson and corresponding source index. These are analogous exercises, not a verbatim copy.",
+  "wordCount": 140,
+  "distinctLexicalGlyphCount": 139,
+  "tiers": {
+    "1": 124,
+    "2": 8,
+    "3": 8
+  },
+  "sourceExerciseCounts": {
+    "1": 8,
+    "2": 7,
+    "3": 7,
+    "4": 7,
+    "5": 7,
+    "6": 7,
+    "7": 7,
+    "8": 7,
+    "9": 7,
+    "10": 7,
+    "11": 7,
+    "12": 7,
+    "13": 7,
+    "14": 7,
+    "15": 6
+  },
+  "features": [
+    {
+      "id": "tp-01",
+      "label": "01 — Letters and pronunciation",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "grammar-05",
+        "grammar-06"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07",
+        "exercise-08"
+      ],
+      "wordIds": []
+    },
+    {
+      "id": "tp-02",
+      "label": "02 — Words and sentences",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "ijo",
+        "jan",
+        "kili",
+        "li",
+        "lili",
+        "lipu",
+        "meli",
+        "ni",
+        "pona",
+        "soweli",
+        "suli",
+        "toki"
+      ]
+    },
+    {
+      "id": "tp-03",
+      "label": "03 — Nouns and modifiers",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "kasi",
+        "telo",
+        "tomo"
+      ]
+    },
+    {
+      "id": "tp-04",
+      "label": "04 — Pronouns and possession",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "contrast-04"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "kulupu",
+        "lape",
+        "mi",
+        "mije",
+        "moku",
+        "pali",
+        "sin",
+        "sina",
+        "wawa"
+      ]
+    },
+    {
+      "id": "tp-05",
+      "label": "05 — Actions and direct objects",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "contrast-05"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "e",
+        "jo",
+        "kalama",
+        "kute",
+        "sona"
+      ]
+    },
+    {
+      "id": "tp-06",
+      "label": "06 — Negation and flexible word usage",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "ala",
+        "ike",
+        "mama",
+        "mute",
+        "pu",
+        "sewi",
+        "wan"
+      ]
+    },
+    {
+      "id": "tp-07",
+      "label": "07 — Questions and answers",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "contrast-05"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "anu",
+        "ilo",
+        "kala",
+        "kama",
+        "ona",
+        "seme"
+      ]
+    },
+    {
+      "id": "tp-08",
+      "label": "08 — Prepositions",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "grammar-05"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "awen",
+        "kepeken",
+        "lon",
+        "pana",
+        "tan",
+        "tawa"
+      ]
+    },
+    {
+      "id": "tp-09",
+      "label": "09 — Proper names",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "ma",
+        "nasin",
+        "nena",
+        "nimi",
+        "utala"
+      ]
+    },
+    {
+      "id": "tp-10",
+      "label": "10 — Greetings and feelings",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "a",
+        "mu",
+        "o",
+        "pilin",
+        "suwi"
+      ]
+    },
+    {
+      "id": "tp-11",
+      "label": "11 — Modifier grouping with pi",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "contrast-04"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "lete",
+        "pakala",
+        "pi",
+        "pipi",
+        "sijelo",
+        "suno",
+        "tenpo",
+        "waso"
+      ]
+    },
+    {
+      "id": "tp-12",
+      "label": "12 — Ordinary Toki Pona numbers",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "grammar-05",
+        "contrast-06",
+        "contrast-07",
+        "contrast-08"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "ale",
+        "ali",
+        "luka",
+        "nanpa",
+        "tu"
+      ]
+    },
+    {
+      "id": "tp-13",
+      "label": "13 — Pre-verbs",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "grammar-05",
+        "grammar-06"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "ken",
+        "lukin",
+        "wile"
+      ]
+    },
+    {
+      "id": "tp-14",
+      "label": "14 — Colours and context with la",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06",
+        "exercise-07"
+      ],
+      "wordIds": [
+        "jelo",
+        "kule",
+        "la",
+        "laso",
+        "loje",
+        "musi",
+        "pimeja",
+        "walo"
+      ]
+    },
+    {
+      "id": "tp-15",
+      "label": "15 — Spatial relationships",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02"
+      ],
+      "exerciseIds": [
+        "exercise-01",
+        "exercise-02",
+        "exercise-03",
+        "exercise-04",
+        "exercise-05",
+        "exercise-06"
+      ],
+      "wordIds": [
+        "anpa",
+        "insa",
+        "kiwen",
+        "monsi",
+        "noka",
+        "poka",
+        "sinpin",
+        "supa"
+      ]
+    },
+    {
+      "id": "tp-16",
+      "label": "16 — Particles and perspective",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "grammar-03",
+        "grammar-04",
+        "grammar-05",
+        "contrast-06"
+      ],
+      "exerciseIds": [
+        "exercise-extra1",
+        "exercise-extra2",
+        "exercise-extra3",
+        "exercise-extra4",
+        "exercise-extra5",
+        "exercise-extra6"
+      ],
+      "wordIds": [
+        "ante",
+        "en",
+        "lupa",
+        "open",
+        "sama",
+        "taso"
+      ]
+    },
+    {
+      "id": "tp-17",
+      "label": "17 — Connected sentences",
+      "grammarIds": [
+        "grammar-01"
+      ],
+      "exerciseIds": [
+        "exercise-extra1",
+        "exercise-extra2"
+      ],
+      "wordIds": [
+        "alasa",
+        "lawa",
+        "len",
+        "linja",
+        "palisa",
+        "weka"
+      ]
+    },
+    {
+      "id": "tp-18",
+      "label": "18 — Extended vocabulary and practical usage",
+      "grammarIds": [
+        "grammar-01"
+      ],
+      "exerciseIds": [
+        "exercise-extra1",
+        "exercise-extra2",
+        "exercise-extra3"
+      ],
+      "wordIds": [
+        "akesi",
+        "esun",
+        "jaki",
+        "kin",
+        "ko",
+        "kon",
+        "mani",
+        "moli",
+        "monsuta",
+        "mun",
+        "nasa",
+        "olin",
+        "pan",
+        "pini",
+        "poki",
+        "seli",
+        "selo",
+        "sike",
+        "sitelen",
+        "tonsi",
+        "unpa",
+        "uta",
+        "kijetesantakalu",
+        "kipisi",
+        "ku",
+        "leko",
+        "misikeke",
+        "n",
+        "namako",
+        "soko",
+        "epiku",
+        "jasima",
+        "lanpan",
+        "linluwi",
+        "majuna",
+        "meso",
+        "oko",
+        "su"
+      ]
+    },
+    {
+      "id": "tp-19",
+      "label": "19 — Sitelen pona writing",
+      "grammarIds": [
+        "grammar-01",
+        "grammar-02",
+        "writing-ni-left",
+        "writing-ni-up",
+        "writing-ni-right",
+        "writing-sewi-alt",
+        "contrast-07"
+      ],
+      "exerciseIds": [],
+      "wordIds": []
+    }
+  ]
+}

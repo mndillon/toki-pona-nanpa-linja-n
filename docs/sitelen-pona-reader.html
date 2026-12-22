@@ -776,7 +776,7 @@ function parseExpr(s,inC=true){const T=[];let i=0;const last=()=>T[T.length-1];s
 function groups(l){const g=[];let c=null;l.tokens.forEach((t,i)=>{if(t.w==='['&&!c){c={c:1,t:[t]};g.push(c);}else if(c){c.t.push(t);if(t.w===']')c=null;}else g.push({t:[t]});});return g;}
 // ---- cartouches as names and values ----
 // Numbers go through the site's own nanpa-linja-n parser, which lives in the shared renderer.
-const RENDERER_URL='./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=316';window.RENDERER_URL=RENDERER_URL;
+const RENDERER_URL='./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317';window.RENDERER_URL=RENDERER_URL;
 let NP=null,npBad=0,npWait=0,left=0;
 // the renderer's number parser also checks number cartouches as they are read, so it is loaded with the first image
 function needNP(){if(NP||npWait||location.protocol==='file:')return;npWait=1;import(RENDERER_URL).then(m=>{NP=m.NanpaParser;if(!NP)throw 0;}).catch(()=>{npBad=1;}).finally(()=>{npWait=0;if(res)paint();});}

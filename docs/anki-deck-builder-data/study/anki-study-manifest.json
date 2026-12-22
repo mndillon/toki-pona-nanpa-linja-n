@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "decks": [
+    {
+      "id": "nanpa-practice",
+      "version": 6,
+      "format": "tsv",
+      "file": "nanpa-practice/cards.tsv",
+      "mediaBase": "nanpa-practice/media/"
+    },
+    {
+      "id": "toki-pona-vocabulary",
+      "version": 6,
+      "format": "tsv",
+      "file": "toki-pona-vocabulary/cards.tsv",
+      "mediaBase": "toki-pona-vocabulary/media/"
+    }
+  ]
+}

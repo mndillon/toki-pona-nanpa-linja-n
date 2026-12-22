@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Anki Study &amp; Deck Builder</title>
+<link rel="icon" href="/icons/favicon.ico" sizes="any">
+<style>
+  :root{
+    --page:#f3dfc0;
+    --panel:#fffaf2;
+    --panel2:#f7efe2;
+    --ink:#1f1a14;
+    --muted:#6d6256;
+    --line:#cbb99e;
+    --accent:#7c5c2b;
+    --accent2:#a16207;
+    --ok:#166534;
+    --warn:#9a5b00;
+    --bad:#a12626;
+    --focus:#1d4ed8;
+    --shadow:0 8px 28px rgba(58,40,17,.12);
+  }
+  *{box-sizing:border-box}
+  html{min-height:100%;background:var(--page)}
+  body{min-height:100vh;margin:0;color:var(--ink);background:linear-gradient(180deg,#f7e8d0,var(--page));font:14px/1.42 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  button,input,select,textarea{font:inherit}
+  button{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:linear-gradient(#fffdf8,#f4eadb);color:var(--ink);cursor:pointer}
+  button:hover:not(:disabled){filter:brightness(.985)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.primary{background:linear-gradient(#8d6a35,#6f4f23);border-color:#65461e;color:white;font-weight:700}
+  button.danger{color:var(--bad)}
+  input,select,textarea{border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);padding:8px 9px}
+  input[type="checkbox"]{padding:0}
+  input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--focus) 28%,transparent);outline-offset:1px}
+  [hidden]{display:none!important}
+  .app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+  .app>footer{margin-top:auto}
+  #builderPanel{display:contents}
+  body:not([data-view="builder"]) #loadingVeil{display:none!important}
+  .appTabs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .appTabs button{min-width:120px;font-weight:650}
+  .appTabs button[aria-selected="true"]{background:#79582e;color:#fff;border-color:#65461e}
+  .studyPage{width:min(980px,100%);margin:0 auto;padding:12px clamp(8px,2vw,20px);display:grid;gap:12px}
+  .studyPage .panelBody{padding:14px}
+  .studyRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .studyRow select{min-width:0;max-width:100%;flex:1 1 200px}
+  .studyCounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:7px;margin:12px 0}
+  .studyCounts>div{border:1px solid var(--line);border-radius:8px;background:#fff;padding:9px;min-width:0}
+  .studyCounts strong{font-size:23px;display:block;font-variant-numeric:tabular-nums}
+  .studyCounts span{font-size:12px;color:var(--muted)}
+  #studyCard{overflow-wrap:anywhere;min-width:0}
+  .studyRatings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+  .studyRatings button{min-width:0;font-weight:700;overflow-wrap:anywhere;min-height:56px}
+  .studyRatings small{font-weight:400;display:block}
+  .studyRatings button[data-grade="1"]{color:var(--bad)}
+  .studyRatings button[data-grade="3"]{color:var(--ok)}
+  .studyHistoryTable{overflow:auto;max-height:460px;margin-top:10px}
+  .studyHistoryTable table{min-width:560px}
+  .studyHistoryTable tbody tr{cursor:default}
+  .studyPage h2{margin:0 0 8px;font-size:18px}
+  .studyPage p{margin:6px 0}
+  .studySave{display:flex;flex-wrap:wrap;gap:7px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px;background:#fffaf2}
+  .studySave select{max-width:min(100%,360px);min-width:0}
+  header{padding:9px clamp(12px,2vw,24px) 7px;border-bottom:1px solid var(--line);background:rgba(255,250,242,.72)}
+  h1{margin:0;font-size:clamp(21px,2.3vw,29px);line-height:1.1;letter-spacing:-.02em}
+  .tpLine{font-weight:700;color:var(--accent);margin-top:1px;font-size:13px}
+/* Small, understated home link beside the page heading */
+.pageHeadingRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.pageHomeLink {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -4px;
+  color: #111;
+  opacity: 0.58;
+  text-decoration: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pageHomeLink:hover {
+  opacity: 0.9;
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.pageHomeLink:focus-visible {
+  opacity: 1;
+  outline: 2px solid rgba(17, 17, 17, 0.65);
+  outline-offset: 2px;
+}
+
+.pageHomeIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+  .quickStart{padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0}
+  .quickStartActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .quickStartStatus,.noteOrigin{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+  .originWarning{color:var(--warn);font-size:12px}
+  .lead{max-width:1120px;margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.3}
+  .toolbar{position:relative;z-index:8;display:flex;flex-wrap:wrap;gap:6px;padding:6px clamp(10px,1.6vw,18px);background:rgba(255,250,242,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .toolbar .group{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-right:8px;border-right:1px solid rgba(80,57,27,.15)}
+  .toolbar .group:last-child{border-right:0}
+  main{padding:10px clamp(8px,1.5vw,18px);display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:10px;align-items:start;min-width:0}
+  .panel{min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+  .panelHead{padding:8px 11px;border-bottom:1px solid var(--line);background:linear-gradient(var(--panel),var(--panel2));font-weight:750}
+  .notesPanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .notesPanelHead>button{margin-left:auto;flex:none}
+  .panelBody{padding:9px 10px}
+  .side{min-width:0;display:flex;flex-direction:column;gap:9px}
+  .side>*{flex:none;min-width:0}
+  details{border:1px solid var(--line);border-radius:11px;background:#fff;overflow:hidden}
+  details>summary{cursor:pointer;padding:8px 10px;font-weight:700;background:var(--panel2)}
+  details>.detailsBody{padding:9px 10px}
+  .field{margin-bottom:8px}
+  .field:last-child{margin-bottom:0}
+  .field>label{display:block;margin-bottom:4px;color:var(--muted);font-size:12px;font-weight:650}
+  .field input:not([type="checkbox"]),.field select,.field textarea{width:100%}
+  .check{display:flex;gap:8px;align-items:flex-start;margin:7px 0}
+  .check input{margin-top:3px}
+  .hint{font-size:12px;color:var(--muted)}
+  .locked{padding:8px;border:1px dashed var(--line);border-radius:8px;background:#faf6ef;color:var(--muted)}
+  .content{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start;gap:9px;min-width:0}
+  .content>*{min-width:0}
+  .content>details:not([open])>summary{border-radius:10px}
+  .summary{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:4px 9px;background:white;font-size:12px}
+  .pill.ok{color:var(--ok);border-color:#89bd93;background:#effbf1}
+  .pill.warn{color:var(--warn);border-color:#e1b875;background:#fff7e7}
+  .pill.bad{color:var(--bad);border-color:#dfa0a0;background:#fff0f0}
+  .tableWrap{overflow:auto;max-height:clamp(180px,48vh,560px);background:white}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:890px}
+  th,td{padding:6px 8px;border-bottom:1px solid #e4d8c6;text-align:left;vertical-align:top}
+  th{position:sticky;top:0;z-index:2;background:#f4eadb;font-size:12px;color:#574a3d}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#fff9ee}
+  tbody tr.selected{background:#f8edd9}
+  .statusDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#8b8278}
+  .statusDot.ok{background:var(--ok)} .statusDot.warn{background:#c77800}.statusDot.bad{background:var(--bad)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+  .rowBtns{display:flex;gap:5px;white-space:nowrap}
+  .rowBtns button{padding:4px 7px;font-size:12px}
+  .cardChoiceIntro{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
+  .cardChoiceGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
+  .cardChoice{position:relative;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 9px;cursor:pointer;min-height:86px}
+  .cardChoice:hover{background:#fff9ee}
+  .cardChoice:has(input:checked){border-color:#9b7438;background:#f8edd9;box-shadow:inset 0 0 0 1px rgba(124,92,43,.2)}
+  .cardChoice input{position:absolute;top:9px;right:9px}
+  .cardChoice strong{display:block;padding-right:24px;font-size:13px}
+  .cardChoice span{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.25}
+  .stepLabel{display:inline-block;margin-right:6px;color:var(--accent);font-weight:800}
+  .previewToolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .previewTabs{display:flex;gap:5px;flex-wrap:wrap}
+  .previewTabs button{padding:5px 8px;font-size:12px}
+  .previewTabs button.active{background:#7c5c2b;color:#fff;border-color:#65461e}
+  .ankiPreviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:0}
+  .ankiSide{border:1px solid var(--line);border-radius:10px;background:#eee5d7;overflow:auto;min-height:185px}
+  .ankiSideHead{position:sticky;top:0;z-index:2;padding:6px 9px;background:#f4eadb;border-bottom:1px solid var(--line);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .ankiCard{overflow-wrap:anywhere;font-family:Arial,sans-serif;font-size:20px;text-align:center;color:#1f1a14;background:#fffaf2;min-height:150px;padding:14px}
+  .ankiCard img{max-width:94%;max-height:180px;object-fit:contain}
+  .ankiCard .prompt{color:#6d6256;font-size:.72em;margin-bottom:1em}
+  .ankiCard .sourceNumber,.ankiCard .answerNumber{font-size:1.8em;font-weight:700}
+  .ankiCard .properName{font-size:1.25em;margin:.6em 0}
+  .ankiCard .extra,.ankiCard .context,.ankiCard .nnp{font-size:.72em;color:#6d6256;margin-top:.8em}
+  .ankiCard audio{width:min(100%,420px)}
+  .ankiCard hr{border:0;border-top:1px solid #cbb99e;margin:16px 0}
+  .fieldHelp{margin-top:4px;color:var(--muted);font-size:11px}
+  .cardWording{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:#faf6ef;padding:10px}
+  .cardWording h3{margin:0 0 7px;font-size:13px}
+  .cardWordingGrid{display:grid;grid-template-columns:minmax(180px,.72fr) minmax(0,1fr);gap:9px 12px;align-items:start;margin-top:9px}
+  .cardWordingGrid .field{margin:0}
+  .cardWordingGrid .answerField{grid-column:2}
+  .ankiCard .customAnswer{font-size:1.35em;font-weight:650;margin:.35em 0}
+  .advancedNote{border-top:1px solid #dfd1bd;padding-top:9px;margin-top:2px}
+  .progressWrap{display:none;margin-top:10px}
+  .progressWrap.active{display:block}
+  progress{width:100%;height:16px}
+  .statusbar{padding:8px 12px;border-top:1px solid var(--line);background:rgba(255,250,242,.94);color:var(--muted);font-size:12px;display:flex;gap:8px 18px;justify-content:space-between;flex-wrap:wrap;align-items:flex-start}
+  .statusbar #statusText{flex:1 1 180px;overflow-wrap:anywhere}
+  .statusbar .disclaimer{flex:2 1 420px;min-width:0}
+  .statusbar .disclaimer .tpLine{display:block;font-size:12px}
+  .loadingVeil{position:fixed;inset:0;z-index:100;background:rgba(243,223,192,.94);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+  .spinner{width:38px;height:38px;border:4px solid rgba(124,92,43,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .85s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .modalOverlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.52);display:none;align-items:center;justify-content:center;padding:16px}
+  .modalOverlay.open{display:flex}
+  .modal{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  .modalHead,.modalFoot{padding:11px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .modalFoot{border-top:1px solid var(--line);border-bottom:0;justify-content:flex-end}
+  .modalBody{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .modalBody .wide{grid-column:1/-1}
+  .srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  @media(max-width:950px){
+    main{grid-template-columns:minmax(0,1fr);padding-bottom:18px}
+    .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+    .ankiPreviewGrid{grid-template-columns:1fr}
+    .ankiSide{min-height:160px}
+    .tableWrap{max-height:clamp(180px,48vh,560px)}
+  }
+  @media(max-width:620px){.side{grid-template-columns:1fr}.toolbar .group{border-right:0;padding-right:0}.modalBody{grid-template-columns:1fr}.modalBody .wide{grid-column:auto}.cardChoiceGrid{grid-template-columns:1fr}.cardWordingGrid{grid-template-columns:1fr}.cardWordingGrid .answerField{grid-column:auto}.cardWordingGrid>div:empty{display:none}}
+  /* Active review uses a viewport-sized workspace, not a document to scroll. */
+  body[data-view="study"][data-study-session="active"]{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  body[data-study-session="active"] .app{height:100%;min-height:0;overflow:hidden}
+  body[data-study-session="active"] .app>header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px}
+  body[data-study-session="active"] .app>header h1{font-size:clamp(15px,1.7vw,21px)}
+  body[data-study-session="active"] .app>header .tpLine{display:none}
+  body[data-study-session="active"] .appTabs{margin:0;flex-wrap:nowrap;gap:5px;flex:none}
+  body[data-study-session="active"] .appTabs button{min-width:0;padding:7px 12px}
+  body[data-study-session="active"] #studyDashboard,
+  body[data-study-session="active"] #studyHistoryPanel,
+  body[data-study-session="active"] .app>footer{display:none!important}
+  body[data-study-session="active"] #studyPanel{flex:1;min-height:0;width:min(1180px,100%);grid-template-rows:auto minmax(0,1fr);gap:7px;padding:7px clamp(6px,1.5vw,16px)}
+  #studySessionBar{display:flex;align-items:center;gap:8px;padding:6px 9px;min-width:0}
+  .studySessionInfo{flex:1;min-width:0}
+  #studySessionDeck{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  #studySessionCounts{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #studyStop{flex:none;min-height:36px}
+  #studyWaiting{display:grid;place-content:center;text-align:center;padding:16px;overflow:auto;min-height:0}
+  #studyCard{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+  #studyCardLabel{padding:5px 10px;font-size:13px;overflow-wrap:anywhere}
+  .studyCardContent{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);container-type:size;gap:0;overflow:hidden}
+  .studyCardContent:has(#studyAnswerArea:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .studyPane{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;scrollbar-gutter:stable}
+  #studyAnswerArea{border-left:1px solid var(--line);background:#fffdf8}
+  .studySideLabel{flex:none;position:sticky;top:0;z-index:1;background:var(--panel2);padding:3px 8px;font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  #studyCard .ankiCard{flex:none;min-height:0;width:100%;margin:auto 0;padding:8px 10px;font-size:clamp(16px,2.1vw,22px);line-height:1.25;white-space:pre-wrap;background:transparent}
+  #studyCard .ankiCard .prompt,#studyCard .ankiCard .extra,#studyCard .ankiCard .context,#studyCard .ankiCard .nnp{font-size:.76em;margin:4px 0}
+  #studyCard .ankiCard .sourceNumber,#studyCard .ankiCard .answerNumber{font-size:1.65em}
+  #studyCard .ankiCard .properName{font-size:1.2em;margin:4px 0}
+  #studyCard .ankiCard .customAnswer{font-size:1.15em;margin:4px 0}
+  #studyCard .ankiCard img{display:block;max-width:100%;max-height:min(190px,29cqh);width:auto;height:auto;object-fit:contain;margin:4px auto}
+  #studyCard .ankiCard:has(img ~ *, .nnp img) img{max-height:min(135px,21cqh)}
+  #studyCard .ankiCard audio{display:block;height:36px;margin:4px auto;width:min(100%,360px)}
+  .studyActions{border-top:1px solid var(--line);background:var(--panel2);padding:5px 9px 7px;display:grid;grid-template-rows:auto 56px;gap:4px;min-width:0}
+  #studyRatingHelp{margin:0;text-align:center;font-size:11px;line-height:1.25;color:var(--muted)}
+  .studyActions .studyRatings{margin:0;grid-row:2;grid-column:1;gap:6px}
+  .studyActions .studyRatings button{min-height:0;height:56px;padding:4px;font-size:14px;line-height:1.25}
+  #studyReveal{grid-row:2;grid-column:1;width:min(100%,420px);justify-self:center;height:56px;font-size:16px}
+  @media(max-width:680px){
+    body[data-study-session="active"] .app>header{padding:4px 8px}
+    body[data-study-session="active"] .app>header h1{display:none}
+    body[data-study-session="active"] .app>header .pageHomeLink{margin:0}
+    .studyCardContent:has(#studyAnswerArea:not([hidden])){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(0,1fr)}
+    .studyCardContent:has(#studyAnswerArea:not([hidden])) #studyQuestionArea{max-height:42cqh}
+    #studyAnswerArea{border-left:0;border-top:1px solid var(--line)}
+    #studyCard .ankiCard{font-size:17px;padding:5px 8px}
+    #studyCard .ankiCard img{max-height:min(145px,19cqh)}
+    #studyCard .ankiCard:has(img ~ *, .nnp img) img{max-height:min(105px,15cqh)}
+    #studyCard .ankiCard audio{height:32px}
+    #studySessionCounts{font-size:11px}
+  }
+  @media(max-width:380px) and (max-height:650px){
+    #studyCard .ankiCard{font-size:16px;padding:3px 6px}
+    #studyCard .ankiCard img,#studyCard .ankiCard:has(img ~ *, .nnp img) img{max-height:14cqh;margin:2px auto}
+    #studyCard .ankiCard .prompt,#studyCard .ankiCard .extra,#studyCard .ankiCard .context,#studyCard .ankiCard .properName{margin:2px 0}
+    #studyCard .ankiCard audio{margin:2px auto}
+    .studySideLabel{padding:1px 6px}
+    .studyActions{grid-template-rows:auto 48px;padding:3px 6px;gap:2px}
+    #studyReveal,.studyActions .studyRatings button{height:48px}
+  }
+  @media(max-height:500px){
+    body[data-study-session="active"] #studyPanel{gap:4px;padding-top:4px;padding-bottom:4px}
+    #studySessionBar{padding:3px 7px}
+    #studyCard .ankiCard{font-size:16px;padding:3px 7px}
+    #studyCard .ankiCard img,#studyCard .ankiCard:has(img ~ *, .nnp img) img{max-height:18cqh;margin:2px auto}
+    #studyCard .ankiCard .prompt,#studyCard .ankiCard .extra,#studyCard .ankiCard .context,#studyCard .ankiCard .properName{margin:2px 0}
+    #studyCard .ankiCard audio{height:32px;margin:2px auto}
+    .studySideLabel{padding:1px 6px}
+    .studyActions{grid-template-rows:auto 44px;padding:3px 6px;gap:2px}
+    #studyReveal,.studyActions .studyRatings button{height:44px}
+  }
+
+  /* Card-first builder. Setup and export are deliberately separate from everyday editing. */
+  .builderNav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px clamp(8px,1.5vw,18px);background:var(--panel2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+  .builderNav button{font-weight:650;min-height:40px}
+  .builderNav button[aria-pressed="true"]{background:#79582e;color:#fff;border-color:#65461e}
+  #deckPlan{font-size:12px;min-width:0;overflow-wrap:anywhere;margin-left:auto}
+  #builderLiveStatus{padding:4px clamp(8px,1.5vw,18px);min-height:22px;overflow-wrap:anywhere}
+  #builderCardsWorkspace{display:grid;grid-template-columns:minmax(290px, .75fr) minmax(0,1.25fr);align-items:start;gap:10px;padding:4px clamp(8px,1.5vw,18px) 12px;min-width:0}
+  #builderCardsWorkspace>.panel{min-width:0}
+  .noteListTools{display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:8px;border-bottom:1px solid var(--line)}
+  .noteListTools #noteFilter{min-width:0;flex:1 1 130px;max-width:100%;font-size:16px}
+  .selectNotes{display:flex;align-items:center;gap:6px;white-space:nowrap;min-height:36px}
+  .selectNotes input,.noteEnabled{width:20px;height:20px;flex:none;margin:0}
+  #noteFilterCount{flex-basis:100%}
+  #builderNotesPanel .tableWrap{max-height:clamp(240px,calc(100dvh - 270px),850px);overscroll-behavior:contain}
+  #builderNotesPanel table,#builderNotesPanel tbody{display:block;width:100%;min-width:0}
+  #builderNotesPanel thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #builderNotesPanel tbody tr{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:3px 7px;padding:9px 8px;border-bottom:1px solid var(--line);align-items:start}
+  #builderNotesPanel tbody tr.selected{box-shadow:inset 3px 0 #79582e}
+  #builderNotesPanel td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  #builderNotesPanel td:nth-child(1){grid-column:1;grid-row:1 / 3;padding-top:2px}
+  #builderNotesPanel td:nth-child(2){grid-column:2;grid-row:1;font-size:15px}
+  #builderNotesPanel td:nth-child(3){grid-column:2;grid-row:2;color:var(--muted);font-size:13px}
+  #builderNotesPanel td:nth-child(4){grid-column:2;grid-row:3;font-size:12px}
+  #builderNotesPanel td:nth-child(5){grid-column:3;grid-row:1;font-size:12px;white-space:nowrap}
+  #builderNotesPanel td:nth-child(6){grid-column:3;grid-row:2 / 4;text-align:right;font-size:11px}
+  #builderNotesPanel td:nth-child(6)::before{content:"Media ";font-family:system-ui}
+  #builderNotesPanel td:nth-child(7){grid-column:2 / -1;grid-row:4}
+  #builderNotesPanel .rowBtns{flex-wrap:wrap;gap:5px}
+  #builderNotesPanel .rowBtns button{min-height:40px;padding:5px 10px;font-size:13px}
+  #builderNotesPanel .rowBtns button[data-action="preview"]{font-weight:700}
+  .previewPanelHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .previewPanelHead #btnPreviewEdit{margin-left:auto;min-height:40px}
+  #builderPreviewBack{display:none}
+  #builderPreviewPanel .ankiPreviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #builderPreviewPanel .ankiSide{min-height:0;max-height:clamp(250px,calc(100dvh - 320px),800px)}
+  #builderPreviewPanel .ankiCard{min-height:110px;padding:10px;font-size:18px;white-space:pre-wrap}
+  #builderPreviewPanel .ankiCard audio{max-width:100%;height:38px}
+  #builderPreviewPanel .previewTabs button{min-height:36px}
+  .headingShort,.previewDirectionPicker{display:none}
+  #storedProjectWarning{padding:6px 12px}
+  #builderNotesPanel td:nth-child(2) strong,#builderNotesPanel td:nth-child(3){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #builderSetupWorkspace .toolbar{z-index:1}
+  #builderSetupWorkspace .quickStart{padding:8px}
+  body:has(.modalOverlay.open){overflow:hidden}
+  .modal{display:flex;flex-direction:column;max-height:calc(100dvh - 24px);overflow:hidden}
+  .modalHead,.modalFoot{flex:none;background:var(--panel2)}
+  .modalBody{min-height:0;overflow:auto;overscroll-behavior:contain}
+  .modalFoot{flex-wrap:wrap}
+  .modalFoot button,.modalHead button{min-height:44px}
+  #editorSecurityError:not(:empty){flex-basis:100%;order:-1;overflow-wrap:anywhere;color:var(--bad)}
+  #studyStart{min-height:48px;width:min(100%,360px);margin-top:8px}
+  #studyNewOrder{max-width:100%;min-width:0;flex:1 1 200px}
+  #studyMore,#studyMoreWaiting{min-height:48px;max-width:100%;margin-top:8px}
+  #studyWaitingMessage{overflow-wrap:anywhere}
+  #studyMoreWaiting{justify-self:center}
+  #studyPracticeOpen,#studyPracticeWaiting,#studyPracticeRestart{min-height:44px;max-width:100%;margin-top:8px}
+  #studyPracticeWaiting,#studyPracticeRestart{justify-self:center}
+  #studyPracticeNav{display:flex;align-items:center;justify-content:space-between;gap:6px;grid-row:3;grid-column:1;min-width:0}
+  #studyPracticeNav button{min-height:40px;padding:5px 10px;max-width:46%}
+  #studyPracticePosition{font-size:12px;white-space:nowrap}
+  .studyActions[data-practice="true"]{grid-template-rows:auto auto auto}
+  .studyActions[data-practice="true"] #studyReveal,.studyActions[data-practice="true"] .studyRatings button{height:44px}
+  @media(max-width:680px){#studyPracticeOpen{width:100%}}
+  #studyDeckMeta,#studyDeckDescription{overflow-wrap:anywhere}
+  @media(max-width:850px){
+    #builderCardsWorkspace{grid-template-columns:minmax(0,1fr)}
+    #builderCardsWorkspace[data-card-view="notes"] #builderPreviewPanel{display:none}
+    #builderCardsWorkspace[data-card-view="preview"] #builderNotesPanel{display:none}
+    #builderPreviewBack{display:inline-block;min-height:40px}
+    #builderNotesPanel .tableWrap{max-height:none;overflow:visible}
+    #builderPreviewPanel .ankiSide{max-height:none;overflow:visible}
+  }
+  @media(max-width:620px){
+    body:not([data-study-session="active"]) .app>header{padding:7px 8px}
+    body:not([data-study-session="active"]) .app>header h1{font-size:19px}
+    .headingLong{display:none}.headingShort{display:inline}
+    body:not([data-study-session="active"]) .app>header .tpLine{display:none}
+    #builderPreviewPanel #previewTabs{display:none}
+    .previewDirectionPicker{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;font-size:12px;color:var(--muted)}
+    .previewDirectionPicker select{width:100%;min-width:0;font-size:16px;min-height:44px}
+    #previewNoteTitle{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+    .appTabs{margin-top:6px;gap:5px}
+    .appTabs button{flex:1;min-width:0;min-height:44px}
+    .builderNav{padding:5px 7px;gap:5px}
+    .builderNav button{flex:1;min-width:0;min-height:44px;font-size:13px;padding:5px}
+    #deckPlan{margin:0;flex-basis:100%;font-size:11px}
+    #builderLiveStatus{font-size:11px}
+    #builderCardsWorkspace{padding:3px 6px 10px}
+    .notesPanelHead>button,#builderPreviewBack,#btnPreviewEdit{min-height:44px}
+    #builderNotesPanel .rowBtns button{min-height:44px;flex:1;padding:5px 6px}
+    #builderPreviewPanel .ankiPreviewGrid{grid-template-columns:minmax(0,1fr);gap:6px}
+    #builderPreviewPanel .ankiCard{min-height:0;padding:8px;font-size:17px}
+    #builderPreviewPanel .ankiCard img{max-height:130px}
+    #builderPreviewPanel .ankiCard .prompt,#builderPreviewPanel .ankiCard .extra,#builderPreviewPanel .ankiCard .context,#builderPreviewPanel .ankiCard .properName{margin:4px 0}
+    #builderPreviewPanel .previewTabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:4px;overscroll-behavior-x:contain}
+    #builderPreviewPanel .previewTabs button{flex:none;min-height:44px}
+    .studyPage .panelBody{padding:9px}
+    .studyCounts{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}
+    .studyCounts>div{padding:6px}.studyCounts strong{font-size:19px}.studyCounts span{font-size:11px}
+    .studyRow select{font-size:16px;flex:1 1 120px}.studyRow button{min-height:44px}
+    #studyStart,#studyMore{width:100%}
+    .modalOverlay{padding:0;align-items:stretch}
+    .modal{width:100%;max-height:100dvh;border-radius:0}
+    .modalBody{padding:10px}
+    .modalBody input:not([type="checkbox"]),.modalBody select,.modalBody textarea,.field input:not([type="checkbox"]),.field select,.field textarea{font-size:16px}
+    .modalFoot{padding:7px 10px max(7px,env(safe-area-inset-bottom))}
+    .modalFoot button{flex:1}
+    #builderSetupWorkspace .toolbar .group{width:100%;gap:5px;padding:0}
+    #builderSetupWorkspace .toolbar button{min-height:44px;flex:1 1 auto}
+    #builderSetupWorkspace .studySave{align-items:stretch;flex-direction:column}
+    #builderSetupWorkspace .studySave select{max-width:100%;font-size:16px}
+    #builderSetupWorkspace .studySave button,.quickStartActions button{min-height:44px}
+    .studyActions{padding-bottom:max(7px,env(safe-area-inset-bottom))}
+  }
+  .studyDashboardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #studyImportOpen{min-height:44px}
+  #studyImportSection{border:1px solid var(--line);border-radius:8px;padding:0;width:min(920px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 24px);color:inherit;background:var(--panel,#fffaf2);overflow:hidden}
+  #studyImportSection::backdrop{background:rgba(30,24,17,.55)}
+  .studyImportDialogLayout{display:flex;flex-direction:column;max-height:calc(100dvh - 26px);min-height:0}
+  .studyImportDialogHead,.studyImportDialogFoot{flex:none;padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel2,#f4ebdc)}
+  .studyImportDialogHead{justify-content:space-between;border-bottom:1px solid var(--line)}
+  .studyImportDialogHead h2{font-size:1.1rem;margin:0}
+  .studyImportDialogFoot{border-top:1px solid var(--line);justify-content:flex-end}
+  #studyImportBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;overflow-wrap:anywhere}
+  #studyImportPane{margin-top:12px;overflow-wrap:anywhere}
+  #studyImportPane input,#studyImportFile{max-width:100%;min-width:0}
+  #studyImportName{flex:1 1 200px}
+  .importTypeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0}.importTypeRow label{flex:1;min-width:0;overflow-wrap:anywhere}.importTypeRow button{flex:none;padding:4px 10px}
+  #studyImportReport p{margin:4px 0;white-space:pre-wrap}
+  .importReportGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:6px 0}
+  .importMappingGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px}
+  .importMappingRow{display:flex;flex-direction:column;min-width:0;gap:3px}.importMappingRow select{width:100%;min-width:0;font-size:16px}
+  .importPreviewNav{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+  #studyImportIndex{width:5.5em;font-size:16px}
+  .importPreviewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .importPreviewGrid section{min-width:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;padding:5px}
+  .importPreviewGrid .ankiCard{min-height:0;padding:8px;font-size:18px;white-space:pre-wrap}
+  .importPreviewGrid img{display:block;max-width:100%;max-height:180px;margin:4px auto}
+  .importPreviewGrid audio{display:block;max-width:100%;margin:4px auto}
+  @media(max-width:600px){#studyImportSection{width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}.studyImportDialogLayout{height:100dvh;max-height:100dvh}.studyImportDialogFoot{padding-bottom:max(8px,env(safe-area-inset-bottom))}.studyImportDialogFoot button{flex:1 1 auto}.importMappingGrid,.importPreviewGrid,.importReportGrid{grid-template-columns:1fr}#studyImportSection button{min-height:44px}#studyImportSection input{font-size:16px}}
+  .attachmentZone{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+  .attachmentZone input[hidden]{display:none!important}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.attachmentActions button{min-height:44px;flex:0 1 auto}
+  .attachmentRow{border-top:1px solid var(--line);padding:8px 0;min-width:0}.attachmentName{display:block;overflow-wrap:anywhere;font-size:.85em}.attachmentRow img{display:block;max-width:100%;max-height:140px;object-fit:contain}.attachmentRow audio{display:block;width:100%;max-width:320px;height:44px}.attachmentRow .attachmentActions button{font-size:.85em}
+
+  .tpOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}.tpOptions label{min-width:0}.tpOptions select,.tpOptions input:not([type=checkbox]){max-width:100%;width:100%}
+  #editorOverlay .modal{width:min(1120px,100%)}
+  .sideEditorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;min-width:0}
+  .cardSideEditor{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere;min-width:0;padding:12px}
+  .cardSideEditor h3{margin:0;font-size:1.1rem}.cardSideEditor .field>label,.tpLabelRow label{font-size:14px;font-weight:650}
+  .cardSideEditor textarea{width:100%;box-sizing:border-box;min-width:0;resize:vertical}
+  .tpSideFields,.sideMedia{border-top:1px solid var(--line);padding-top:10px;min-width:0}
+  .tpSideFields details{margin:6px 0}.tpSideFields summary{cursor:pointer;padding:9px 0;font-weight:600}
+  .tpLabelRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .tpLabelRow button{min-height:36px;font-size:.85em}
+  .tpFractions{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+  .tpFractions button{box-sizing:border-box;min-width:28px;min-height:24px;height:24px;padding:1px 6px;font-size:14px;line-height:20px;border-radius:6px}
+  .tpShowLatin{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:.85em}
+  .tpSideFields [role=status]{font-weight:600;overflow-wrap:anywhere}
+  .sideMedia img{max-height:240px;background:white}.cardSideEditor select{max-width:100%;min-width:0}
+  .cardSideEditor .attachmentActions button{max-width:100%;white-space:normal}
+  @media(max-width:900px){.sideEditorGrid{grid-template-columns:1fr}#editorOverlay .modal{width:100%}.cardSideEditor{padding:9px}.tpLabelRow button{min-height:40px}.tpFractions button{min-width:34px;min-height:30px;height:30px;line-height:24px}}
+
+.libraryTitle{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}.libraryActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.libraryActions button{min-height:44px;max-width:100%;white-space:normal}.libraryGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px}.libraryEntry{border:1px solid #c9b797;border-radius:10px;padding:12px;min-width:0;background:#fffaf1;overflow-wrap:anywhere}.libraryEntry h3{margin:0 0 6px;font-size:1.12rem}.libraryEntry details{margin-top:8px}.libraryResult{border:1px solid #b9a784;padding:10px;border-radius:8px;margin:12px 0}.libraryDialog{width:min(94vw,540px);max-height:90dvh;overflow:auto;background:#fffaf1;border:1px solid #b9a784;border-radius:10px;padding:16px;box-sizing:border-box}.libraryDialog form label{display:grid;gap:4px;margin:8px 0}.libraryDialog input,.libraryDialog select{width:100%;box-sizing:border-box}.librarySides{display:grid;grid-template-columns:1fr 1fr;gap:12px}.librarySides section{min-width:0;overflow-wrap:anywhere}.librarySides img{max-width:100%;height:auto}.librarySides audio{display:block;width:100%;max-width:320px;height:44px;margin:6px 0}.libraryToken .attachmentName{font-weight:600;margin-bottom:6px}.libraryToken .attachmentActions{margin-bottom:0}.librarySides textarea{width:100%;box-sizing:border-box;min-height:70px}.libraryToken{border:1px solid #c9b797;padding:8px;margin:6px 0;border-radius:6px}.libraryEditFooter{position:sticky;bottom:0;background:#fffaf1;padding:8px;z-index:3}.libraryActions input[type=number]{width:75px}.libraryEditorHeader{margin-top:8px}.libraryEditorHeader #libraryEditorName{font-size:1.2rem}.libraryEditorHeader #libraryEditorStatus{font-size:.9rem}.libraryActions input[type=search]{max-width:100%}body[data-library-bound="true"] #libraryEditorHeader{display:block!important}body[data-library-bound="true"] .legacyLibraryControl,body[data-library-bound="true"] #btnApkg,body[data-library-bound="true"] #btnGenerate{display:none!important}body[data-library-bound="true"] #builderSetupLead{display:none}body[data-view="library"] #tabBuilder,body[data-view="cards"] #tabBuilder{display:none!important}@media(max-width:900px){.librarySides,.libraryGrid{grid-template-columns:1fr}.libraryActions button{flex:0 1 auto}.libraryDialog{max-height:95dvh}.libraryEntry .libraryActions button{flex:1 1 100px}}
+/* Keep the global return route visible while scrolling, without changing the review viewport. */
+body:not([data-study-session="active"]) .app>header{position:sticky;top:0;z-index:10;background:#f3dfc0}
+body:not([data-library-bound="true"]) .libraryOnly{display:none!important}
+#studySessionLibrary,#studyStop{flex:none;white-space:nowrap;min-height:36px;padding:5px 8px}
+@media(max-width:480px){#studySessionLibrary{display:none} /* Global My decks remains visible in the study header. */}
+.librarySides{grid-template-columns:repeat(2,minmax(0,1fr))}.libraryBreak{display:flex;align-items:center;gap:8px;font-size:.8rem;padding:3px 6px}.libraryBreak button{min-height:28px;padding:3px 8px}.librarySides .sideMedia audio{width:100%;max-width:320px}@media(max-width:900px){.librarySides{grid-template-columns:1fr}}
+
+#libraryCardWorkspace{display:grid;grid-template-columns:minmax(260px,.75fr) minmax(0,1.25fr);gap:10px;align-items:start}#libraryCardWorkspace[hidden]{display:none!important}#libraryCardWorkspace>.panel{min-width:0}#libraryCardSearch{min-width:0;width:100%;font-size:16px}#libraryCardList{max-height:clamp(240px,calc(100dvh - 300px),850px);overflow:auto;overscroll-behavior:contain}#libraryCardList .libraryCardSelect{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;display:grid;gap:4px;padding:10px;background:transparent;overflow-wrap:anywhere;white-space:normal;min-height:44px}#libraryCardList .libraryCardSelect[aria-current=true]{box-shadow:inset 3px 0 #79582e;background:#f0e2c9}#libraryCardList .libraryCardSelect strong,#libraryCardList .libraryCardSelect span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#libraryCardList .libraryCardSelect span{font-size:.85rem;color:var(--muted)}#libraryCardList .libraryCardRow{display:flex;align-items:stretch;min-width:0;border-bottom:1px solid var(--line)}#libraryCardList .libraryCardSelect{flex:1;min-width:0;width:auto;border-bottom:0}#libraryCardList .libraryCardRowActions{display:flex;align-items:center;gap:4px;padding:4px 6px;flex-shrink:0}#libraryCardList .libraryCardAction{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:6px;flex:none}#libraryCardList .libraryCardAction:focus-visible{outline:2px solid #79582e;outline-offset:1px}@media(max-width:900px){#libraryCardList .libraryCardAction{width:44px;height:44px}}#libraryPreviewBack{display:none}#libraryCardPreview .ankiCard{min-height:110px;white-space:pre-wrap;overflow-wrap:anywhere}#libraryCardPreview .ankiSide{min-width:0;max-height:clamp(250px,calc(100dvh - 320px),800px);overflow:auto}#libraryCardPreview audio{max-width:100%;height:38px}
+@media(max-width:900px){#libraryCardWorkspace{grid-template-columns:1fr}#libraryCardWorkspace[data-card-view=list] #libraryPreviewPane,#libraryCardWorkspace[data-card-view=preview] #libraryNotesPane{display:none}#libraryPreviewBack{display:inline-block}#libraryCardList{max-height:none}#libraryCardPreview .ankiSide{max-height:none}#libraryCardPanel .libraryActions button{min-height:44px}}
+
+
+/* An imported/saved card edit uses a dedicated viewport-height workspace, just like a native note. */
+body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){overflow:hidden}
+#libraryCardPanel:not([hidden]):has(#libraryCardEditArea:not([hidden])){position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;border-radius:0;max-height:100dvh;overflow:hidden}
+#libraryCardPanel:has(#libraryCardEditArea:not([hidden])) > .panelHead{flex:none}
+#libraryCardPanel:has(#libraryCardEditArea:not([hidden])) #libraryCardBack{display:none}
+#libraryCardPanel:has(#libraryCardEditArea:not([hidden])) > .panelBody{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+#libraryCardStatus{overflow-wrap:anywhere}#libraryCardPanel:has(#libraryCardEditArea:not([hidden])) #libraryCardStatus{flex:none;margin:4px 0;max-height:4em;overflow:auto}
+#libraryCardEditArea:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}#libraryCardEditArea>.hint{flex:none;margin:4px 0;font-size:.82rem}#libraryCardFields{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;align-items:start}#libraryCardEditArea .libraryEditFooter{flex:none;position:static;margin:4px 0 0;padding:4px 0 max(4px,env(safe-area-inset-bottom));justify-content:flex-end}
+.libraryDialog form label.tpCurrOption{display:flex;align-items:center;gap:8px}.libraryDialog .tpCurrOption input{width:auto}#editLessonMediaList label{display:block;margin:6px 0}#editLessonMediaList input{width:100%;box-sizing:border-box}
+
+.libraryBlockActions .libraryRemoveAction{margin-inline-start:auto}.libraryRemoveAction{color:#982b22}.libraryRemoveConfirm{background:#a52a22;color:white;border-color:#822019}.libraryRemoveConfirm:hover{background:#822019;color:white}#libraryRemoveDialog{max-width:min(440px,calc(100vw - 32px));box-sizing:border-box}#libraryRemoveDialog .libraryActions{justify-content:flex-end}
+.libraryContentBlock{min-width:0;border:1px solid #c9b797;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}.libraryBlockActions{display:flex;gap:6px;flex-wrap:wrap}.libraryBlockActions button{min-height:36px;font-size:.85em;max-width:100%}.libraryLayoutBoundary{font-size:.8em;opacity:.75;padding:4px 8px;border-style:dashed}.libraryBlockAdd{border-top:1px solid #c9b797;padding-top:8px}.libraryContentBlock .sideMedia:empty{display:none}.libraryContentBlock .sideMedia{min-width:0}.libraryContentBlock .libraryToken{min-width:0}.libraryContentBlock .libraryToken audio{max-width:100%;height:44px}.libraryContentBlock .libraryToken img{max-width:100%;height:auto}.libraryContentBlock textarea{min-width:0;width:100%}@media(max-width:900px){.libraryBlockActions button{min-height:44px}}
+/* Compact saved-card list controls. Wrap into a separate action row rather
+   than squeezing text or sacrificing touch targets on a narrow panel. */
+#libraryCardList .libraryCardRow{display:flex;flex-wrap:wrap;align-items:center;position:relative}
+#libraryCardList .libraryCardSelect{flex:1 1 125px;min-width:0;padding:7px 8px}
+#libraryCardList .libraryCardRowActions{gap:2px;padding:2px 4px;justify-content:flex-end;margin-left:auto;max-width:100%;flex-wrap:wrap}
+#libraryCardList .libraryCardAction{width:26px;height:30px;min-height:30px;background:transparent;border:0;border-radius:4px;padding:0;box-shadow:none}
+#libraryCardList .libraryCardAction:not(:disabled):hover{background:#e8d8bd}
+#libraryCardList .libraryCardAction[data-action=position]:not(:disabled){cursor:grab}
+#libraryCardList .libraryCardAction[data-action=delete]{color:#982b22;margin-left:3px}
+#libraryCardList .dropBefore{box-shadow:inset 0 3px #79582e}#libraryCardList .dropAfter{box-shadow:inset 0 -3px #79582e}
+.librarySwapBar{display:flex;justify-content:flex-end;flex:none;padding:2px 0}.librarySwapBar button{font-size:.85rem;padding:4px 8px;min-height:32px}
+@media (max-width:900px),(pointer:coarse){#libraryCardList .libraryCardAction{width:40px;height:44px;min-height:44px}#libraryCardList .libraryCardRowActions{gap:0;max-width:100%;padding:0 2px}.librarySwapBar button{min-height:44px}}
+
+.libraryListNavigation,.libraryGoForm{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:6px}.libraryListNavigation button,.libraryGoForm button{padding:3px 8px;min-height:32px}.libraryListNavigation button:not(#libraryCardAddBottom){min-width:30px;font-size:1.15rem}.libraryGoForm input{width:7ch;min-width:0;font-size:16px}.libraryGoForm label{font-size:.85rem}@media(max-width:900px),(pointer:coarse){.libraryListNavigation button,.libraryGoForm button,.libraryGoForm input{min-height:44px}.libraryListNavigation button:not(#libraryCardAddBottom){min-width:40px}}
+</style>
+</head>
+<body data-view="library">
+<div id="loadingVeil" class="loadingVeil" role="status" aria-live="polite">
+  <div class="spinner" aria-hidden="true"></div>
+  <strong>Loading fonts and renderer…</strong>
+  <span class="hint">The page remains local and does not upload deck contents.</span>
+</div>
+<div class="app">
+<header>
+  <div class="pageHeadingRow">
+    <a
+    class="pageHomeLink"
+    href="./index.html"
+    aria-label="Home"
+    title="Home"
+  >
+    <svg
+      class="pageHomeIcon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M3.5 10.5 12 3.75l8.5 6.75M5.75 9.25V20h12.5V9.25M9.5 20v-6h5v6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </a>
+    <div>
+      <h1 aria-label="Anki Study and Deck Builder"><span class="headingLong">Anki Study &amp; Deck Builder</span><span class="headingShort">Anki Study &amp; Builder</span></h1>
+      <div class="tpLine">ilo pali pi lipu kama sona Anki</div>
+    </div>
+  </div>
+  <nav class="appTabs" role="tablist" aria-label="Anki application">
+    <button id="tabLibrary" type="button" role="tab" aria-controls="libraryPanel" aria-selected="true">My decks</button>
+    <button id="tabStudy" type="button" role="tab" aria-controls="studyPanel" aria-selected="false">Study</button>
+    <button id="tabBuilder" hidden type="button" role="tab" aria-controls="builderPanel" aria-selected="false" tabindex="-1">Deck Builder</button>
+  </nav>
+</header>
+<section id="libraryPanel" class="panel" role="tabpanel" aria-labelledby="tabLibrary">
+ <div class="panelHead libraryTitle"><strong>My decks</strong><span id="libraryStatus" role="status" aria-live="polite">Opening local decks…</span></div>
+ <div class="panelBody"><div class="libraryActions"><button class="primary" id="libraryNew" type="button">New deck</button><button id="libraryImport" type="button">Import deck (APKG, COLPKG, ZIP, TSV)</button><button id="libraryImportProject" type="button">Restore deck backup (ZIP, JSON)</button><input id="libraryProjectFile" type="file" accept=".zip,.json,application/zip,application/json" hidden></div>
+ <div class="libraryActions"><label for="librarySearch">Find decks</label><input id="librarySearch" type="search" placeholder="Search decks…"><label><input type="checkbox" id="libraryShowHidden" checked> Show hidden decks</label><button id="libraryRefresh" type="button">Refresh</button></div>
+ <div id="libraryResult" hidden class="libraryResult" role="status"></div><div id="libraryList" class="libraryGrid"></div><p class="hint" id="libraryBundleStatus"></p><p class="hint">Decks, media and review history stay in this browser. Export important decks and editable projects for safekeeping; clearing site data removes local data.</p></div>
+</section>
+<dialog id="libraryNewDialog" class="libraryDialog"><form id="libraryNewForm"><h2>Create a new deck</h2><label>Deck name <input id="libraryNewName" required maxlength="240" type="text"></label><label>Starting content <select id="libraryNewKind"><option value="general">Empty deck (note editor)</option><option value="blocks">Empty deck (content blocks)</option><option value="nanpa">nanpa-linja-n curriculum</option><option value="toki-pona">Toki Pona vocabulary and grammar</option></select></label><fieldset id="libraryTpOptions" hidden><legend>Toki Pona curriculum</legend><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="tier1" checked> Tier 1 words</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="tier2" checked> Tier 2 words</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="tier3" checked> Tier 3 words</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="vocabulary" checked> Vocabulary cards</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="grammar" checked> Grammar and sentence exercises</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="examples" checked> Example sentences on vocabulary cards</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="audio" checked> Include pronunciation audio</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="wordToMeaning" checked> Word → meaning</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="meaningToWord" checked> Meaning → word</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="glyphRecognition" checked> Sitelen pona recognition</label><label class="tpCurrOption"><input type="checkbox" data-tp-curriculum="listening" checked> Listening comprehension</label><p class="hint">Ordinary Toki Pona, including traditional counting. All selected media are generated locally before saving.</p></fieldset><p class="hint">The new deck will be saved locally and opened for editing.</p><div class="libraryActions"><button id="libraryNewCancel" type="button">Cancel</button><button class="primary" type="submit">Create deck</button><button id="libraryNewCancelGeneration" type="button" hidden>Cancel generation</button></div><p id="libraryNewStatus" role="status"></p></form></dialog>
+<dialog id="libraryRestoreDialog" class="libraryDialog" aria-labelledby="libraryRestoreTitle"><form method="dialog"><h2 id="libraryRestoreTitle">Restore deck backup</h2><p id="libraryRestoreName" style="overflow-wrap:anywhere"></p><p>The backup will be restored as a new independent editable deck.</p><div id="libraryRestoreReviewOptions"><label class="tpCurrOption"><input id="libraryRestoreReview" type="checkbox" checked> Restore saved review history and study progress</label><p class="hint">Uncheck to restore the deck with fresh study progress.</p></div><p id="libraryRestoreLegacyHint" class="hint" hidden>Legacy project JSON restores editable source data, without saved study progress.</p><div class="libraryActions"><button id="libraryRestoreCancel" type="submit" value="cancel" autofocus>Cancel</button><button id="libraryRestoreConfirm" class="primary" type="submit" value="restore">Restore deck</button></div></form></dialog>
+<dialog id="libraryRemoveDialog" class="libraryDialog" aria-labelledby="libraryRemoveTitle" aria-describedby="libraryRemoveMessage"><form method="dialog"><h2 id="libraryRemoveTitle">Remove block?</h2><p id="libraryRemoveMessage"></p><p class="hint">The removal becomes permanent only when you save the card.</p><div class="libraryActions"><button id="libraryRemoveCancel" type="submit" value="cancel" autofocus>Cancel</button><button id="libraryRemoveConfirm" class="libraryRemoveConfirm" type="submit" value="remove">Remove block</button></div></form></dialog>
+<dialog id="libraryExportDialog" class="libraryDialog"><h2>Export deck</h2><p id="libraryExportName"></p><div id="libraryExportChoices" class="libraryActions"></div><p id="libraryExportStatus" role="status"></p><button id="libraryExportClose" type="button">Close</button></dialog>
+<section id="libraryCardPanel" class="panel" hidden>
+<div class="panelHead libraryTitle"><strong id="libraryCardTitle"></strong><button id="libraryCardBack" type="button">My decks</button></div>
+<div class="panelBody"><p id="libraryCardStatus" role="status"></p>
+<div id="libraryCardWorkspace" data-card-view="list">
+<section id="libraryNotesPane" class="panel"><div class="panelHead libraryTitle"><strong>Cards</strong><button id="libraryCardAdd" type="button">Add card</button></div>
+<div class="noteListTools"><input id="libraryCardSearch" type="search" placeholder="Find cards…" aria-label="Find cards by front or back text"><span id="libraryCardMatches" class="hint" aria-live="polite"></span></div>
+<p id="libraryReorderHint" class="hint" hidden>Clear the search to rearrange cards.</p><div id="libraryCardList" aria-label="Cards list"></div><div class="libraryActions libraryListNavigation"><button id="libraryListFirst" type="button" title="First list page" aria-label="First list page">«</button><button id="libraryListPrev" type="button" title="Previous list page" aria-label="Previous list page">‹</button><span id="libraryListPage" class="hint" aria-live="polite"></span><button id="libraryListNext" type="button" title="Next list page" aria-label="Next list page">›</button><button id="libraryListLast" type="button" title="Last list page" aria-label="Last list page">»</button><button id="libraryCardAddBottom" type="button">Add card</button></div><form id="libraryGoForm" class="libraryActions libraryGoForm"><label for="libraryGoNumber">Go to card</label><input id="libraryGoNumber" type="number" min="1" step="1" required inputmode="numeric" aria-label="Go to card number"><button id="libraryGoButton" type="submit">Go</button></form></section>
+<section id="libraryPreviewPane" class="panel"><div class="panelHead libraryTitle"><button id="libraryPreviewBack" type="button">← Cards</button><strong>Card preview</strong><button id="libraryCardEdit" type="button">Edit card</button></div>
+<div class="panelBody"><div class="libraryActions"><button id="libraryCardPrev" type="button">Previous</button><label>Card <input id="libraryCardIndex" type="number" min="1" value="1"></label><span id="libraryCardTotal"></span><button id="libraryCardNext" type="button">Next</button><button id="libraryCardDelete" type="button">Delete card</button></div>
+<details id="libraryCardProvenance" hidden style="overflow-wrap:anywhere;white-space:pre-wrap"><summary>Source and attribution</summary></details><div id="libraryCardPreview" class="librarySides"><section class="ankiSide"><h3>Front</h3><div id="libraryCardFront" class="ankiCard"></div></section><section class="ankiSide"><h3>Back</h3><div id="libraryCardAnswer" class="ankiCard"></div></section></div></div></section></div>
+<div id="libraryCardEditArea" hidden><div class="librarySwapBar"><button id="libraryCardSwap" type="button" title="Exchange all front and back content blocks">⇄ Swap front and back</button></div><p class="hint">Add, edit and reorder text, Toki Pona, image, audio and line-break blocks. Each Toki Pona block retains its own source and generated media. Existing presentation boundaries are preserved.</p><div id="libraryCardFields" class="librarySides"></div><div class="libraryActions libraryEditFooter"><button id="libraryEditMyDecks" type="button">My decks</button><button id="libraryCardCancel" type="button">Cancel</button><button id="libraryCardSave" type="button" class="primary">Save card</button></div></div></div></section>
+<section id="studyPanel" class="studyPage" role="tabpanel" aria-labelledby="tabStudy" hidden>
+  <section class="panel" id="studyDashboard">
+    <div class="panelHead studyDashboardHead"><span>Your study decks</span><button id="studyImportOpen" type="button">Import deck</button></div>
+    <div class="panelBody">
+      
+      <div id="studyEmpty" hidden><p><strong>No saved study decks yet.</strong> Return to My decks to import or create a deck.</p><button id="studyGoBuilder" type="button" class="primary">My decks</button> <button id="studyRetryBundles" type="button">Retry bundled decks</button></div>
+      <div id="studyDeckControls" hidden>
+        <div class="studyRow"><label for="studyDeckSelect">Deck</label><select id="studyDeckSelect"></select><button id="studyRefresh" type="button">Refresh</button></div>
+        <div id="studyDeckMeta" class="hint"></div>
+        <div class="studyRow"><button id="studyStart" type="button" class="primary">Start / continue study</button><button id="studyMore" type="button" hidden disabled>Study more cards</button><button id="studyPracticeOpen" type="button" hidden disabled>Study more / recap</button></div>
+        <div class="studyRow"><label for="studyNewOrder">New card order (all decks)</label><select id="studyNewOrder"><option value="curriculum" selected>Original deck order</option><option value="mixed">Curriculum progression — shuffled within each module</option><option value="random">Random across entire deck</option></select></div>
+        <p id="studyOrderHint" class="hint"></p>
+        <p id="studyMoreHint" class="hint" hidden></p>
+        <p id="studyDeckDescription" class="hint" hidden></p>
+        <details id="studyAudioAttribution" hidden><summary>Audio attribution</summary><div id="studyAudioCredit" class="detailsBody hint" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></details>
+        <div class="studyCounts" aria-label="Study counts">
+          <div><strong id="studyNew">0</strong><span>New available</span></div><div><strong id="studyLearning">0</strong><span>Learning / relearning due</span></div><div><strong id="studyReview">0</strong><span>Reviews due</span></div><div><strong id="studyBuried">0</strong><span>Related cards buried today</span></div><div><strong id="studyToday">0</strong><span>Reviews today</span></div>
+        </div>
+        
+      </div>
+      <p id="studyBundleStatus" class="hint" role="status" aria-live="polite">Checking bundled study decks…</p>
+      <p id="studyStatus" role="status" aria-live="polite">Opening local study database…</p>
+      <details class="studyPolicy"><summary>Scheduling &amp; local storage</summary><div class="detailsBody hint">FSRS-6 default weights, target retention 90%, up to 20 new cards and 200 review cards per deck per local day. Learning steps: 1 and 10 minutes; relearning: 10 minutes. Related cards are normally buried for the day. Study more cards removes both daily limits and sibling burying for the selected deck today (until the page is reloaded); all ratings update FSRS normally. Future scheduled reviews still wait until due in normal study. Study more / recap is always available for non-empty decks; it does not change scheduling or review history unless you explicitly enable FSRS updates for that practice session. New cards follow original deck order by default. The selected order is saved in this browser and applies to all decks; review progress is independent for each deck. Due learning and review cards retain priority. In shuffled curriculum mode, unclassified cards form a final shuffled group. Study decks are stored on this device. Bundled decks are installed and updated by the website, cannot be deleted or overwritten in the application, and retain review history across updates. Imports accept TSV/TXT, ZIP and legacy or modern Anki packages as restricted learning data. Original executable templates, HTML, CSS and external resources are never executed or loaded. Unsupported templates require field mapping. Anki scheduling is not imported. Editable deck backups can preserve this application’s review history.</div></details>
+    </div>
+  </section>
+  <dialog id="studyImportSection" aria-labelledby="studyImportTitle">
+    <div class="studyImportDialogLayout">
+      <header class="studyImportDialogHead"><h2 id="studyImportTitle">Import study deck</h2><button id="studyImportClose" type="button" aria-label="Close import">Close</button></header>
+      <div id="studyImportBody">
+        <p class="hint">TSV, tab-separated TXT, ZIP, or legacy/modern APKG and COLPKG (study cards only). Supported Anki templates are mapped automatically; unsupported templates require field mapping; Anki review history is not imported. Import files from trusted sources; validation reduces but cannot eliminate security risks. Executable content and external resources are discarded.</p>
+        <label for="studyImportFile">Choose deck file</label> <input id="studyImportFile" type="file" accept=".tsv,.txt,.zip,.apkg,.colpkg">
+        <section id="studyImportPane" hidden>
+          <p id="studyImportStatus" role="status" aria-live="polite"></p>
+          <div class="studyRow"><label for="studyImportName">Deck name</label><input id="studyImportName" maxlength="240" type="text"></div>
+          <div class="studyRow"><label for="studyImportTarget">Destination</label><select id="studyImportTarget"><option value="">Save as new deck</option></select></div>
+          <div id="studyImportMapping"></div>
+          <fieldset id="studyImportGroups" hidden style="margin:12px 0;min-width:0">
+            <legend>Multiple source decks</legend>
+            <label for="studyImportMode">How to import</label>
+            <select id="studyImportMode"><option value="all">Import all decks separately</option><option value="select">Select individual decks to import</option><option value="combine">Combine all decks into one deck</option></select>
+            <div id="studyImportGroupChoices" style="max-height:240px;overflow:auto;margin-top:8px"></div>
+            <p id="studyImportGroupSummary" role="status" class="hint"></p>
+          </fieldset>
+          <fieldset id="studyImportTypes" hidden style="margin:12px 0;min-width:0">
+            <legend>Card types to import</legend>
+            <p class="hint">Select the desired exercises. Preview shows a sample of each selected type.</p>
+            <div id="studyImportTypeChoices" style="max-height:240px;overflow:auto"></div>
+            <p id="studyImportTypeSummary" class="hint" role="status"></p>
+          </fieldset>
+          <div id="studyImportReport" class="hint"></div>
+          <section id="studyImportPreview" hidden aria-label="Validated card preview">
+            <h3>Preview imported cards</h3>
+            <p class="hint">These are the validated card sides, including extracted images and playable local audio. Use the controls to inspect any card before saving.</p>
+            <div class="importPreviewNav"><button id="studyImportPrevious" type="button" aria-label="Previous card">Previous</button><label for="studyImportIndex">Card <input id="studyImportIndex" type="number" min="1" step="1" inputmode="numeric" value="1"></label><span id="studyImportTotal"></span><button id="studyImportNext" type="button" aria-label="Next card">Next</button></div>
+            <p id="studyImportPreviewLabel" class="hint" aria-live="polite"></p>
+            <div class="importPreviewGrid"><section><div class="studySideLabel">Front (question)</div><div class="ankiCard" id="studyImportFront"></div></section><section><div class="studySideLabel">Back (answer)</div><div class="ankiCard" id="studyImportBack"></div></section></div>
+          </section>
+        </section>
+      </div>
+      <footer class="studyImportDialogFoot"><button id="studyImportValidate" type="button" hidden>Validate mapping</button><button id="studyImportReviewMapping" type="button" hidden>Advanced field mapping</button><button id="studyImportConfirm" class="primary" type="button" disabled>Confirm import</button><button id="studyImportCancel" type="button">Cancel import</button></footer>
+    </div>
+  </dialog>
+  <dialog id="studyPracticeDialog" class="libraryDialog" aria-labelledby="studyPracticeTitle"><form method="dialog">
+    <h2 id="studyPracticeTitle">Study more / recap</h2><p>Practise any cards, regardless of their scheduled review time.</p>
+    <label for="studyPracticeScope">Cards to practise<select id="studyPracticeScope"><option value="all">Entire deck</option><option value="today">Cards studied today</option><option value="previous">All previously studied cards</option><option value="difficult">Difficult cards (lapses, high difficulty or recent Again/Hard)</option><option value="upcoming">Upcoming scheduled cards</option></select></label>
+    <label for="studyPracticeOrder">Card order<select id="studyPracticeOrder"><option value="original">Original deck order</option><option value="random">Random order</option><option value="difficult">Most difficult first</option></select></label>
+    <label class="tpCurrOption"><input id="studyPracticeSchedule" type="checkbox"> Update FSRS scheduling during practice</label>
+    <p class="hint">By default, practice does not change due dates, review history or daily review counts. Enabling this option makes ratings real reviews, including early reviews.</p>
+    <div class="libraryActions"><button type="submit" value="cancel" autofocus>Cancel</button><button type="submit" value="start" class="primary">Start practice</button></div>
+  </form></dialog>
+  <section id="studySessionBar" class="panel" aria-label="Current study session" hidden>
+    <div class="studySessionInfo"><strong id="studySessionDeck"></strong><span id="studySessionCounts"></span></div>
+    <button id="studySessionLibrary" type="button">My decks</button><button id="studyStop" type="button">End session</button>
+  </section>
+  <section id="studyWaiting" class="panel" hidden><div id="studyWaitingMessage" role="status" aria-live="polite">Loading next card…</div><button id="studyMoreWaiting" type="button" hidden disabled>Study more cards</button><button id="studyPracticeWaiting" type="button" hidden disabled>Study more / recap</button><button id="studyPracticeRestart" type="button" hidden>Restart recap</button></section>
+  <section id="studyCard" class="panel" hidden>
+    <div class="panelHead" id="studyCardLabel">Review card</div>
+    <div class="studyCardContent">
+      <section id="studyQuestionArea" class="studyPane" aria-label="Question" tabindex="0"><div class="studySideLabel">Question</div><div class="ankiCard" id="studyFront"></div></section>
+      <section id="studyAnswerArea" class="studyPane" aria-label="Answer" tabindex="0" hidden><div class="studySideLabel">Answer</div><div class="ankiCard" id="studyBack"></div></section>
+    </div>
+    <div class="studyActions">
+      <p class="hint" id="studyRatingHelp">Recall the answer, then reveal it (Space).</p>
+      <button id="studyReveal" type="button" class="primary">Show answer</button>
+      <div class="studyRatings" id="studyRatings" hidden></div>
+      <div id="studyPracticeNav" hidden><button id="studyPracticePrevious" type="button">Previous</button><span id="studyPracticePosition" aria-live="polite"></span><button id="studyPracticeNext" type="button">Next</button></div>
+    </div>
+  </section>
+  <section class="panel" id="studyHistoryPanel" hidden>
+    <div class="panelHead">FSRS progress &amp; review history</div>
+    <div class="panelBody">
+      <p id="studyProgressSummary"></p><div class="studyRow"><button id="studyExportHistory" type="button">Download review history JSON</button></div>
+      <p class="hint">Last 100 reviews, including archived cards. Export is a history record, not a restorable database backup. Clearing browser data can remove all saved decks and progress.</p>
+      <div class="studyHistoryTable"><table><thead><tr><th>Reviewed</th><th>Card type</th><th>Rating</th><th>Next due</th><th>Stability (days)</th><th>Difficulty</th></tr></thead><tbody id="studyHistoryRows"></tbody></table></div>
+    </div>
+  </section>
+</section>
+<section id="builderPanel" role="tabpanel" aria-labelledby="tabBuilder" hidden>
+<div id="libraryEditorHeader" class="panel libraryEditorHeader" hidden><div class="panelBody"><div class="libraryTitle"><strong id="libraryEditorName"></strong><span id="libraryEditorStatus" role="status" aria-live="polite"></span></div><div class="libraryActions"><button id="libraryEditorBack" type="button">My decks</button><button id="libraryEditorSave" class="primary" type="button">Save deck</button><button id="libraryEditorStudy" type="button">Study deck</button><button id="libraryEditorExport" type="button">Export deck</button></div></div></div>
+<nav class="builderNav" aria-label="Deck Builder workspace">
+  <button id="builderNavCards" type="button" aria-pressed="true">Notes &amp; cards</button>
+  <button id="builderNavSetup" type="button" aria-pressed="false">Deck settings</button>
+  <button class="legacyLibraryControl" id="btnNew" type="button">New project</button>
+  <button id="btnNanpaTools" type="button">Enable Nanpa tools</button>
+  <span id="builderModeLabel" class="hint">General deck</span>
+  <strong id="deckPlan" role="status">Checking selected notes…</strong>
+</nav>
+<div id="builderLiveStatus" class="hint" role="status" aria-live="polite"></div>
+  <div id="storedProjectWarning" class="originWarning" role="alert" hidden><span id="storedProjectWarningText"></span> <button id="btnRecoverStoredProject" type="button">Download original saved JSON for recovery</button></div>
+
+<div id="builderCardsWorkspace" data-card-view="notes">
+    <section class="panel" id="builderNotesPanel">
+      <div class="panelHead notesPanelHead"><span>Notes &amp; cards</span>
+        <button id="btnAdd" type="button">Add note</button>
+      </div>
+      <div class="noteListTools">
+        <label class="selectNotes"><input id="selectAll" type="checkbox" aria-label="Select all notes"> Include all</label>
+        <input id="noteFilter" type="search" placeholder="Find notes…" aria-label="Find notes by source, name or category">
+        <span id="noteFilterCount" class="hint" aria-live="polite"></span>
+      </div>
+      <div id="builderNoNotes" class="panelBody" hidden><p id="builderEmptyHint">No cards yet. Choose Add note to enter a question and answer.</p><button id="btnCreateFromCards" type="button">Create recommended Nanpa deck instead</button></div>
+      <div class="tableWrap" tabindex="0" aria-label="Notes list">
+        <table>
+          <thead><tr><th>Include</th><th id="notesSourceHeading">Question</th><th id="notesProperHeading">Answer</th><th>Category / origin</th><th>Status</th><th>Media</th><th>Actions</th></tr></thead>
+          <tbody id="notesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="builderPreviewPanel">
+      <div class="panelHead previewPanelHead"><button id="builderPreviewBack" type="button">← Notes</button><span>Card preview</span><button id="btnPreviewEdit" type="button" disabled>Edit note</button></div>
+      <div class="panelBody">
+        <div id="previewEmpty" class="hint">Choose <strong>View cards</strong> beside a note. The preview will show the actual front and the complete back for every enabled card type.</div>
+        <div id="previewCardArea" hidden>
+          <div class="previewToolbar"><strong id="previewNoteTitle"></strong><div id="previewTabs" class="previewTabs"></div><label class="previewDirectionPicker">Card direction <select id="previewDirection" aria-label="Card direction"></select></label></div>
+          <div id="previewProblem" class="hint" style="margin-bottom:7px"></div>
+          <div class="ankiPreviewGrid">
+            <section class="ankiSide"><div class="ankiSideHead">Front — before Show answer</div><div id="previewFront" class="ankiCard"></div></section>
+            <section class="ankiSide"><div class="ankiSideHead">Back — after Show answer</div><div id="previewBack" class="ankiCard"></div></section>
+          </div>
+        </div>
+      </div>
+    </section>
+</div>
+<div id="builderSetupWorkspace" hidden>
+<header>
+  <p class="lead" id="builderSetupLead">Name your deck, save it to Study, or export it.</p>
+  <div class="quickStart" aria-label="Deck generation">
+    <div class="quickStartActions" data-nanpa-project hidden><button id="btnRecommendedDeck" type="button">Create recommended Nanpa deck</button><span>Optional: replaces the current Builder project with the recommended curriculum.</span></div>
+    <div id="curriculumVersion" class="quickStartStatus" role="status" data-nanpa-project hidden>Curriculum not loaded.</div>
+    <div id="quickStartStatus" class="quickStartStatus" role="status" data-nanpa-project hidden>Nanpa curriculum is optional.</div>
+    <div id="deckOrigins" class="quickStartStatus" data-nanpa-project hidden></div>
+    <div id="deckGenerationStatus" class="quickStartStatus" role="status">No package generated in this session.</div>
+    <div class="studySave legacyLibraryControl"><label for="studySaveTarget">Study destination</label><select id="studySaveTarget"><option value="">Save as new study deck</option></select><button id="btnStudySave" class="primary" type="button" disabled>Generate &amp; save to Study</button></div>
+    <div id="deckOriginWarning" class="originWarning" hidden>Manual/imported or older notes can contain obsolete wording. Create a new recommended deck for current curriculum only, or review and disable these notes individually. Export your project JSON before replacing it.</div>
+  </div>
+  <p class="hint">Project imports accept structured JSON/CSV data only (8 MiB, 2,000 notes maximum). Card text is plain text; custom HTML, executable markup and external image-loading instructions are not supported. Generated cartouche images and pronunciation audio remain supported.</p>
+</header>
+<div class="toolbar">
+  <div class="group">
+    <button id="btnImportCsv" type="button">Import CSV</button>
+    <input id="fileCsv" class="srOnly" type="file" accept=".csv,text/csv">
+    <button id="btnSample" type="button">Load sample</button>
+  </div>
+  <div class="group">
+    <button class="legacyLibraryControl" id="btnImportProject" type="button">Import project JSON</button>
+    <input id="fileProject" class="srOnly" type="file" accept=".json,application/json">
+    <button class="legacyLibraryControl" id="btnExportProject" type="button">Export project JSON</button>
+  </div>
+  <div class="group">
+    <button id="btnValidate" type="button">Validate all cards</button>
+    <button id="btnApkg" class="primary" type="button">Generate &amp; download Anki deck (.apkg)</button>
+    <button id="btnGenerate" type="button">Generate &amp; download study ZIP</button>
+    <button id="btnCancel" type="button" disabled>Cancel</button>
+  </div>
+</div>
+<main>
+  <aside class="side">
+    <section class="panel">
+      <div class="panelHead">Deck settings</div>
+      <div class="panelBody">
+        <div class="field"><label for="deckName">Deck name</label><input id="deckName" type="text"></div>
+        <div class="field"><label for="deckDescription">Description</label><textarea id="deckDescription" rows="3"></textarea></div>
+        <div class="field"><label for="deckAuthor">Author</label><input id="deckAuthor" type="text"></div>
+        <div class="field"><label for="deckTags">Default tags</label><input id="deckTags" type="text" placeholder="toki_pona nanpa_linja_n"></div>
+      </div>
+    </section>
+    <details open data-nanpa-project hidden>
+      <summary>Nanpa media output options</summary>
+      <div class="detailsBody">
+        <div class="locked"><strong>nanpa-linja-n mode:</strong> Relaxed<br><strong>Media filenames:</strong> fixed <span class="mono">tp_nln_</span> prefix</div>
+        <div class="field"><label for="fontKey">Sitelen pona font (site manifest)</label><select id="fontKey"></select></div>
+        <div class="check"><input id="showSpacers" type="checkbox"><label for="showSpacers">Show spacers in abbreviated cartouches</label></div>
+        <div class="check"><input id="includeNnp" type="checkbox"><label for="includeNnp">Show an eligible nasin nanpa pona equivalent on card backs</label></div>
+        <details style="margin-top:9px">
+          <summary>Advanced image settings</summary>
+          <div class="detailsBody">
+            <div class="field"><label for="fontPx">Cartouche font size</label><input id="fontPx" type="number" min="32" max="512" step="8"></div>
+            <div class="field"><label for="nnpFontPercent">nasin nanpa pona glyph size (% of cartouche)</label><input id="nnpFontPercent" type="number" min="10" max="100" step="5"><div class="fieldHelp">Default 25%. This controls the exported sitelen pona PNG as well as the card preview.</div></div>
+            <div class="field"><label for="renderScale">Raster scale</label><select id="renderScale"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select><small>Generated images are fitted to the 4,096 px image and deck media limits when needed.</small></div>
+            <div class="field"><label for="foreground">Foreground colour</label><input id="foreground" type="color"></div>
+          </div>
+        </details>
+        <div class="hint" style="margin-top:8px">Required abbreviated, full-cartouche and audio media are generated automatically from the card choices.</div>
+      </div>
+    </details>
+    <section class="panel">
+      <div class="panelHead">Export progress</div>
+      <div class="panelBody">
+        <div id="progressText" class="hint">No export running.</div>
+        <div id="progressWrap" class="progressWrap"><progress id="progress" value="0" max="1"></progress></div>
+      </div>
+    </section>
+  </aside>
+
+  <section class="content">
+    <section class="panel">
+      <div class="panelHead" data-nanpa-project hidden>Choose Nanpa card directions (optional customisation)</div>
+      <div class="panelBody">
+        <div class="cardChoiceIntro"><div class="hint" data-nanpa-project hidden>Recommended: read and write abbreviated cartouches, recognise and produce relaxed Nanpa-format names, and practise pronunciation and listening. Audio is embedded in the numeric answers when Number → pronunciation is enabled. Other directions remain optional. <button id="btnRecommendedCards" type="button">Use recommended numeric card choices</button></div><div id="summary" class="summary"></div></div>
+        <div class="cardChoiceGrid" data-nanpa-project hidden>
+          <label class="cardChoice"><input id="cardAbbrNumber" type="checkbox"><strong>Abbreviated cartouche → number</strong><span>Front: abbreviated cartouche.<br>Back: number, proper name and supporting media.</span></label>
+          <label class="cardChoice"><input id="cardNumberProper" type="checkbox"><strong>Number → proper name</strong><span>Front: decimal/source expression.<br>Back: relaxed proper name and cartouche.</span></label>
+          <label class="cardChoice"><input id="cardAudioNumber" type="checkbox"><strong>Audio → number</strong><span>Front: audio playback.<br>Back: number, proper name and cartouche.</span></label>
+          <label class="cardChoice"><input id="cardProperNumber" type="checkbox"><strong>Proper name → number</strong><span>Front: relaxed proper name.<br>Back: number and cartouche.</span></label>
+          <label class="cardChoice"><input id="numberToAbbreviated" type="checkbox"><strong>Number → abbreviated cartouche</strong><span>Write the abbreviated cartouche.</span></label>
+          <label class="cardChoice"><input id="numberToFull" type="checkbox"><strong>Number → full cartouche</strong><span>Write the full cartouche.</span></label>
+          <label class="cardChoice"><input id="numberToAudio" type="checkbox"><strong>Number → pronunciation</strong><span>Front: number. Back: proper name and playable pronunciation audio.</span></label>
+          <label class="cardChoice"><input id="strictToNumber" type="checkbox"><strong>Strict proper name → number</strong><span>Decode the strict proper name.</span></label>
+          <label class="cardChoice"><input id="hashToNumber" type="checkbox"><strong>Compact code → number</strong><span>Decode this compact code.</span></label>
+          <label class="cardChoice"><input id="numberToHash" type="checkbox"><strong>Number → compact code</strong><span>Write the compact code.</span></label>
+          <label class="cardChoice"><input id="visualRecognition" type="checkbox"><strong>Sitelen visual → meaning</strong><span>Applies to visual notes.</span></label>
+          <label class="cardChoice"><input id="visualProduction" type="checkbox"><strong>Meaning → sitelen visual</strong><span>Applies to visual notes.</span></label>
+          <label class="cardChoice"><input id="cardFullNumber" type="checkbox"><strong>Full cartouche → number</strong><span>Front: full cartouche.<br>Back: number, proper name and supporting media.</span></label>
+        </div>
+      </div>
+    </section>
+
+    <details data-nanpa-project hidden><summary>Custom Nanpa curriculum modules (optional)</summary><div class="detailsBody">
+    <p class="hint">The curriculum teaches preferred Nanpa format, abbreviated cartouches, dates and clock times, with brief hexadecimal and binary practice. Traditional recognition and typography are optional. Append to your own notes, or replace previously added curriculum notes (resets edits to those notes; manual notes are retained). Export project JSON first to retain a backup.</p>
+    <button id="btnCurriculum" type="button">Reload curriculum</button> <button id="btnAddModules" type="button" disabled>Append selected modules</button> <button id="btnReplaceCurriculum" type="button" disabled>Replace curriculum with selected modules</button>
+    <div id="curriculumModules"></div><p id="curriculumCoverage" class="hint"></p></div></details>
+  </section>
+</main>
+</div>
+</section>
+<footer class="statusbar">
+  <span id="statusText">Initialising.</span>
+    <div class="disclaimer">
+      <strong>Disclaimer:</strong> This tool is provided “as is”, with no claim, guarantee, or warranty that the output is correct,
+      complete, or suitable for any purpose. You are responsible for verifying results. Verify generated cards and media before relying on them.
+      <span class="tpLine">
+        sona: ilo ni li lon nasin “as is”. mi pana ala e wawa pona.
+        sina o lukin e ni: sitelen li pona anu seme.
+      </span>
+    </div>
+</footer>
+</div>
+
+<div id="editorOverlay" class="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+  <div class="modal">
+    <div class="modalHead"><strong id="editorTitle">Edit note</strong><button id="btnEditorClose" type="button" aria-label="Close">×</button></div>
+    <div class="modalBody">
+      <div class="field"><label for="editKind">Note type</label><select id="editKind"><option value="general">General question and answer</option><option value="numeric">Nanpa numeric expression</option><option value="visual">Sitelen visual (two directions)</option></select></div>
+      <div id="editLessonMedia" hidden><h3>Ordinary Toki Pona lesson media</h3><div id="editLessonMediaList"></div><p class="hint">Edit the text used to regenerate each attachment; clear a field to remove it.</p></div><div class="field" data-editor-specialised><label for="editSource">Numeric expression or visual source</label><input id="editSource" type="text"><div class="fieldHelp">This is the value used to generate the cartouche, proper name, audio and answer.</div></div>
+      <div class="wide fieldHelp" id="attachmentScope"></div>
+      <div class="field wide sideEditorGrid"><section id="frontAttachmentZone" class="attachmentZone cardSideEditor" aria-label="Front card editor">
+<h3>Front</h3><div class="field"><label for="editPrompt" id="editPromptLabel">Main text (question)</label><textarea id="editPrompt" rows="3"></textarea></div>
+<section class="tpSideFields" id="tpGenerator" aria-label="Front Latin Toki Pona">
+<div class="tpLabelRow"><label for="tpSource">Latin Toki Pona (for sitelen pona)</label><button id="tpUseSideText" type="button">Copy main text</button></div>
+<div class="tpFractions" role="group" aria-label="Insert fractional glyph scaling"><button type="button" data-tp-fraction="¼" aria-label="Insert ¼">¼</button><button type="button" data-tp-fraction="⅓" aria-label="Insert ⅓">⅓</button><button type="button" data-tp-fraction="½" aria-label="Insert ½">½</button><button type="button" data-tp-fraction="⅔" aria-label="Insert ⅔">⅔</button><button type="button" data-tp-fraction="¾" aria-label="Insert ¾">¾</button></div>
+<textarea id="tpSource" rows="3" maxlength="512" spellcheck="false" autocapitalize="none" placeholder="soweli · jan+pona · pi(toki pona) · [jan½ toki pona] · 125"></textarea>
+<label class="tpShowLatin"><input id="tpShowLatin" type="checkbox"> Show the Toki Pona latin text to the user</label>
+<div class="fieldHelp">Source for generated PNG and WAV. Retained for editing even when hidden on the study card.</div>
+<div class="attachmentActions"><button id="frontTpGenerate" type="button" class="primary">Generate Toki Pona media</button><button id="tpPreviewPng" type="button">Image only</button><button id="tpPreviewWav" type="button">Audio only</button></div>
+<div id="tpStatus" role="status" aria-live="polite" class="fieldHelp"></div><button id="tpCancelReplace" type="button" hidden>Cancel media replacement</button>
+<details><summary>Renderer vocabulary and syntax</summary><label for="tpWordSearch">Search renderer-supported words (not Common Sitelen tiers)</label><input id="tpWordSearch" type="search"><div class="attachmentActions"><select id="tpWordList" size="5" aria-label="Supported words"></select><button id="tpInsertWord" type="button">Insert selected word</button></div><div class="attachmentActions"><button type="button" data-tp-syntax="jan+pona">Compound +</button><button type="button" data-tp-syntax="jan-pona">Compound −</button><button type="button" data-tp-syntax="jan&amp;pona">Compound &amp;</button><button type="button" data-tp-syntax="[jan toki pona]">Cartouche</button><button type="button" data-tp-syntax="pi(toki pona)">Long pi</button><button type="button" data-tp-syntax="[jan½ pona⅔]">Fractions</button><button type="button" data-tp-syntax="[jan,, pona]">Tallies</button></div><div class="fieldHelp">Free input uses the shared renderer syntax. Font support varies. External image instructions are prohibited.</div></details><details id="tpRenderOptions"><summary>Render options</summary><div class="tpOptions"><label>Site font<select id="tpOpt_fontKey"></select></label><label>Literal quoted text font<select id="tpOpt_literalFont"><option value="system-ui">System font</option><option value="__active_text_family__">Sitelen font</option><option value="__active_cartouche_family__">Nanpa-linja-n</option></select></label><label>Font size (px)<input id="tpOpt_fontPx" type="number" min="24" max="120" step="1" value="64"></label><label>PNG raster scale<input id="tpOpt_scale" type="number" min="1" max="2" step="1" value="2"></label><label>Text color<input id="tpOpt_foreground" type="color" value="#000000"></label><label><input id="tpOpt_background" type="checkbox" checked> Enable background</label><label>Background color<input id="tpOpt_backgroundColor" type="color" value="#ffffff"></label><label><input id="tpOpt_halo" type="checkbox"> Enable halo</label><label>Halo color<input id="tpOpt_haloColor" type="color" value="#ffffff"></label><label>Halo width (0 = automatic)<input id="tpOpt_haloWidth" type="number" min="0" max="999" step="1" value="0"></label><label>Alignment<select id="tpOpt_align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Spacing preset<select id="tpOpt_spacing"><option value="default">Default</option><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></label><label><input id="tpOpt_abbreviated" type="checkbox"> Abbreviate numeric cartouches</label><label><input id="tpOpt_spacers" type="checkbox"> Show spacers in abbreviated cartouches</label><label><input id="tpOpt_nanpa" type="checkbox"> Nanpa format</label><label><input id="tpOpt_relaxed" type="checkbox"> Relaxed numeric names and pronunciation</label><label><input id="tpOpt_parseHeads" type="checkbox"> Parse header glyphs</label><label><input id="tpOpt_unknownHighlight" type="checkbox"> Highlight unknown output</label><label><input id="tpOpt_nnp" type="checkbox"> nasin nanpa pona formatting</label><label><input id="tpOpt_teTo" type="checkbox"> Interpret double quotes as te/to</label><label><input id="tpOpt_silenceTeTo" type="checkbox"> Silence te/to in audio</label><label><input id="tpOpt_soundUnknown" type="checkbox"> Sound out phonotactically valid unknown words</label><label><input id="tpOpt_breakStops" type="checkbox"> Break lines at sentence-ending full stops</label><label><input id="tpOpt_hex" type="checkbox"> Enable hexadecimal parsing</label><label><input id="tpOpt_binary" type="checkbox"> Enable binary parsing</label><label>Audio pace<select id="tpOpt_audioPace"><option value="fast">Fast</option><option value="normal" selected>Normal</option><option value="slow">Slow</option><option value="verySlow">Very slow</option><option value="legacy">Legacy speed multiplier</option></select></label><label id="tpLegacySpeed" hidden>Legacy audio speed<input id="tpOpt_audioSpeed" type="number" min="0.5" max="2" step="0.1" value="1"></label></div><button id="tpReset" type="button">Reset to defaults</button></details>
+</section>
+<section class="sideMedia" aria-label="Front media"><strong>Media</strong><div id="frontAttachmentCount" class="fieldHelp" aria-live="polite">0 of 8 attachments</div><div id="frontAttachmentList"></div>
+<div class="attachmentActions"><button type="button" id="frontimageButton">Add image (file)</button><button type="button" id="frontaudioButton">Add audio (file)</button></div>
+<input hidden type="file" id="frontimageInput" accept=".png,.jpg,.jpeg" multiple><input hidden type="file" id="frontaudioInput" accept=".wav,.mp3" multiple><div class="fieldHelp">Upload or drop PNG/JPEG and WAV/MP3 files.</div></section></section><section id="backAttachmentZone" class="attachmentZone cardSideEditor" aria-label="Back card editor">
+<h3>Back</h3><div class="field"><label for="editAnswer" id="editAnswerLabel">Main text (answer)</label><textarea id="editAnswer" rows="3"></textarea></div>
+<section class="tpSideFields" id="back_tpGenerator" aria-label="Back Latin Toki Pona">
+<div class="tpLabelRow"><label for="back_tpSource">Latin Toki Pona (for sitelen pona)</label><button id="back_tpUseSideText" type="button">Copy main text</button></div>
+<div class="tpFractions" role="group" aria-label="Insert fractional glyph scaling"><button type="button" data-tp-fraction="¼" aria-label="Insert ¼">¼</button><button type="button" data-tp-fraction="⅓" aria-label="Insert ⅓">⅓</button><button type="button" data-tp-fraction="½" aria-label="Insert ½">½</button><button type="button" data-tp-fraction="⅔" aria-label="Insert ⅔">⅔</button><button type="button" data-tp-fraction="¾" aria-label="Insert ¾">¾</button></div>
+<textarea id="back_tpSource" rows="3" maxlength="512" spellcheck="false" autocapitalize="none" placeholder="soweli · jan+pona · pi(toki pona) · [jan½ toki pona] · 125"></textarea>
+<label class="tpShowLatin"><input id="back_tpShowLatin" type="checkbox"> Show the Toki Pona latin text to the user</label>
+<div class="fieldHelp">Source for generated PNG and WAV. Retained for editing even when hidden on the study card.</div>
+<div class="attachmentActions"><button id="backTpGenerate" type="button" class="primary">Generate Toki Pona media</button><button id="back_tpPreviewPng" type="button">Image only</button><button id="back_tpPreviewWav" type="button">Audio only</button></div>
+<div id="back_tpStatus" role="status" aria-live="polite" class="fieldHelp"></div><button id="back_tpCancelReplace" type="button" hidden>Cancel media replacement</button>
+<details><summary>Renderer vocabulary and syntax</summary><label for="back_tpWordSearch">Search renderer-supported words (not Common Sitelen tiers)</label><input id="back_tpWordSearch" type="search"><div class="attachmentActions"><select id="back_tpWordList" size="5" aria-label="Supported words"></select><button id="back_tpInsertWord" type="button">Insert selected word</button></div><div class="attachmentActions"><button type="button" data-tp-syntax="jan+pona">Compound +</button><button type="button" data-tp-syntax="jan-pona">Compound −</button><button type="button" data-tp-syntax="jan&amp;pona">Compound &amp;</button><button type="button" data-tp-syntax="[jan toki pona]">Cartouche</button><button type="button" data-tp-syntax="pi(toki pona)">Long pi</button><button type="button" data-tp-syntax="[jan½ pona⅔]">Fractions</button><button type="button" data-tp-syntax="[jan,, pona]">Tallies</button></div><div class="fieldHelp">Free input uses the shared renderer syntax. Font support varies. External image instructions are prohibited.</div></details><details id="back_tpRenderOptions"><summary>Render options</summary><div class="tpOptions"><label>Site font<select id="back_tpOpt_fontKey"></select></label><label>Literal quoted text font<select id="back_tpOpt_literalFont"><option value="system-ui">System font</option><option value="__active_text_family__">Sitelen font</option><option value="__active_cartouche_family__">Nanpa-linja-n</option></select></label><label>Font size (px)<input id="back_tpOpt_fontPx" type="number" min="24" max="120" step="1" value="64"></label><label>PNG raster scale<input id="back_tpOpt_scale" type="number" min="1" max="2" step="1" value="2"></label><label>Text color<input id="back_tpOpt_foreground" type="color" value="#000000"></label><label><input id="back_tpOpt_background" type="checkbox" checked> Enable background</label><label>Background color<input id="back_tpOpt_backgroundColor" type="color" value="#ffffff"></label><label><input id="back_tpOpt_halo" type="checkbox"> Enable halo</label><label>Halo color<input id="back_tpOpt_haloColor" type="color" value="#ffffff"></label><label>Halo width (0 = automatic)<input id="back_tpOpt_haloWidth" type="number" min="0" max="999" step="1" value="0"></label><label>Alignment<select id="back_tpOpt_align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Spacing preset<select id="back_tpOpt_spacing"><option value="default">Default</option><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></label><label><input id="back_tpOpt_abbreviated" type="checkbox"> Abbreviate numeric cartouches</label><label><input id="back_tpOpt_spacers" type="checkbox"> Show spacers in abbreviated cartouches</label><label><input id="back_tpOpt_nanpa" type="checkbox"> Nanpa format</label><label><input id="back_tpOpt_relaxed" type="checkbox"> Relaxed numeric names and pronunciation</label><label><input id="back_tpOpt_parseHeads" type="checkbox"> Parse header glyphs</label><label><input id="back_tpOpt_unknownHighlight" type="checkbox"> Highlight unknown output</label><label><input id="back_tpOpt_nnp" type="checkbox"> nasin nanpa pona formatting</label><label><input id="back_tpOpt_teTo" type="checkbox"> Interpret double quotes as te/to</label><label><input id="back_tpOpt_silenceTeTo" type="checkbox"> Silence te/to in audio</label><label><input id="back_tpOpt_soundUnknown" type="checkbox"> Sound out phonotactically valid unknown words</label><label><input id="back_tpOpt_breakStops" type="checkbox"> Break lines at sentence-ending full stops</label><label><input id="back_tpOpt_hex" type="checkbox"> Enable hexadecimal parsing</label><label><input id="back_tpOpt_binary" type="checkbox"> Enable binary parsing</label><label>Audio pace<select id="back_tpOpt_audioPace"><option value="fast">Fast</option><option value="normal" selected>Normal</option><option value="slow">Slow</option><option value="verySlow">Very slow</option><option value="legacy">Legacy speed multiplier</option></select></label><label id="back_tpLegacySpeed" hidden>Legacy audio speed<input id="back_tpOpt_audioSpeed" type="number" min="0.5" max="2" step="0.1" value="1"></label></div><button id="back_tpReset" type="button">Reset to defaults</button></details>
+</section>
+<section class="sideMedia" aria-label="Back media"><strong>Media</strong><div id="backAttachmentCount" class="fieldHelp" aria-live="polite">0 of 8 attachments</div><div id="backAttachmentList"></div>
+<div class="attachmentActions"><button type="button" id="backimageButton">Add image (file)</button><button type="button" id="backaudioButton">Add audio (file)</button></div>
+<input hidden type="file" id="backimageInput" accept=".png,.jpg,.jpeg" multiple><input hidden type="file" id="backaudioInput" accept=".wav,.mp3" multiple><div class="fieldHelp">Upload or drop PNG/JPEG and WAV/MP3 files.</div></section></section></div>
+      <div class="field"><label for="editCategory">Category</label><input id="editCategory" type="text"><div class="fieldHelp">Used for organisation and added as an Anki tag.</div></div>
+      <div class="field wide" id="generalCardDirections"><strong>Card directions</strong><label><input id="editForwardCard" type="checkbox" checked> Front → Back</label><label><input id="editReverseCard" type="checkbox"> Back → Front</label></div>
+      <div class="field wide" data-editor-numeric><label for="editAnswerValue">Numeric meaning override (e.g. 125 for #~WTL)</label><input id="editAnswerValue" type="text"></div>
+      <div class="field wide" data-editor-specialised><label><input id="editNanpaFormat" type="checkbox"> Use explicit Nanpa / contextual-head format for this note</label></div>
+      <div class="field wide" data-editor-numeric><label for="editAllowedTypes">Restrict numeric card directions (optional)</label><select id="editAllowedTypes" multiple size="5"></select><div class="fieldHelp">No selection means all globally enabled directions. On desktop, use Ctrl/Cmd-click; on touch devices, use the selection control.</div></div>
+      <div class="field wide" data-editor-numeric><label for="editProper">Relaxed proper name override</label><input id="editProper" type="text"><div class="fieldHelp">Leave blank to use the proper name generated from the source expression.</div></div>
+      <section class="cardWording" data-editor-numeric>
+        <h3>Card wording</h3>
+        <div class="fieldHelp">Choose one enabled card direction, then edit its wording. The source expression still controls the generated number, cartouche, proper name and audio. Blank wording fields use the built-in default shown beneath each field. Plain text only.</div>
+        <div class="cardWordingGrid">
+          <div class="field"><label for="editCardType">Card direction</label><select id="editCardType"></select></div>
+          <div class="field"><label for="editFrontPrompt">Front instruction</label><textarea id="editFrontPrompt" rows="2"></textarea><div id="editFrontDefault" class="fieldHelp"></div></div>
+          <div></div>
+          <div class="field answerField"><label for="editBackAnswer">Main answer text shown after Show answer</label><textarea id="editBackAnswer" rows="3"></textarea><div id="editBackDefault" class="fieldHelp"></div></div>
+        </div>
+      </section>
+      <div class="field wide"><label for="editExtra">Additional explanation shown on the card back</label><textarea id="editExtra" rows="3"></textarea></div>
+      <div class="field wide" data-editor-specialised><label for="editContext">Context shown on applicable card backs</label><textarea id="editContext" rows="2"></textarea></div>
+      <div class="field wide"><label for="editTags">Additional Anki tags</label><input id="editTags" type="text"><div class="fieldHelp">Separate tags with spaces, commas or semicolons.</div></div>
+    </div>
+    <div class="modalFoot"><button id="btnEditorLibrary" class="libraryOnly" type="button">My decks</button><button id="btnEditorCancel" type="button">Cancel</button><span id="editorSecurityError" role="alert" class="hint"></span><button id="btnEditorSave" class="primary" type="button">Save note</button></div>
+  </div>
+</div>
+
+<script type="module" src="./js/anki-study.js?v=92"></script>
+<script type="module" src="./js/anki-deck-builder.js?v=92"></script>
+</body>
+</html>

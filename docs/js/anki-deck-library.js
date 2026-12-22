@@ -1,0 +1,296 @@
+import {convertedCardId} from './anki-identity.js?v=92';
+import {APPLICATION_URL,storedProvenance} from './anki-provenance.js?v=92';
+import {MAX_BLOCKS,rawBlock,tpBlock,inflateCardBlocks,appendBlock,attachmentCount,replaceBlockMedia,removeBlockToken,serializeCardBlocks,visibleBlocks,moveCardBlock,removeCardBlock,groupableBlock,groupCardBlocks,addBlockText} from './anki-card-blocks.js?v=3';
+/* Deck library: persistent identity and restricted-card editing. */
+import {listDecks,saveBuiltDeck,readLibraryDeck,renameLibraryDeck,deleteLibraryDeck,duplicateLibraryDeck,saveLibraryCards,reorderLibraryCards,deckSnapshot,exportHistory,readLibraryBackup,saveRestoredBackup} from './anki-study-storage.js?v=92';
+import {validTokens,tokenText,tokensHtml,tokenMedia,contentful} from './anki-study-data.js';
+import {parseGeneratedCardHtml,buildAnkiPackage} from './anki-package-exporter.js?v=92';
+import {validateMedia} from './anki-interchange-media.js?v=4';
+import {buildStudyZip,loadInterchangeManifest,validateExportedApkg} from './anki-interchange.js?v=92';
+import {buildEditableBackup,prepareEditableBackup} from './anki-deck-backup.js?v=92';
+import {downloadBlob} from './simple-zip.js';
+import {setView,showStudyDeck,openLibraryImport,renderSide,rememberWorkspace} from './anki-study.js?v=92';
+const $=id=>document.getElementById(id), builder=()=>import('./anki-deck-builder.js?v=92');
+let decks=[],wired=false,working=false,browsed=null,index=0,draft=null,draftAssets=null,adding=false,urls=new Set(),exportTarget=null,importFromLibrary=false;
+let listPage=0; const LIST_PAGE=80;
+let tpDraft=null, tpPanels=null,tpEditing=null, tpBusy=false;
+const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+const report=m=>{$('libraryStatus').textContent=m;};
+function button(label,fn,primary=false){const b=make('button',label);b.type='button';if(primary)b.className='primary';b.addEventListener('click',()=>void run(fn));return b;}
+async function run(fn){if(working)return;working=true;try{await fn();}catch(e){const m=e.message||String(e);report(m);$('libraryCardStatus').textContent=m;$('libraryNewStatus').textContent=m;$('libraryExportStatus').textContent=m;if(document.body.dataset.view==='builder')$('libraryEditorStatus').textContent=m;if(document.body.dataset.view==='study')$('studyStatus').textContent=m;}finally{working=false;}}
+const SHOW_HIDDEN_KEY='tp_nln_show_hidden_decks';
+function loadShowHidden(){try{return localStorage.getItem(SHOW_HIDDEN_KEY)!=='false';}catch{return true;}}
+function saveShowHidden(value){try{localStorage.setItem(SHOW_HIDDEN_KEY,String(value));}catch{}}
+function hiddenIds(){try{return new Set(JSON.parse(localStorage.getItem('tp_nln_hidden_decks')||'[]'));}catch{return new Set();}}
+function changeHidden(id,hide){const s=hiddenIds();hide?s.add(id):s.delete(id);localStorage.setItem('tp_nln_hidden_decks',JSON.stringify([...s]));}
+function release(){for(const url of urls)URL.revokeObjectURL(url);urls.clear();}
+export async function leaveWorkspace(){if(draft)throw Error('Save or cancel the open card first.');if(document.body.dataset.view==='builder')await (await builder()).leaveLibraryProject();release();browsed=null;}
+export async function showLibrary(){await leaveWorkspace();setView('library');await refresh();}
+async function refresh(){decks=await listDecks();await renderList();$('libraryBundleStatus').textContent=$('studyBundleStatus').textContent;report(`${decks.length} saved deck${decks.length===1?'':'s'}.`);}
+async function openNative(id){await (await builder()).openLibraryProject(id);setView('builder');rememberWorkspace('builder',id);}
+async function openDeck(id){const d=decks.find(d=>d.id===id)||(await listDecks()).find(d=>d.id===id);if(!d)throw Error('Deck not found.');await leaveWorkspace();if(d.editableProject&&!d.bundle)await openNative(id);else await openCards(id);}
+async function study(id){await leaveWorkspace();await showStudyDeck(id);}
+async function renderList(){const host=$('libraryList'),query=$('librarySearch').value.toLowerCase(),hidden=hiddenIds(),showHidden=$('libraryShowHidden').checked;host.replaceChildren();let visible=0;for(const d of decks){if((hidden.has(d.id)&&!showHidden)||!d.name.toLowerCase().includes(query))continue;visible++;const entry=make('article');entry.className='libraryEntry';entry.dataset.deckId=d.id;entry.append(make('h3',d.name),make('p',`${d.bundle?'Bundled · protected':d.editableProject?'Editable deck':'Imported / saved deck'} · ${d.cardCount} card${d.cardCount===1?'':'s'}${hidden.has(d.id)?' · Hidden':''}`));const counts=make('p','');counts.className='hint';entry.append(counts);void deckSnapshot(d.id).then(({queue})=>{counts.textContent=`New available ${queue.counts.new} · Learning ${queue.counts.learning} · Due ${queue.counts.review}`;}).catch(e=>{counts.textContent=e.message;});const actions=make('div');actions.className='libraryActions';const studyBtn=button('Study',()=>study(d.id),true);studyBtn.disabled=!d.cardCount;actions.append(studyBtn,button(d.bundle?'Browse cards':'Edit deck',()=>openDeck(d.id)),button('Export',()=>openExport(d.id)));entry.append(actions);const details=make('details');details.append(make('summary','More actions'));const more=make('div');more.className='libraryActions';more.append(button(d.bundle?'Make editable copy':'Duplicate',async()=>{const name=prompt('Name for the independent copy',d.name+' (copy)');if(!name?.trim())return;const r=await duplicateLibraryDeck(d,name.trim());await refresh();report(`Created ${name}. Study progress starts fresh.`);await openDeck(r.id);}));if(!d.bundle){more.append(button('Rename',async()=>{const name=prompt('New deck name',d.name);if(name?.trim()){await renameLibraryDeck(d,name);await refresh();}}),button('Delete deck',async()=>{if(confirm(`Permanently delete “${d.name}”, its cards, media and review history?`)){await deleteLibraryDeck(d);await refresh();}}));}more.append(button(hidden.has(d.id)?'Unhide':'Hide',async()=>{changeHidden(d.id,!hidden.has(d.id));await renderList();}),button('Reset study progress',async()=>{if(confirm(`Reset all review progress and history for “${d.name}”? Cards and media are retained.`)){await deleteLibraryDeck(d,{reset:true});await refresh();}}));details.append(more);entry.append(details);host.append(entry);}if(!visible)host.append(make('p',decks.length?'No matching visible decks.':'No decks yet. Create a deck or import one.'));}
+export async function importCompleted(saved){importFromLibrary=false;setView('library');await refresh();if(Array.isArray(saved)){const host=$('libraryResult');host.hidden=false;host.replaceChildren(make('strong',`${saved.length} decks imported — ${saved.reduce((n,d)=>n+d.count,0)} cards.`));for(const item of saved){const d=decks.find(d=>d.id===item.id),row=make('div');row.className='libraryActions';row.append(make('span',`${d?.name||'Deck'} (${item.count})`),button('Study',()=>study(item.id),true),button('Edit deck',()=>openDeck(item.id)));host.append(row);}host.append(button('Dismiss',()=>{host.hidden=true;}));return;}const d=decks.find(d=>d.id===saved.id);const host=$('libraryResult');host.hidden=false;host.replaceChildren(make('strong',`${d?.name||'Deck'} saved — ${saved.count} cards.`));const a=make('div');a.className='libraryActions';a.append(button('Study deck',()=>study(saved.id),true),button('Edit deck',()=>openDeck(saved.id)),button('Dismiss',()=>{host.hidden=true;}));host.append(a);}
+function cardTokens(c,side){return validTokens(c[side+'Tokens']||parseGeneratedCardHtml(c[side]));}
+async function openCards(id){browsed=await readLibraryDeck(id);index=0;draft=null;listPage=0;$('libraryCardSearch').value='';$('libraryGoNumber').value='';$('libraryCardWorkspace').dataset.cardView='list';setView('cards');rememberWorkspace('cards',id);showCard();}
+function cardLabel(c,side){const tokens=cardTokens(c,side);return tokenText(tokens).trim()|| (tokenMedia(tokens).length?'Media only':'(empty)');}
+const CARD_ICON_PATHS={edit:'M4 20l4-1 12-12-4-4L4 15z M13 6l4 4',delete:'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',copy:'M8 8h12v13H8z M16 8V3H3v13h5',up:'M12 20V4 M6 10l6-6 6 6',down:'M12 4v16 M6 14l6 6 6-6',position:'M9 5h.01 M15 5h.01 M9 12h.01 M15 12h.01 M9 19h.01 M15 19h.01'};
+function cardActionIcon(kind,label,fn){const b=button('',fn);b.className='libraryCardAction';b.dataset.action=kind;b.title=label;b.setAttribute('aria-label',label);const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'16',height:'16',fill:'none',stroke:'currentColor','stroke-width':kind==='position'?'3':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(k,v);const path=document.createElementNS(ns,'path');path.setAttribute('d',CARD_ICON_PATHS[kind]);svg.append(path);b.append(svg);return b;}
+let draggingCard=null;
+function canReorder(){return !!browsed&&!draft&&!browsed.deck.bundle&&!browsed.deck.projectSnapshot&&!$('libraryCardSearch').value.trim();}
+async function moveSavedCard(id,to){
+  if(!canReorder())return;
+  const {deck}=browsed,ids=deck.cards.map(c=>c.id),from=ids.indexOf(id);
+  if(from<0||!Number.isInteger(to)||to<0||to>=ids.length||from===to)return;
+  ids.splice(from,1);ids.splice(to,0,id);
+  await reorderLibraryCards(deck,ids);browsed=await readLibraryDeck(deck.id);index=browsed.deck.cards.findIndex(c=>c.id===id);
+  $('libraryCardWorkspace').dataset.cardView='list';showCard();$('libraryCardStatus').textContent=`Card moved to position ${index+1}. Study progress unchanged.`;
+  $('libraryCardList').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+}
+async function duplicateSavedCard(id){
+  if(!browsed||draft||browsed.deck.bundle||browsed.deck.projectSnapshot)return;
+  const {deck,assets}=browsed,from=deck.cards.findIndex(c=>c.id===id);if(from<0)return;
+  const cards=deck.cards.map(c=>({...c,frontTokens:cardTokens(c,'front'),backTokens:cardTokens(c,'back')}));
+  const copy=structuredClone(cards[from]);copy.provenance=storedProvenance(cards[from],deck);const sid=JSON.stringify(['note',crypto.randomUUID()]);
+  copy.siblingId=sid;copy.logicalId=JSON.stringify([sid,copy.type]);delete copy.id;delete copy.sourceCardId;delete copy.sourceNoteId;delete copy.ankiIdentity;delete copy.modifiedAt;delete copy.legacyAnkiIdentity;delete copy.packageTemplate;delete copy.packageTemplateName;delete copy.packageDeck;
+  cards.splice(from+1,0,copy);
+  await saveLibraryCards(deck,cards,assets);browsed=await readLibraryDeck(deck.id);index=browsed.deck.cards.findIndex(c=>c.logicalId===copy.logicalId);
+  $('libraryCardSearch').value='';$('libraryCardWorkspace').dataset.cardView='list';showCard();await editCard(false);
+  $('libraryCardStatus').textContent='Independent copy created after the original. Editing the duplicate; study progress starts fresh.';
+}
+function clearDropMarks(){for(const r of $('libraryCardList').querySelectorAll('.dropBefore,.dropAfter'))r.classList.remove('dropBefore','dropAfter');}
+function wireCardDrag(row,handle,cardId){
+  handle.draggable=true;
+  handle.addEventListener('dragstart',e=>{if(working||!canReorder()){e.preventDefault();return;}draggingCard={id:cardId,revision:browsed.deck.revision};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',cardId);e.dataTransfer.setDragImage(row,12,12);});
+  handle.addEventListener('dragend',()=>{draggingCard=null;clearDropMarks();});
+  const acceptable=()=>draggingCard&&canReorder()&&draggingCard.revision===browsed.deck.revision&&draggingCard.id!==cardId;
+  const before=e=>e.clientY<row.getBoundingClientRect().top+row.getBoundingClientRect().height/2;
+  row.addEventListener('dragover',e=>{if(!acceptable())return;e.preventDefault();e.dataTransfer.dropEffect='move';clearDropMarks();row.classList.add(before(e)?'dropBefore':'dropAfter');});
+  row.addEventListener('dragleave',e=>{if(!row.contains(e.relatedTarget))row.classList.remove('dropBefore','dropAfter');});
+  row.addEventListener('drop',e=>{if(!acceptable())return;e.preventDefault();const {id}=draggingCard;draggingCard=null;clearDropMarks();const ids=browsed.deck.cards.map(c=>c.id),from=ids.indexOf(id),target=ids.indexOf(cardId);const to=target+(before(e)?0:1)-(from<target?1:0);void run(()=>moveSavedCard(id,to));});
+}
+function renderCardList({follow=false}={}){
+  const cards=browsed.deck.cards,query=$('libraryCardSearch').value.trim().toLowerCase(),host=$('libraryCardList'),matches=[];
+  for(let i=0;i<cards.length;i++){const c=cards[i],f=cardLabel(c,'front'),b=cardLabel(c,'back');if(!query||`${f} ${b}`.toLowerCase().includes(query))matches.push({i,f,b});}
+  if(follow){const selected=matches.findIndex(m=>m.i===index);if(selected>=0)listPage=Math.floor(selected/LIST_PAGE);}
+  listPage=Math.max(0,Math.min(listPage,Math.max(0,Math.ceil(matches.length/LIST_PAGE)-1)));const first=listPage*LIST_PAGE,end=Math.min(first+LIST_PAGE,matches.length);
+  $('libraryCardMatches').textContent=matches.length?`${first+1}–${end} of ${matches.length} cards`:'No matching cards';$('libraryListPrev').disabled=$('libraryListFirst').disabled=listPage===0;$('libraryListNext').disabled=$('libraryListLast').disabled=end>=matches.length;
+  $('libraryListPage').textContent=`Page ${matches.length?listPage+1:0} of ${Math.ceil(matches.length/LIST_PAGE)}`;
+  $('libraryGoNumber').max=cards.length;$('libraryGoNumber').placeholder=cards.length?`1–${cards.length}`:'—';$('libraryGoNumber').disabled=$('libraryGoButton').disabled=!cards.length;
+  $('libraryReorderHint').hidden=!(query&&!browsed.deck.bundle);host.replaceChildren();draggingCard=null;
+  for(const m of matches.slice(first,end)){
+    const c=cards[m.i],b=button('',()=>{index=m.i;$('libraryCardWorkspace').dataset.cardView='preview';showCard();if(matchMedia('(max-width:900px)').matches)$('libraryPreviewPane').scrollIntoView({block:'start'});});
+    b.dataset.cardIndex=String(m.i);b.setAttribute('aria-current',String(m.i===index));b.append(make('strong',`${m.i+1}. ${m.f.slice(0,240)}`),make('span',m.b.slice(0,240)));b.classList.add('libraryCardSelect');
+    const row=make('div');row.className='libraryCardRow';row.append(b);
+    if(!browsed.deck.bundle){
+      const actions=make('div');actions.className='libraryCardRowActions';const enabled=canReorder();
+      const position=cardActionIcon('position',`Move card ${m.i+1} to position`,async()=>{if(!canReorder())return;const value=prompt(`Move card ${m.i+1} to position (1–${cards.length})`,String(m.i+1));if(value===null)return;const n=Number(value.trim());if(!/^\d+$/.test(value.trim())||!Number.isInteger(n)||n<1||n>cards.length)throw Error('Enter a valid card position.');await moveSavedCard(c.id,n-1);});
+      const up=cardActionIcon('up',`Move card ${m.i+1} up`,()=>moveSavedCard(c.id,m.i-1)),down=cardActionIcon('down',`Move card ${m.i+1} down`,()=>moveSavedCard(c.id,m.i+1));
+      position.disabled=!enabled||cards.length<2;up.disabled=!enabled||m.i===0;down.disabled=!enabled||m.i===cards.length-1;
+      if(enabled&&cards.length>1){position.title+=' (or drag)';wireCardDrag(row,position,c.id);}
+      actions.append(position,up,down,cardActionIcon('edit',`Edit card ${m.i+1}`,async()=>{index=m.i;await editCard(false);}),cardActionIcon('copy',`Duplicate card ${m.i+1}`,()=>duplicateSavedCard(c.id)),cardActionIcon('delete',`Delete card ${m.i+1}`,async()=>{const previous=index;index=m.i;try{if(!await commitCard(true,{keepList:true}))index=previous;}catch(e){index=previous;throw e;}}));row.append(actions);
+    }host.append(row);
+  }if(!matches.length)host.append(make('p',cards.length?'No matching cards.':'No cards yet. Choose Add card.'));
+}
+function swapDraftSides(){
+  if(!draft||tpBusy)return;
+  [draft.front,draft.back]=[draft.back,draft.front];[tpDraft.front,tpDraft.back]=[tpDraft.back,tpDraft.front];
+  // Generator panels travel with their block objects, including pending source,
+  // options and event handlers. The underlying block arrays are moved as units.
+  [tpPanels.grouping.front,tpPanels.grouping.back]=[tpPanels.grouping.back,tpPanels.grouping.front];renderDraft();
+}
+function renderCardProvenance(c,deck){const host=$('libraryCardProvenance');if(!host)return;host.replaceChildren(make('summary','Source and attribution'));host.open=false;host.hidden=!c;if(!c)return;const p=storedProvenance(c,deck);const dl=make('dl');for(const [label,value] of [['Origin',p.origin||'Not specified'],['Exported via',p.exportedVia],['Author',p.author],['Source',p.source],['Licence',p.licence],['Copyright',p.copyright],['Attribution',p.attribution],['Original deck',p.sourceDeck],['Deck description',p.description],['Original note GUID',p.noteGuid],['Original note type',p.noteType],['Original card template',p.cardTemplate],['Previous exporters',p.exportHistory?.join('\n')],['Tags',c.tags]])if(value){dl.append(make('dt',label),make('dd',value));}if(p.fields?.length){const extra=make('details');extra.append(make('summary','Additional original fields'));const original=make('dl');for(const f of p.fields)original.append(make('dt',f.name),make('dd',f.value));extra.append(original);host.append(dl,extra);}else host.append(dl);}
+function showCard(){release();$('libraryCardWorkspace').hidden=false;$('libraryCardIndex').disabled=false;renderCardList({follow:true});$('libraryCardFields').replaceChildren();const {deck,assets}=browsed,c=deck.cards[index];renderCardProvenance(c,deck);$('libraryCardTitle').textContent=deck.name;$('libraryCardStatus').textContent=deck.bundle?'Protected bundled deck — make an editable copy to change cards.':'Saved card layout and media.';$('libraryCardTotal').textContent=`of ${deck.cards.length}`;$('libraryCardIndex').max=Math.max(1,deck.cards.length);$('libraryCardIndex').value=index+1;$('libraryCardPrev').disabled=index===0;$('libraryCardNext').disabled=index>=deck.cards.length-1;$('libraryCardEdit').disabled=!c;$('libraryCardDelete').disabled=!c;for(const id of ['libraryCardAdd','libraryCardAddBottom'])$(id).disabled=!!deck.bundle;for(const id of ['libraryCardAdd','libraryCardAddBottom','libraryCardEdit','libraryCardDelete'])$(id).hidden=!!deck.bundle;$('libraryCardPreview').hidden=false;$('libraryCardEditArea').hidden=true;$('libraryCardFront').replaceChildren();$('libraryCardAnswer').replaceChildren();if(c){const map=new Map(assets.map(a=>[a.filename,a.blob]));renderSide($('libraryCardFront'),c.front,map,c.frontTokens,urls);renderSide($('libraryCardAnswer'),c.back,map,c.backTokens,urls);}else $('libraryCardFront').textContent='No cards yet.';}
+async function editCard(isNew){
+  if(browsed.deck.bundle)return;
+  const mod=await builder(),c=browsed.deck.cards[index];adding=isNew;
+  $('libraryCardStatus').textContent=isNew?'Adding a new card.':'Editing card '+(index+1)+'.';
+  draft={front:isNew?[]:cardTokens(c,'front'),back:isNew?[]:cardTokens(c,'back')};
+  draftAssets=new Map(browsed.assets.map(a=>[a.filename,a.blob]));
+  tpDraft=Object.fromEntries(['front','back'].map(side=>[side,inflateCardBlocks(draft[side],isNew?null:c?.tpEditor?.[side])]));
+  tpPanels={mod,serial:0,grouping:{front:null,back:null}};tpEditing=null;renderDraft(mod);$('libraryCardEditArea').scrollIntoView({block:'start'});
+}
+let tpDisabledControls=[];
+function setTpBusy(value){
+  tpBusy=value;
+  if(value){tpDisabledControls=[...$('libraryCardEditArea').querySelectorAll('button,input,textarea,select')].map(e=>[e,e.disabled]);for(const [e] of tpDisabledControls)e.disabled=true;}
+  else{for(const [e,disabled] of tpDisabledControls)e.disabled=disabled;tpDisabledControls=[];}
+}
+// Confirm destructive draft changes before mutating any block or attachment.
+function requestBlockRemoval(title,message,label){
+  const dialog=$('libraryRemoveDialog'),cancel=$('libraryRemoveCancel');
+  $('libraryRemoveTitle').textContent=title;
+  $('libraryRemoveMessage').textContent=message;
+  $('libraryRemoveConfirm').textContent=label;
+  dialog.returnValue='cancel';
+  return new Promise((resolve,reject)=>{
+    const onCancel=e=>{e.preventDefault();dialog.close('cancel');};
+    const cleanup=()=>{dialog.removeEventListener('cancel',onCancel);dialog.removeEventListener('close',onClose);};
+    const onClose=()=>{cleanup();resolve(dialog.returnValue==='remove');};
+    dialog.addEventListener('cancel',onCancel);dialog.addEventListener('close',onClose);
+    try{dialog.showModal();cancel.focus();}catch(e){cleanup();reject(e);}
+  });
+}
+function removalButton(label,action,{whole=false,component=''}={}){
+  const b=button(label,async()=>{
+    const current=draft;
+    if(!current||tpBusy)return;
+    const message=whole?'This removes the entire selected block, including its associated text, images and audio.':`This removes only the selected ${component}, leaving the other contents of the block unchanged.`;
+    if(await requestBlockRemoval(whole?'Remove block?':`Remove ${component}?`,message,whole?'Remove block':`Remove ${component}`)){
+      if(draft===current&&!tpBusy)action();
+    }
+  });
+  b.classList.add('libraryRemoveAction');return b;
+}
+function blockActions(item,blocks,b,i){
+  const actions=make('div');actions.className='libraryBlockActions';
+  const visible=visibleBlocks(blocks);
+  for(const [delta,label] of [[-1,'Move up'],[1,'Move down']]){
+    const move=button(label,()=>{if(moveCardBlock(blocks,b,delta))renderDraft();});
+    move.disabled=i+delta<0||i+delta>=visible.length;actions.append(move);
+  }
+  actions.append(removalButton('Remove block',()=>{removeCardBlock(blocks,b);renderDraft();},{whole:true}));item.append(actions);
+}
+function mountBlockMedia(item,b,t,remove){
+  const preview=make('div');preview.className='libraryToken';const generated=b.kind==='tp'&&b.generated.has(t),name=t.kind==='image'?'image':'audio';
+  const label=make('span',`${generated?'Generated ':b.kind==='tp'?'Existing ':''}${name}`);label.className='attachmentName';
+  const body=make('div');renderSide(body,'',draftAssets,[t],urls);preview.append(label,body,removalButton(b.kind==='tp'?'Remove '+name:'Remove',remove,{component:name,whole:b.kind!=='tp'}));item.append(preview);
+}
+function renderDraft(mod=tpPanels?.mod){
+  release();$('libraryCardWorkspace').hidden=true;$('libraryCardPreview').hidden=true;$('libraryCardEditArea').hidden=false;
+  const host=$('libraryCardFields');host.replaceChildren();if(mod)tpPanels.mod=mod;
+  for(const id of ['libraryCardPrev','libraryCardNext','libraryCardIndex','libraryCardAdd','libraryCardAddBottom','libraryCardEdit','libraryCardDelete'])$(id).disabled=true;
+  for(const side of ['front','back']){
+    const sec=make('section');sec.className='cardSideEditor';sec.append(make('h3',side==='front'?'Front — Question':'Back — Answer'));host.append(sec);
+    const blocks=tpDraft[side];const count=make('p',`${attachmentCount(blocks)} attachments · additions limited to 8 per side · up to ${MAX_BLOCKS} layout blocks/tokens`);count.className='fieldHelp';sec.append(count);
+    const visible=visibleBlocks(blocks),grouping=tpPanels.grouping[side];
+    if(!visible.length)sec.append(make('p','No content yet. Add a block below.'));
+    let advanced;
+    if(visible.some(groupableBlock)){
+      advanced=make('details');advanced.className='libraryAdvancedEditing';advanced.open=!!grouping;advanced.append(make('summary','Advanced editing'));
+      const groupingBar=make('div');groupingBar.className='libraryActions libraryGroupControls';
+      if(!grouping){groupingBar.append(button('Group existing blocks',()=>{tpPanels.grouping[side]=new Set();renderDraft();}));}
+      else{
+        for(const b of grouping)if(!visible.includes(b))grouping.delete(b);
+        const help=make('p','Select adjacent text and media (or an existing Toki Pona block and media) to keep them together. A selected text becomes the Latin source. No media is regenerated.');help.className='fieldHelp';advanced.append(help);
+        groupingBar.append(button('Create Toki Pona block from selection',()=>{
+          groupCardBlocks(blocks,grouping,{validateSource:mod.validateLibraryTpSource});tpPanels.grouping[side]=null;renderDraft();
+        },true),button('Cancel grouping',()=>{tpPanels.grouping[side]=null;renderDraft();}));
+      }
+      advanced.append(groupingBar);
+    }
+    visible.forEach((b,i)=>{
+      const item=make('section');item.className='libraryContentBlock';item.dataset.blockKind=b.kind==='tp'?'tp':b.tokens[0].kind;sec.append(item);
+      const t=b.tokens[0],label=b.kind==='tp'?'Toki Pona':t.kind==='text'?'Text':t.kind==='br'?'Line break':t.kind==='image'?'Image':'Audio';
+      item.append(make('strong',`${i+1}. ${label}`));blockActions(item,blocks,b,i);
+      if(grouping&&groupableBlock(b)){
+        const label=make('label'),check=make('input');check.type='checkbox';check.checked=grouping.has(b);check.setAttribute('aria-label',`Select ${side} block ${i+1} for grouping`);check.addEventListener('change',()=>{if(check.checked)grouping.add(b);else grouping.delete(b);});label.append(check,document.createTextNode(' Select for Toki Pona block'));item.append(label);
+      }
+      if(b.kind==='tp'){
+        for(const [n,t] of b.tokens.filter(t=>t.kind==='text'&&t!==b.latin).entries()){
+          const label=make('label','Text '+(n+1)+' in this block'),field=make('textarea');field.value=t.text;field.setAttribute('aria-label',`${side} group ${i+1} text ${n+1}`);field.addEventListener('input',()=>{t.text=field.value;});label.append(field);item.append(label,removalButton('Remove text '+(n+1),()=>{removeBlockToken(b,t);renderDraft();},{component:'text'}));
+        }
+        item.append(button('Add text to block',()=>{addBlockText(b);renderDraft();}));
+        if(!b.panel){
+          const key=side+'_'+(++tpPanels.serial);
+          b.panel=mod.mountLibraryTpGenerator(item,key,{source:b.source,settings:b.settings,showLatin:b.showLatin,
+            copyText:()=>tokenText(b.tokens.some(t=>t.kind==='text'&&t!==b.latin)?b.tokens.filter(t=>t.kind==='text'&&t!==b.latin).flatMap(t=>[t,{kind:'br'}]):blocks.filter(x=>x.kind==='raw'&&x.tokens[0].kind==='text').flatMap(x=>[...x.tokens,{kind:'br'}])),
+            onGenerate:async(kind,g,status)=>{
+              if(working||tpBusy)return;working=true;setTpBusy(true);
+              const current=draft;
+              try{
+                await mod.generateLibraryTpMedia(kind,{source:g.source,settings:g.settings},async result=>{
+                  if(draft!==current||!blocks.includes(b))throw Error('Card editor closed.');
+                  const tokenKind=result.kind==='png'?'image':'sound';
+                  const exists=b.tokens.some(t=>t.kind===tokenKind);
+                  if(!exists&&attachmentCount(blocks)>=8)throw Error('Eight attachments per side. Remove an existing attachment first.');
+                  // Stage the replacement: neither the old media nor its
+                  // metadata is removed if the combined layout exceeds limits.
+                  const staged={...b,tokens:[...b.tokens],generated:new Map(b.generated)};
+                  replaceBlockMedia(staged,result);
+                  validTokens(blocks.flatMap(x=>x===b?staged.tokens:x.tokens));
+                  draftAssets.set(result.filename,result.blob);b.tokens=staged.tokens;b.generated=staged.generated;
+                },m=>{status.textContent=m;});
+              }finally{setTpBusy(false);working=false;if(draft===current)renderDraft();}
+            }});
+        }else item.append(b.panel.panel);
+        b.panel.panel.setAttribute('aria-label',(side==='front'?'Front':'Back')+' Latin Toki Pona');
+        const mediaSection=make('div');mediaSection.className='sideMedia';
+        if(b.tokens.some(t=>['image','sound'].includes(t.kind))){const help=make('p','These media belong to this block. Move the block to move them together, or remove an individual image or audio.');help.className='fieldHelp';mediaSection.append(help);}
+        for(const m of b.tokens.filter(t=>['image','sound'].includes(t.kind)))mountBlockMedia(mediaSection,b,m,()=>{removeBlockToken(b,m);renderDraft();});
+        item.append(mediaSection);
+      }else if(t.kind==='text'){
+        const field=make('textarea');field.value=t.text;field.setAttribute('aria-label',`${side} text ${i+1}`);field.addEventListener('input',()=>{t.text=field.value;});item.append(field);
+      }else if(t.kind==='br'){item.classList.add('libraryBreak');}
+      else{const mediaSection=make('div');mediaSection.className='sideMedia';mountBlockMedia(mediaSection,b,t,()=>{removeCardBlock(blocks,b);renderDraft();});item.append(mediaSection);}
+    });
+    const controls=make('div');controls.className='libraryActions libraryBlockAdd';
+    controls.append(button('Add text',()=>{appendBlock(blocks,rawBlock({kind:'text',text:''}));renderDraft();}),button('Add Toki Pona',()=>{appendBlock(blocks,tpBlock());renderDraft();}),button('Add line break',()=>{if(blocks.length>=MAX_BLOCKS)throw Error('Block limit reached.');blocks.push(rawBlock({kind:'br'}));renderDraft();}));
+    for(const kind of ['image','audio']){
+      const input=make('input');input.type='file';input.hidden=true;input.accept=kind==='image'?'.png,.jpg,.jpeg':'.wav,.mp3';
+      input.addEventListener('change',()=>void run(async()=>{
+        const file=input.files[0];if(!file)return;
+        if(attachmentCount(blocks)>=8)throw Error('Eight attachments per side. Remove an existing attachment first.');
+        if(file.size>(kind==='image'?5:10)*1024*1024)throw Error('File exceeds media size limit.');
+        const bytes=new Uint8Array(await file.arrayBuffer());const ext=file.name.split('.').at(-1).toLowerCase();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');const filename=`tp_nln_user_${hash}.${ext==='jpeg'?'jpg':ext}`;
+        const v=await validateMedia(filename,bytes);if(!v.blob.type.startsWith(kind==='image'?'image/':'audio/'))throw Error('Unexpected media type.');
+        appendBlock(blocks,rawBlock(kind==='image'?{kind:'image',filename,alt:file.name.slice(0,240)}:{kind:'sound',filename}));draftAssets.set(filename,v.blob);renderDraft();
+      }));controls.append(input,button('Add '+kind+' (file)',()=>input.click()));
+    }
+    sec.append(controls);
+    if(advanced)sec.append(advanced);
+  }
+}
+function saveTpDraft(){
+  const metadata={};
+  for(const side of ['front','back']){const result=serializeCardBlocks(tpDraft[side]);draft[side]=result.tokens;metadata[side]=result.metadata;}
+  // Use the identical strict validator employed on backup restoration.
+  return tpPanels.mod.validateLibraryBackupEditor(metadata,draft);
+}
+async function commitCard(remove=false,{keepList=false}={}){const {deck}=browsed;if(deck.bundle)return false;const cards=deck.cards.map(c=>({...c,frontTokens:cardTokens(c,'front'),backTokens:cardTokens(c,'back')}));if(remove){if(!confirm(`Delete card ${index+1}? Its previous review history is archived.`))return false;cards.splice(index,1);}else{const tpEditor=saveTpDraft(),f=validTokens(draft.front),b=validTokens(draft.back);if(!contentful(f)||!contentful(b))throw Error('Both sides need text or media.');if(adding){const sid=JSON.stringify(['note',crypto.randomUUID()]);cards.push({logicalId:JSON.stringify([sid,'general']),siblingId:sid,type:'general',label:'General card',moduleId:'',provenance:{origin:APPLICATION_URL},frontTokens:f,backTokens:b,tpEditor});index=cards.length-1;}else cards[index]={...cards[index],frontTokens:f,backTokens:b,tpEditor};}$('libraryCardStatus').textContent='Saving card and media…';await saveLibraryCards(deck,cards,remove?browsed.assets:[...draftAssets].map(([filename,blob])=>({filename,blob})));draft=null;draftAssets=null;tpDraft=null;tpPanels=null;tpEditing=null;browsed=await readLibraryDeck(deck.id);index=Math.max(0,Math.min(index,browsed.deck.cards.length-1));if(!keepList)$('libraryCardWorkspace').dataset.cardView='preview';showCard();$('libraryCardStatus').textContent='Saved locally.';return true;}
+function cleanName(s){return s.replace(/[^A-Za-z0-9_-]+/g,'-')||'deck';}
+async function exportDeck(id,format){const {deck,assets}=await readLibraryDeck(id);if(format==='backup'){const mod=await builder(),snapshot=await readLibraryBackup(id);const blob=await buildEditableBackup(snapshot,{validateProject:mod.validateLibraryBackupProject,validateEditor:mod.validateLibraryBackupEditor});downloadBlob(blob,cleanName(deck.name)+'-complete-backup.zip');return;}if(format==='history'){downloadBlob(new Blob([JSON.stringify(await exportHistory(id),null,2)],{type:'application/json'}),cleanName(deck.name)+'-review-history.json');return;}if(format==='project'){await (await builder()).exportLibraryProject(id);return;}const media=new Map(assets.map(a=>[a.filename,a.blob])),notes=new Map(),cards=[];for(const c of deck.cards){let noteId=c.siblingId,curriculumId='';try{const [kind,key]=JSON.parse(c.siblingId);noteId=key;if(kind==='curriculum')curriculumId=key;}catch{}if(!notes.has(noteId))notes.set(noteId,{id:noteId,curriculumId,source:'',nanpaFormat:false});cards.push({cardId:c.id,logicalId:c.logicalId,siblingId:c.siblingId,modifiedAt:c.modifiedAt??c.ankiIdentity?.mod??Math.floor((deck.createdAt||deck.updatedAt||Date.now())/1000),...(c.ankiIdentity?{ankiIdentity:c.ankiIdentity}:{}),...((c.legacyAnkiIdentity||c.packageTemplate&&!c.ankiIdentity)?{legacyAnkiIdentity:true}:{}),noteId,type:c.type,label:c.label,front:tokensHtml(cardTokens(c,'front')),back:tokensHtml(cardTokens(c,'back')),tags:c.tags||'',provenance:storedProvenance(c,deck),...(format==='zip'?{moduleId:c.moduleId||''}:{})});}const project={projectId:deck.projectId||deck.id,deck:{name:deck.name,description:deck.description||''},notes:[...notes.values()]};const manifest=await loadInterchangeManifest();let result;if(format==='apkg-converted'){for(const c of cards){delete c.ankiIdentity;delete c.legacyAnkiIdentity;delete c.modifiedAt;c.cardId=await convertedCardId(c.cardId);}format='apkg';}if(format==='zip')result=await buildStudyZip({project,cards,media,attribution:deck.attribution||'',manifest});else{result=await buildAnkiPackage({project,cards,media,attribution:deck.attribution||'',css:'.card{font-family:sans-serif;text-align:center} img{max-width:100%;height:auto}'});await validateExportedApkg({blob:result.blob,cards,media,manifest});}downloadBlob(result.blob,cleanName(deck.name)+'.'+format);}
+async function openExport(id){exportTarget=id;const {deck}=await readLibraryDeck(id);$('libraryExportName').textContent=deck.name;$('libraryExportStatus').textContent='';const host=$('libraryExportChoices');host.replaceChildren();for(const [format,label] of [['apkg','Anki APKG (preserve identities)'],...(deck.cards.some(c=>c.ankiIdentity||c.packageTemplate||c.legacyAnkiIdentity)?[['apkg-converted','Anki APKG (independent converted copy)']]:[]),['zip','Portable study ZIP'],['backup','Complete deck backup (ZIP)'],['history','Review history JSON']]){const b=button(label,async()=>{$('libraryExportStatus').textContent='Preparing export…';if(format==='apkg-converted'&&!confirm('Create an independent Anki deck? This intentionally assigns new external identities and uses basic templates. It will not update the original Anki notes.'))return;await exportDeck(id,format);$('libraryExportStatus').textContent='Export ready.';});b.disabled=!deck.cards.length&&['apkg','zip'].includes(format);host.append(b);}$('libraryExportDialog').showModal();}
+const TP_CURRICULUM_PREF='tp_anki_language_curriculum_options_v1';
+let creatingDeck=false;
+function tpCurriculumOptions(){return Object.fromEntries([...$('libraryTpOptions').querySelectorAll('[data-tp-curriculum]')].map(e=>[e.dataset.tpCurriculum,e.checked]));}
+function syncTpCurriculumOptions(){const o=tpCurriculumOptions();$('libraryTpOptions').hidden=$('libraryNewKind').value!=='toki-pona';for(const e of $('libraryTpOptions').querySelectorAll('[data-tp-curriculum]'))e.disabled=(e.dataset.tpCurriculum==='listening'&&!o.audio)||(['wordToMeaning','meaningToWord','examples'].includes(e.dataset.tpCurriculum)&&!o.vocabulary);}
+function restoreTpCurriculumOptions(){let o={};try{o=JSON.parse(localStorage.getItem(TP_CURRICULUM_PREF)||'{}')||{};}catch{}for(const e of $('libraryTpOptions').querySelectorAll('[data-tp-curriculum]'))e.checked=o[e.dataset.tpCurriculum]!==false;syncTpCurriculumOptions();}
+function wireTpCurriculumDialog(){const dialog=$('libraryNewDialog');$('libraryNewKind').addEventListener('change',syncTpCurriculumOptions);$('libraryTpOptions').addEventListener('change',()=>{syncTpCurriculumOptions();try{localStorage.setItem(TP_CURRICULUM_PREF,JSON.stringify(tpCurriculumOptions()));}catch{}});dialog.addEventListener('cancel',e=>{if(creatingDeck)e.preventDefault();});$('libraryNewCancelGeneration').addEventListener('click',()=>{void builder().then(b=>b.cancelTokiPonaCreation());});}
+// A cancelled dialog must never reach either restore/commit pathway.
+function requestRestoreOptions(file,isZip){
+  const dialog=$('libraryRestoreDialog'),review=$('libraryRestoreReview');
+  $('libraryRestoreName').textContent=file.name;
+  $('libraryRestoreReviewOptions').hidden=!isZip;
+  $('libraryRestoreLegacyHint').hidden=isZip;
+  review.checked=true;
+  dialog.returnValue='cancel';
+  return new Promise((resolve,reject)=>{
+    const onCancel=e=>{e.preventDefault();dialog.close('cancel');};
+    const cleanup=()=>{dialog.removeEventListener('cancel',onCancel);dialog.removeEventListener('close',onClose);};
+    const onClose=()=>{cleanup();resolve(dialog.returnValue==='restore'?{restoreReview:isZip&&review.checked}:null);};
+    dialog.addEventListener('cancel',onCancel);
+    dialog.addEventListener('close',onClose);
+    try{dialog.showModal();$('libraryRestoreCancel').focus();}catch(e){cleanup();reject(e);}
+  });
+}
+async function restoreLibraryFile(file){
+  const isZip=/\.zip$/i.test(file.name);
+  const options=await requestRestoreOptions(file,isZip);
+  if(!options){report('Restoration cancelled. No deck was imported.');return;}
+  if(isZip){
+    if(!file.size||file.size>128*1024*1024)throw Error('Backup ZIP must be 1 byte to 128 MiB.');
+    report('Validating editable backup and media…');
+    const mod=await builder();
+    const {prepared,review}=await prepareEditableBackup(new Uint8Array(await file.arrayBuffer()),{validateProject:mod.validateLibraryBackupProject,validateEditor:mod.validateLibraryBackupEditor,restoreReview:options.restoreReview});
+    const saved=await saveRestoredBackup(prepared,review);
+    await refresh();await openDeck(saved.id);report('Restored as a new independent editable deck.');
+  }else{
+    const id=await (await builder()).createLibraryProject(null,'general',file);
+    setView('builder');rememberWorkspace('builder',id);
+  }
+}
+export async function initLibrary(previousWorkspace=null){if(wired)return;wired=true;wireTpCurriculumDialog();const on=(id,fn)=>$(id).addEventListener('click',()=>void run(fn));on('tabLibrary',showLibrary);on('libraryEditorBack',showLibrary);on('libraryCardBack',showLibrary);on('libraryRefresh',async()=>{await refresh();});on('libraryNew',()=>{$('libraryNewName').value='';$('libraryNewKind').value='general';restoreTpCurriculumOptions();$('libraryNewStatus').textContent='';$('libraryNewDialog').showModal();});on('libraryNewCancel',()=>$('libraryNewDialog').close());$('libraryNewForm').addEventListener('submit',e=>{e.preventDefault();void run(async()=>{const name=$('libraryNewName').value.trim(),kind=$('libraryNewKind').value,options=tpCurriculumOptions(),form=$('libraryNewForm'),cancel=$('libraryNewCancelGeneration');creatingDeck=true;const controls=[...form.querySelectorAll('input,select,button')].filter(e=>e!==cancel&&!e.disabled);controls.forEach(e=>e.disabled=true);cancel.hidden=kind!=='toki-pona';$('libraryNewStatus').textContent='Creating deck…';try{if(kind==='blocks'){if(!name||name.length>240)throw Error('Enter a deck name.');const saved=await saveBuiltDeck({name,projectId:crypto.randomUUID(),description:'',attribution:'',cards:[],assets:[],byteSize:0});$('libraryNewDialog').close();await refresh();await openDeck(saved.id);}else{const id=await (await builder()).createLibraryProject(name,kind,null,options);$('libraryNewDialog').close();setView('builder');rememberWorkspace('builder',id);}}finally{creatingDeck=false;cancel.hidden=true;controls.forEach(e=>e.disabled=false);syncTpCurriculumOptions();}});});on('libraryImport',async()=>{importFromLibrary=true;try{await openLibraryImport();}catch(e){importFromLibrary=false;throw e;}});$('studyImportSection').addEventListener('close',()=>{if(importFromLibrary){importFromLibrary=false;void showLibrary().catch(e=>report(e.message));}});on('libraryImportProject',()=>$('libraryProjectFile').click());$('libraryProjectFile').addEventListener('change',()=>{const f=$('libraryProjectFile').files[0];$('libraryProjectFile').value='';if(f)void run(()=>restoreLibraryFile(f));});$('librarySearch').addEventListener('input',()=>void renderList());$('libraryShowHidden').checked=loadShowHidden();$('libraryShowHidden').addEventListener('change',()=>{saveShowHidden($('libraryShowHidden').checked);void renderList();});on('libraryEditorStudy',async()=>{const b=await builder(),id=b.currentLibraryId();await b.flushLibraryProject();await study(id);});on('libraryEditorExport',async()=>{const b=await builder();await b.flushLibraryProject();await openExport(b.currentLibraryId());});on('libraryExportClose',()=>$('libraryExportDialog').close());on('libraryPreviewBack',()=>{$('libraryCardWorkspace').dataset.cardView='list';$('libraryNotesPane').scrollIntoView({block:'start'});});$('libraryCardSearch').addEventListener('input',()=>{listPage=0;renderCardList();});on('libraryListFirst',()=>{if(draft)return;listPage=0;renderCardList();$('libraryCardList').scrollTop=0;});on('libraryListPrev',()=>{if(draft)return;listPage--;renderCardList();$('libraryCardList').scrollTop=0;});on('libraryListNext',()=>{if(draft)return;listPage++;renderCardList();$('libraryCardList').scrollTop=0;});on('libraryListLast',()=>{if(draft)return;listPage=Number.MAX_SAFE_INTEGER;renderCardList();$('libraryCardList').scrollTop=0;});$('libraryGoForm').addEventListener('submit',e=>{e.preventDefault();void run(()=>{if(draft||!browsed)return;const n=Number($('libraryGoNumber').value);if(!Number.isInteger(n)||n<1||n>browsed.deck.cards.length)throw Error('Enter a valid card number.');$('libraryCardSearch').value='';index=n-1;$('libraryCardWorkspace').dataset.cardView='list';showCard();$('libraryCardList').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});});});on('libraryEditMyDecks',async()=>{if(!confirm('Discard unsaved changes and return to My decks?'))return;draft=null;draftAssets=null;tpDraft=null;tpPanels=null;tpEditing=null;await showLibrary();});on('libraryCardPrev',()=>{index--;showCard();});on('libraryCardNext',()=>{index++;showCard();});$('libraryCardIndex').addEventListener('change',()=>{index=Math.max(0,Math.min(browsed.deck.cards.length-1,Number($('libraryCardIndex').value)-1||0));showCard();});on('libraryCardAdd',()=>editCard(true));on('libraryCardAddBottom',()=>editCard(true));on('libraryCardEdit',()=>editCard(false));on('libraryCardSwap',swapDraftSides);on('libraryCardCancel',()=>{draft=null;draftAssets=null;tpDraft=null;tpPanels=null;tpEditing=null;$('libraryCardIndex').disabled=false;showCard();});on('libraryCardSave',async()=>{await commitCard();$('libraryCardIndex').disabled=false;});on('libraryCardDelete',()=>commitCard(true));await refresh();try{const recovered=await (await builder()).migrateLegacyProject();if(recovered){await refresh();report('Recovered the previous editable project as a separate deck. Existing Study decks were not modified.');}}catch(e){report('Previous project migration not completed: '+e.message);}
+if(previousWorkspace){const d=decks.find(d=>d.id===previousWorkspace.id);if(!d){rememberWorkspace(null,null);report('The previously open deck is no longer available.');return;}try{if(previousWorkspace.view==='study')await showStudyDeck(d.id,null,previousWorkspace.active);else await openDeck(d.id);}catch(e){try{await showLibrary();}catch{}report('Could not reopen the previous deck: '+e.message);}}}
+

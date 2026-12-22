@@ -1,0 +1,1679 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-21-toki-pona-v1",
+  "title": "Toki Pona vocabulary and grammar",
+  "source": "Sonja Lang, Toki Pona: The Language of Good (2014), Lessons 1–18, answer key PDF pp. 54–58, dictionary PDF pp. 140–146 and writing guide pp. 95–124. Original exercises and explanations; not a reproduction of the book.",
+  "modules": [
+    {
+      "id": "tp-01",
+      "title": "01 — Letters and pronunciation",
+      "lesson": 1,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How many letters are used in ordinary Toki Pona spelling?",
+          "answer": "Fourteen: a e i j k l m n o p s t u w. Five are vowels.",
+          "example": "toki",
+          "translation": "Speaking or language."
+        },
+        {
+          "id": "grammar-02",
+          "question": "How is the letter j pronounced?",
+          "answer": "Like English y in yes, not English j.",
+          "example": "jelo",
+          "translation": "Yellow."
+        },
+        {
+          "id": "grammar-03",
+          "question": "Where does word stress normally fall?",
+          "answer": "On the first syllable.",
+          "example": "kalama",
+          "translation": "Sound."
+        },
+        {
+          "id": "grammar-04",
+          "question": "When are ordinary Toki Pona words capitalised?",
+          "answer": "They are normally lowercase even at the beginning of a sentence; proper names begin with a capital.",
+          "example": "toki pona",
+          "translation": "Good or simple language."
+        },
+        {
+          "id": "grammar-05",
+          "question": "How are the five vowels pronounced?",
+          "answer": "a, e, i, o and u are generally stable vowel sounds, broadly like those of Spanish.",
+          "example": "telo",
+          "translation": "Water; liquid. Listen for e and o."
+        },
+        {
+          "id": "grammar-06",
+          "question": "What shapes can ordinary syllables take?",
+          "answer": "A vowel, consonant plus vowel, and either with final n; only the initial syllable may lack its initial consonant.",
+          "example": "jan pona",
+          "translation": "Good person."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "question": "What sound starts jelo?",
+          "answer": "English y as in yes; jelo means yellow.",
+          "example": "jelo",
+          "translation": "yellow",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "question": "Say jaki. Which syllable is stressed?",
+          "answer": "JA-ki; stress the first syllable.",
+          "example": "jaki",
+          "translation": "dirty; disgusting; toxic",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "question": "Say ken. Which vowel does it contain?",
+          "answer": "e, roughly the vowel in English bed.",
+          "example": "ken",
+          "translation": "can; may; possible; ability",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "question": "Say mu. Which vowel does it contain?",
+          "answer": "u, roughly the vowel in English food.",
+          "example": "mu",
+          "translation": "animal sound; animal communication",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "question": "Say mun. Which consonant ends the word?",
+          "answer": "n, after the vowel u.",
+          "example": "mun",
+          "translation": "moon; star; night-sky object",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "question": "Say open. Which sound begins the first syllable?",
+          "answer": "The vowel o; the first syllable need not have an initial consonant.",
+          "example": "open",
+          "translation": "start; open; begin",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "question": "Say mani. Which syllable is stressed?",
+          "answer": "MA-ni; stress the first syllable.",
+          "example": "mani",
+          "translation": "money; wealth; valuable resources",
+          "kind": "pronunciation"
+        },
+        {
+          "id": "exercise-08",
+          "puExercise": "8",
+          "question": "Say wan. What is its final sound?",
+          "answer": "n. The word can mean one.",
+          "example": "wan",
+          "translation": "one; united; combine",
+          "kind": "pronunciation"
+        }
+      ]
+    },
+    {
+      "id": "tp-02",
+      "title": "02 — Words and sentences",
+      "lesson": 2,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What does li do?",
+          "answer": "It introduces a predicate after the subject. It is not a verb meaning “to be”.",
+          "example": "kili li ijo.",
+          "translation": "Fruit is a thing."
+        },
+        {
+          "id": "grammar-02",
+          "question": "Must nouns indicate singular or plural?",
+          "answer": "No; number comes from context or an explicit modifier.",
+          "example": "jan li toki.",
+          "translation": "A person speaks / people speak."
+        },
+        {
+          "id": "grammar-03",
+          "question": "Are English articles a and the translated separately?",
+          "answer": "No obligatory articles exist in Toki Pona.",
+          "example": "ni li jan.",
+          "translation": "That is a person."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "An object is a thing.",
+          "tokiPona": "ijo li ijo.",
+          "focus": "A noun predicate needs li after an ordinary subject.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "That is a person.",
+          "tokiPona": "ni li jan.",
+          "focus": "ni can refer to this or that; no separate word for is is required.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "A woman is human.",
+          "tokiPona": "meli li jan.",
+          "focus": "No articles or obligatory plural endings.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "Animals are beings.",
+          "tokiPona": "soweli li ijo.",
+          "focus": "The number of animals is determined by context.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The dog is a female.",
+          "tokiPona": "soweli li meli.",
+          "focus": "soweli is broad; the exact species comes from context.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "Apples are things.",
+          "tokiPona": "kili li ijo.",
+          "focus": "kili covers fruit and vegetables.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "This is a card.",
+          "tokiPona": "ni li lipu.",
+          "focus": "lipu includes flat documents and cards.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-03",
+      "title": "03 — Nouns and modifiers",
+      "lesson": 3,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "Where does a modifier normally go?",
+          "answer": "After the head word it describes.",
+          "example": "lipu lili",
+          "translation": "Small document."
+        },
+        {
+          "id": "grammar-02",
+          "question": "Can a noun describe another noun?",
+          "answer": "Yes. The second word can specify what the first concerns.",
+          "example": "lipu kasi",
+          "translation": "Document about plants."
+        },
+        {
+          "id": "grammar-03",
+          "question": "Can a quality be the predicate without a word for is?",
+          "answer": "Yes, it can follow li directly.",
+          "example": "tomo li pona.",
+          "translation": "The room is good."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "The female mammal is small.",
+          "tokiPona": "soweli meli li lili.",
+          "focus": "The modifier follows the noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "That person is a friend.",
+          "tokiPona": "jan ni li jan pona.",
+          "focus": "A friend can be described as a good person.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "The water room is large.",
+          "tokiPona": "tomo telo li suli.",
+          "focus": "A noun can modify another noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "This is a puppy.",
+          "tokiPona": "ni li soweli lili.",
+          "focus": "A young or small mammal can be expressed with lili.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The young person is small.",
+          "tokiPona": "jan lili li lili.",
+          "focus": "lili can be a modifier or a predicate.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The small documents are useful.",
+          "tokiPona": "lipu lili li pona.",
+          "focus": "No obligatory plural marking.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "This is a juicy fruit.",
+          "tokiPona": "ni li kili telo.",
+          "focus": "telo modifies kili; context supplies the species.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-04",
+      "title": "04 — Pronouns and possession",
+      "lesson": 4,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "When does li disappear after a subject?",
+          "answer": "When the whole subject is mi or sina alone.",
+          "example": "mi moku.",
+          "translation": "I eat."
+        },
+        {
+          "id": "grammar-02",
+          "question": "Does li disappear after mi mute?",
+          "answer": "No, the modified subject takes li.",
+          "example": "mi mute li moku.",
+          "translation": "We eat."
+        },
+        {
+          "id": "grammar-03",
+          "question": "Where does a possessive pronoun go?",
+          "answer": "After the thing possessed.",
+          "example": "lipu sina",
+          "translation": "Your document."
+        },
+        {
+          "id": "contrast-04",
+          "question": "Which is correct: mi li moku or mi moku?",
+          "answer": "mi moku. Bare mi does not take li.",
+          "example": "mi moku.",
+          "translation": "I eat."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "You are new.",
+          "tokiPona": "sina sin.",
+          "focus": "Omit li after sina alone.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "That is your fruit.",
+          "tokiPona": "ni li kili sina.",
+          "focus": "Possessor follows the thing possessed.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "Fresh fruit is good.",
+          "tokiPona": "kili sin li pona.",
+          "focus": "The adjective follows its head noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The book room is large.",
+          "tokiPona": "tomo lipu li suli.",
+          "focus": "Describe a library by its purpose.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "Your community is small.",
+          "tokiPona": "kulupu sina li lili.",
+          "focus": "A modified subject still takes li.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "My husband is tall.",
+          "tokiPona": "mije mi li suli.",
+          "focus": "mije mi is literally my man, depending on context.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "I am a strong woman.",
+          "tokiPona": "mi meli wawa.",
+          "focus": "No li after mi alone; wawa modifies meli.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-05",
+      "title": "05 — Actions and direct objects",
+      "lesson": 5,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What does e introduce?",
+          "answer": "A direct object of the predicate.",
+          "example": "soweli li moku e kili.",
+          "translation": "The animal eats fruit."
+        },
+        {
+          "id": "grammar-02",
+          "question": "Does a verb specify past, present or future by itself?",
+          "answer": "No. Use context or time expressions when needed.",
+          "example": "mi toki e ni.",
+          "translation": "I say / said / will say this."
+        },
+        {
+          "id": "grammar-03",
+          "question": "Can an action predicate omit the object?",
+          "answer": "Yes, where the meaning is complete or the object is implicit.",
+          "example": "jan li kute.",
+          "translation": "Someone listens."
+        },
+        {
+          "id": "grammar-04",
+          "question": "Can a verb be a noun or modifier?",
+          "answer": "Yes. The role follows the phrase structure.",
+          "example": "tomo pali",
+          "translation": "Workroom."
+        },
+        {
+          "id": "contrast-05",
+          "question": "Complete: jan li moku ___ kili.",
+          "answer": "e, the direct-object marker.",
+          "example": "jan li moku e kili.",
+          "translation": "A person eats fruit."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "I hear the woman.",
+          "tokiPona": "mi kute e meli.",
+          "focus": "e introduces a direct object.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "The room contains a document.",
+          "tokiPona": "tomo li jo e lipu.",
+          "focus": "jo expresses possession or containment.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "The group is building a school.",
+          "tokiPona": "kulupu li pali e tomo sona.",
+          "focus": "A place for learning can be tomo sona.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The listener has a book.",
+          "tokiPona": "jan kute li jo e lipu.",
+          "focus": "A verb can modify a noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The person drank juice.",
+          "tokiPona": "jan li moku e telo kili.",
+          "focus": "moku covers both drinking and eating; tense is contextual.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The child obeyed the woman.",
+          "tokiPona": "jan lili li kute e meli.",
+          "focus": "kute can mean heed or obey.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "The small community speaks a new language.",
+          "tokiPona": "kulupu lili li toki e toki sin.",
+          "focus": "toki can be verb and object noun.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-06",
+      "title": "06 — Negation and flexible word usage",
+      "lesson": 6,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "Where does ala go when negating a predicate?",
+          "answer": "After the word or predicate being negated.",
+          "example": "mi jo ala e lipu.",
+          "translation": "I do not have a book."
+        },
+        {
+          "id": "grammar-02",
+          "question": "How can a modifier intensify a quality?",
+          "answer": "Place it after the quality; mute can mean very.",
+          "example": "pona mute",
+          "translation": "Very good."
+        },
+        {
+          "id": "grammar-03",
+          "question": "How can a quality be used transitively?",
+          "answer": "With e, it may mean causing the object to have that quality.",
+          "example": "mi pona e ilo.",
+          "translation": "I fix the tool."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "Unity is strong.",
+          "tokiPona": "wan li wawa.",
+          "focus": "A descriptive word can serve as a noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "I heard the child.",
+          "tokiPona": "mi kute e jan lili.",
+          "focus": "Modifiers after their nouns.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "I know the language well.",
+          "tokiPona": "mi sona pona e toki.",
+          "focus": "A modifier can describe an action.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The official book is useful.",
+          "tokiPona": "lipu pu li pona.",
+          "focus": "pu relates to the official first book.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The group will become united.",
+          "tokiPona": "kulupu li wan.",
+          "focus": "Context can supply a future interpretation.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The parent does not drink bad water.",
+          "tokiPona": "mama li moku ala e telo ike.",
+          "focus": "ala modifies the verb; ike modifies the object.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "Food makes the child strong.",
+          "tokiPona": "moku li wawa e jan lili.",
+          "focus": "A descriptive predicate with e can express causing a state.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-07",
+      "title": "07 — Questions and answers",
+      "lesson": 7,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How do you ask for unknown information?",
+          "answer": "Put seme in the position of the unknown information; retain normal word order.",
+          "example": "jan seme li kama?",
+          "translation": "Who is coming?"
+        },
+        {
+          "id": "grammar-02",
+          "question": "How do you form a yes/no question by repetition?",
+          "answer": "Repeat the predicate with ala between the repetitions.",
+          "example": "sina sona ala sona?",
+          "translation": "Do you know?"
+        },
+        {
+          "id": "grammar-03",
+          "question": "How can anu seme form a question?",
+          "answer": "Append it to the statement to ask whether it is true.",
+          "example": "sina jo e lipu anu seme?",
+          "translation": "Do you have a book?"
+        },
+        {
+          "id": "grammar-04",
+          "question": "How do you answer a repeated-predicate yes/no question?",
+          "answer": "Repeat the predicate for yes, or negate it for no; ala alone can also mean no.",
+          "example": "jo. jo ala.",
+          "translation": "Yes, have. No, do not have."
+        },
+        {
+          "id": "contrast-05",
+          "question": "How might you reply no to sina jo ala jo e lipu?",
+          "answer": "jo ala or simply ala.",
+          "example": "jo ala.",
+          "translation": "No, I do not have it."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "Which book do you have?",
+          "tokiPona": "sina jo e lipu seme?",
+          "focus": "Place seme where the requested information belongs.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "Is she eating?",
+          "tokiPona": "ona li moku ala moku?",
+          "focus": "A yes/no question can repeat the predicate with ala.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "Does the group consult the official book?",
+          "tokiPona": "kulupu li pu anu seme?",
+          "focus": "anu seme is an alternative yes/no form.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "What are you doing?",
+          "tokiPona": "sina pali e seme?",
+          "focus": "seme can replace a direct object.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "Does the child have a fish?",
+          "tokiPona": "jan lili li jo ala jo e kala?",
+          "focus": "Answer by repeating jo or jo ala.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "Is the tool useful?",
+          "tokiPona": "ilo li pona anu seme?",
+          "focus": "A quality predicate can form a yes/no question.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "I hear a child or an adult.",
+          "tokiPona": "mi kute e jan lili anu jan suli.",
+          "focus": "anu connects alternatives.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-08",
+      "title": "08 — Prepositions",
+      "lesson": 8,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What can tawa mark?",
+          "answer": "Movement, destination, recipient or perspective.",
+          "example": "mi pana e ilo tawa sina.",
+          "translation": "I give a tool to you."
+        },
+        {
+          "id": "grammar-02",
+          "question": "What can lon mark?",
+          "answer": "Location, presence, existence or reality.",
+          "example": "ona li lon tomo.",
+          "translation": "They are in the house."
+        },
+        {
+          "id": "grammar-03",
+          "question": "What can tan mark?",
+          "answer": "Origin or reason.",
+          "example": "mi kama tan ma.",
+          "translation": "I come from the land."
+        },
+        {
+          "id": "grammar-04",
+          "question": "What does kepeken express?",
+          "answer": "Using something or acting by means of it.",
+          "example": "mi pali kepeken ilo.",
+          "translation": "I work using a tool."
+        },
+        {
+          "id": "grammar-05",
+          "question": "Can a preposition be used as the main predicate?",
+          "answer": "Yes, a separate action verb is unnecessary.",
+          "example": "sina lon tomo.",
+          "translation": "You are at home."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "I use a tool.",
+          "tokiPona": "mi kepeken ilo.",
+          "focus": "kepeken introduces what is used.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "She gives food from the room.",
+          "tokiPona": "ona li pana e moku tan tomo.",
+          "focus": "tan indicates origin.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "The water is not bad.",
+          "tokiPona": "telo li ike ala.",
+          "focus": "ala negates the predicate.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The knowledgeable person uses a book.",
+          "tokiPona": "jan sona li kepeken lipu.",
+          "focus": "A preposition can be the predicate.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "You are here.",
+          "tokiPona": "sina lon.",
+          "focus": "lon can express presence or existence.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The parent gives fruit to the child.",
+          "tokiPona": "mama li pana e kili tawa jan lili.",
+          "focus": "tawa marks recipient or destination.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "Why do you speak?",
+          "tokiPona": "sina toki tan seme?",
+          "focus": "tan seme asks for a cause.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-09",
+      "title": "09 — Proper names",
+      "lesson": 9,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How are names used grammatically?",
+          "answer": "A capitalised proper name generally modifies a descriptive head such as jan, ma or toki.",
+          "example": "jan Mako li pona.",
+          "translation": "The fictional person Mako is good."
+        },
+        {
+          "id": "grammar-02",
+          "question": "What is special about ti, ji, wo and wu in the book's name rules?",
+          "answer": "They are not ordinary allowed syllables; names are adapted to the language's sound inventory.",
+          "example": "ma Nijon",
+          "translation": "Japan."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "A person named Mako fights.",
+          "tokiPona": "jan Mako li utala.",
+          "focus": "A proper name modifies a descriptive noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "Are you from Japan?",
+          "tokiPona": "sina tan ma Nijon anu seme?",
+          "focus": "Country name after ma; yes/no question.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "Peru is a large country.",
+          "tokiPona": "ma Pelu li suli.",
+          "focus": "Country names are capitalised.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "A hill is in a country named Lona.",
+          "tokiPona": "nena li lon ma Lona.",
+          "focus": "A fictional proper name uses a head noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The people of a land named Mako speak many languages.",
+          "tokiPona": "kulupu Mako li kepeken toki mute.",
+          "focus": "Names can modify community nouns.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "I am going to Japan.",
+          "tokiPona": "mi tawa ma Nijon.",
+          "focus": "tawa introduces a destination.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "What is the name of the road?",
+          "tokiPona": "nimi nasin li seme?",
+          "focus": "seme replaces the unknown predicate.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-10",
+      "title": "10 — Greetings and feelings",
+      "lesson": 10,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What are three common uses of o?",
+          "answer": "Address a person, give a command, or introduce a wish.",
+          "example": "jan Mako o kute!",
+          "translation": "Mako, listen!"
+        },
+        {
+          "id": "grammar-02",
+          "question": "How can o express a wish with an explicit subject?",
+          "answer": "Put o after the subject instead of li.",
+          "example": "sina o awen.",
+          "translation": "May you stay / you should stay."
+        },
+        {
+          "id": "grammar-03",
+          "question": "What does the particle a express?",
+          "answer": "Emotion, emphasis or an interjection.",
+          "example": "suwi a!",
+          "translation": "How sweet!"
+        },
+        {
+          "id": "grammar-04",
+          "question": "How can you greet someone or say goodbye?",
+          "answer": "Use short expressions appropriate to the situation; the person leaving can say mi tawa.",
+          "example": "mi tawa. tawa pona!",
+          "translation": "I am leaving. Safe travels!"
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "A person named Sali feels good.",
+          "tokiPona": "jan Sali li pilin pona.",
+          "focus": "pilin plus a modifier expresses feelings.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "Express an emphatic greeting.",
+          "tokiPona": "toki a!",
+          "focus": "a adds emotion or emphasis.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "Imitate a dog's bark.",
+          "tokiPona": "mu!",
+          "focus": "mu represents animal sounds without a species-specific word.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "Please give the fish to me.",
+          "tokiPona": "o pana e kala tawa mi.",
+          "focus": "o before a predicate marks a request.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "Go to the small room.",
+          "tokiPona": "o tawa tomo lili.",
+          "focus": "An imperative may omit its subject.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The group has a lot of food, wow!",
+          "tokiPona": "kulupu li jo e moku mute a!",
+          "focus": "Sentence-final a adds emphasis.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "Hey Mako, listen!",
+          "tokiPona": "jan Mako o kute!",
+          "focus": "o after the person can address them and introduce a command.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-11",
+      "title": "11 — Modifier grouping with pi",
+      "lesson": 11,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What is the function of pi?",
+          "answer": "It groups two or more following words as a modifier unit; it is not a universal equivalent of English of.",
+          "example": "tomo pi jan pona",
+          "translation": "A house associated with a friend."
+        },
+        {
+          "id": "grammar-02",
+          "question": "How do modifiers group without pi?",
+          "answer": "Each successive modifier applies to the preceding phrase.",
+          "example": "tomo telo lete",
+          "translation": "A cold water-related room."
+        },
+        {
+          "id": "grammar-03",
+          "question": "How does pi change the grouping in this phrase?",
+          "answer": "telo lete becomes one unit modifying tomo.",
+          "example": "tomo pi telo lete",
+          "translation": "A room associated with cold water."
+        },
+        {
+          "id": "contrast-04",
+          "question": "Which phrase groups jan pona as a modifier of tomo?",
+          "answer": "tomo pi jan pona.",
+          "example": "tomo pi jan pona",
+          "translation": "A house associated with a friend."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "I feel good in their plant-filled room.",
+          "tokiPona": "mi pilin pona lon tomo kasi ona.",
+          "focus": "A noun can modify a place; lon gives location.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "A community of skilled people gives tools.",
+          "tokiPona": "kulupu pi jan sona li pana e ilo.",
+          "focus": "pi groups jan sona as a modifier.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "Express a bird's cry.",
+          "tokiPona": "mu!",
+          "focus": "The same animal-noise word can represent different calls.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "This forest is large.",
+          "tokiPona": "ma kasi ni li suli.",
+          "focus": "Successive modifiers apply to the preceding phrase.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "People with healthy bodies are waiting.",
+          "tokiPona": "jan pi sijelo pona li awen.",
+          "focus": "pi makes sijelo pona a modifier group.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The plant gives food to the animal.",
+          "tokiPona": "kasi li pana e moku tawa soweli.",
+          "focus": "Context and the recipient preposition.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "Do not use the broken tool.",
+          "tokiPona": "o kepeken ala ilo pakala.",
+          "focus": "Negation with a prepositional predicate; pakala modifies ilo.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-12",
+      "title": "12 — Ordinary Toki Pona numbers",
+      "lesson": 12,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "Which words make up the simple approximate number system in the book?",
+          "answer": "ala (none), wan (one), tu (two), mute (three or more), ale (all or countless).",
+          "example": "soweli mute",
+          "translation": "Many animals."
+        },
+        {
+          "id": "grammar-02",
+          "question": "Which values are used in the extended additive system?",
+          "answer": "wan is 1, tu 2, luka 5, mute 20 and ale 100. Combine by addition.",
+          "example": "luka luka tu wan",
+          "translation": "Thirteen."
+        },
+        {
+          "id": "grammar-03",
+          "question": "How do you express an exact number of twenty-five in the extended system?",
+          "answer": "Add mute (twenty) and luka (five).",
+          "example": "mute luka",
+          "translation": "Twenty-five."
+        },
+        {
+          "id": "grammar-04",
+          "question": "How is an ordinal formed?",
+          "answer": "Place nanpa before the number words.",
+          "example": "tomo nanpa tu wan",
+          "translation": "Third house."
+        },
+        {
+          "id": "grammar-05",
+          "question": "Can mute and ale have ordinary non-exact meanings?",
+          "answer": "Yes. mute often means many; ale often means all. The precise values depend on the counting convention.",
+          "example": "jan ale",
+          "translation": "Everyone."
+        },
+        {
+          "id": "contrast-06",
+          "question": "How do you say four in ordinary additive counting?",
+          "answer": "tu tu.",
+          "example": "tu tu",
+          "translation": "Four."
+        },
+        {
+          "id": "contrast-07",
+          "question": "How do you say seven in ordinary additive counting?",
+          "answer": "luka tu.",
+          "example": "luka tu",
+          "translation": "Seven."
+        },
+        {
+          "id": "contrast-08",
+          "question": "How do you say one hundred and two in the extended additive system?",
+          "answer": "ale tu.",
+          "example": "ale tu",
+          "translation": "One hundred and two."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "You are first!",
+          "tokiPona": "sina nanpa wan!",
+          "focus": "Ordinal marker nanpa, not a numeric proper name.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "This is the third day.",
+          "tokiPona": "ni li tenpo suno nanpa tu wan.",
+          "focus": "Additive ordinal counting.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "The two children have seven books.",
+          "tokiPona": "jan lili tu li jo e lipu luka tu.",
+          "focus": "luka is five and tu adds two in the extended system.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The second house of the skilled person is good.",
+          "tokiPona": "tomo nanpa tu pi jan sona li pona.",
+          "focus": "Ordinal and grouped modifiers.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "What is the sixth object?",
+          "tokiPona": "ijo nanpa luka wan li seme?",
+          "focus": "luka wan is six; nanpa introduces the ordinal.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "I know eight languages.",
+          "tokiPona": "mi sona e toki luka tu wan.",
+          "focus": "Precise counting is additive; everyday speech may use mute.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "Everyone hears the sound.",
+          "tokiPona": "jan ale li kute e kalama.",
+          "focus": "ale means all in ordinary counting.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-13",
+      "title": "13 — Pre-verbs",
+      "lesson": 13,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "Where does a pre-verb go?",
+          "answer": "Before the main predicate.",
+          "example": "jan li wile pali.",
+          "translation": "A person wants to work."
+        },
+        {
+          "id": "grammar-02",
+          "question": "What does kama express as a pre-verb?",
+          "answer": "Coming to a state or managing to do something.",
+          "example": "mi kama sona.",
+          "translation": "I am learning."
+        },
+        {
+          "id": "grammar-03",
+          "question": "What does ken express as a pre-verb?",
+          "answer": "Ability or permission.",
+          "example": "mi ken tawa.",
+          "translation": "I can go."
+        },
+        {
+          "id": "grammar-04",
+          "question": "What does sona express as a pre-verb?",
+          "answer": "Knowing how to do an action.",
+          "example": "ona li sona pali.",
+          "translation": "They know how to work."
+        },
+        {
+          "id": "grammar-05",
+          "question": "What does lukin express as a pre-verb in pu?",
+          "answer": "Seeking or trying to do something.",
+          "example": "mi lukin pali.",
+          "translation": "I try to work."
+        },
+        {
+          "id": "grammar-06",
+          "question": "What does awen express as a pre-verb?",
+          "answer": "Continuing an activity.",
+          "example": "mi awen pali.",
+          "translation": "I continue working."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "The water became good.",
+          "tokiPona": "telo li kama pona.",
+          "focus": "kama marks a change of state.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "I want to stay at home.",
+          "tokiPona": "mi wile awen lon tomo.",
+          "focus": "wile precedes the main predicate.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "The parent knows how to make a tool.",
+          "tokiPona": "mama li sona pali e ilo.",
+          "focus": "sona as a pre-verb means know how to.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "The small plant becomes large.",
+          "tokiPona": "kasi lili li kama suli.",
+          "focus": "kama plus adjective marks becoming.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "The group received food.",
+          "tokiPona": "kulupu li kama jo e moku.",
+          "focus": "kama jo expresses acquiring or receiving.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "You can use the tool.",
+          "tokiPona": "sina ken kepeken ilo.",
+          "focus": "ken expresses ability or permission.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "The child's health improved!",
+          "tokiPona": "sijelo pi jan lili li kama pona a!",
+          "focus": "kama pona expresses improvement; a emphasises.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-14",
+      "title": "14 — Colours and context with la",
+      "lesson": 14,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "What does la separate?",
+          "answer": "A context phrase or clause from the main sentence.",
+          "example": "tenpo suno ni la mi pali.",
+          "translation": "Today I work."
+        },
+        {
+          "id": "grammar-02",
+          "question": "How can la express a conditional relationship?",
+          "answer": "Put the condition before la and the consequence after it.",
+          "example": "sina kama la mi moku.",
+          "translation": "If you arrive, I eat."
+        },
+        {
+          "id": "grammar-03",
+          "question": "How can time be expressed without grammatical tense?",
+          "answer": "Use context expressions with tenpo, such as tenpo pini or tenpo kama.",
+          "example": "tenpo kama la mi tawa.",
+          "translation": "In the future I will go."
+        },
+        {
+          "id": "grammar-04",
+          "question": "How can a compound colour be described?",
+          "answer": "Use colour modifiers; pi groups a more complex colour description when necessary.",
+          "example": "len pi laso pimeja",
+          "translation": "Dark blue or green cloth."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "If the fruit is red, it is good.",
+          "tokiPona": "kili li loje la ona li pona.",
+          "focus": "A full clause before la sets a condition.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "During a good time, people play.",
+          "tokiPona": "tenpo pona la jan li musi.",
+          "focus": "A time phrase before la sets context.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "In a house, I am safe.",
+          "tokiPona": "tomo la mi awen.",
+          "focus": "A context phrase need not be a full sentence.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "When I see the sun, I feel good.",
+          "tokiPona": "mi lukin e suno la mi pilin pona.",
+          "focus": "A clause before la can express when.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "When are you coming?",
+          "tokiPona": "tenpo seme la sina kama?",
+          "focus": "A question can ask for the time context; also sina kama lon tenpo seme?",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "If I have no water, I will drink juice.",
+          "tokiPona": "mi jo ala e telo la mi moku e telo kili.",
+          "focus": "la marks a condition; tense is contextual.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-07",
+          "puExercise": "7",
+          "english": "I feel good because of the little animal.",
+          "tokiPona": "mi pilin pona tan soweli lili.",
+          "focus": "tan marks cause; compare la with a cause as context.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-15",
+      "title": "15 — Spatial relationships",
+      "lesson": 15,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How can a spatial noun express a relative location?",
+          "answer": "Use it in a phrase after lon, tan or tawa, as appropriate.",
+          "example": "ilo li lon insa poki.",
+          "translation": "The tool is inside the container."
+        },
+        {
+          "id": "grammar-02",
+          "question": "What does sinpin mean in a spatial phrase?",
+          "answer": "The front or facing side of something.",
+          "example": "jan li lon sinpin tomo.",
+          "translation": "A person is in front of the building."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-01",
+          "puExercise": "1",
+          "english": "A bird comes from above.",
+          "tokiPona": "waso li kama tan sewi.",
+          "focus": "sewi is also a spatial noun.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-02",
+          "puExercise": "2",
+          "english": "The tool is under the table.",
+          "tokiPona": "ilo li lon noka supa.",
+          "focus": "lon plus a spatial noun expresses relative position.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-03",
+          "puExercise": "3",
+          "english": "What is the blue book next to?",
+          "tokiPona": "lipu laso li lon poka seme?",
+          "focus": "poka marks the side or vicinity.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-04",
+          "puExercise": "4",
+          "english": "I see a white animal behind the house.",
+          "tokiPona": "mi lukin e soweli walo lon monsi tomo.",
+          "focus": "Spatial phrases follow lon.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-05",
+          "puExercise": "5",
+          "english": "Protect the back of the tool.",
+          "tokiPona": "o awen e monsi ilo.",
+          "focus": "A noun can be used as an action; luka is hand or arm.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-06",
+          "puExercise": "6",
+          "english": "The plant is next to the stone.",
+          "tokiPona": "kasi li lon poka kiwen.",
+          "focus": "poka refers to the side or nearby area.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-16",
+      "title": "16 — Particles and perspective",
+      "lesson": 16,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How do you join several subjects?",
+          "answer": "Use en between the subjects.",
+          "example": "kasi en soweli li lon ma.",
+          "translation": "Plants and animals are on land."
+        },
+        {
+          "id": "grammar-02",
+          "question": "How do you join several predicates after a subject other than bare mi or sina?",
+          "answer": "Repeat li for each predicate.",
+          "example": "jan li moku li lape.",
+          "translation": "Someone eats and sleeps."
+        },
+        {
+          "id": "grammar-03",
+          "question": "How do you join several direct objects?",
+          "answer": "Repeat e for each object.",
+          "example": "mi jo e lipu e ilo.",
+          "translation": "I have a book and a tool."
+        },
+        {
+          "id": "grammar-04",
+          "question": "How do you express liking from someone's perspective?",
+          "answer": "Say the thing is pona tawa that person.",
+          "example": "musi li pona tawa mi.",
+          "translation": "I like the game."
+        },
+        {
+          "id": "grammar-05",
+          "question": "How can taso be used?",
+          "answer": "As a modifier meaning only, or a connector meaning but.",
+          "example": "sina taso li sona.",
+          "translation": "Only you know."
+        },
+        {
+          "id": "contrast-06",
+          "question": "In mi jo e lipu e ilo, why is e repeated rather than en?",
+          "answer": "e introduces each direct object; en joins subjects.",
+          "example": "mi jo e lipu e ilo.",
+          "translation": "I have a book and a tool."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-extra1",
+          "puExercise": null,
+          "english": "A bird and a fish are small.",
+          "tokiPona": "waso en kala li lili.",
+          "focus": "en joins subjects, not direct objects.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra2",
+          "puExercise": null,
+          "english": "The child listens and speaks.",
+          "tokiPona": "jan lili li kute li toki.",
+          "focus": "Repeat li for predicates with the same ordinary subject.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra3",
+          "puExercise": null,
+          "english": "I see a bird and a fish.",
+          "tokiPona": "mi lukin e waso e kala.",
+          "focus": "Repeat e for direct objects.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra4",
+          "puExercise": null,
+          "english": "I like cold water.",
+          "tokiPona": "telo lete li pona tawa mi.",
+          "focus": "tawa can mark perspective.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra5",
+          "puExercise": null,
+          "english": "Only the child sleeps.",
+          "tokiPona": "jan lili taso li lape.",
+          "focus": "taso as a modifier restricts the subject.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra6",
+          "puExercise": null,
+          "english": "I want to go, but it is dark.",
+          "tokiPona": "mi wile tawa. taso pimeja li lon.",
+          "focus": "taso introduces contrast.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-17",
+      "title": "17 — Connected sentences",
+      "lesson": 17,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How can you express a complex embedded thought?",
+          "answer": "Divide it into a simple statement with ni and a following sentence giving its content.",
+          "example": "mi sona e ni: ona li kama.",
+          "translation": "I know that they are coming."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-extra1",
+          "puExercise": null,
+          "english": "I want the child to arrive.",
+          "tokiPona": "mi wile e ni: jan lili li kama.",
+          "focus": "Split the idea into a statement followed by the desired event.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra2",
+          "puExercise": null,
+          "english": "The bird hears a sound. It flies away.",
+          "tokiPona": "waso li kute e kalama. ona li tawa weka.",
+          "focus": "Use connected short sentences and pronouns.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-18",
+      "title": "18 — Extended vocabulary and practical usage",
+      "lesson": 18,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How can a noun function as a transitive action?",
+          "answer": "Use it as a predicate before e when the intended action is clear from context.",
+          "example": "mi telo e supa.",
+          "translation": "I wash the table."
+        }
+      ],
+      "exercises": [
+        {
+          "id": "exercise-extra1",
+          "puExercise": null,
+          "english": "I wash the clothes.",
+          "tokiPona": "mi telo e len.",
+          "focus": "A noun used as a verb can describe applying that thing.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra2",
+          "puExercise": null,
+          "english": "They cook grain.",
+          "tokiPona": "ona li seli e pan.",
+          "focus": "seli as a transitive verb expresses heating or cooking.",
+          "kind": "translation"
+        },
+        {
+          "id": "exercise-extra3",
+          "puExercise": null,
+          "english": "The food is ready. Let's eat.",
+          "tokiPona": "moku li pini. mi o moku.",
+          "focus": "A wish or suggestion uses o after the subject.",
+          "kind": "translation"
+        }
+      ]
+    },
+    {
+      "id": "tp-19",
+      "title": "19 — Sitelen pona writing",
+      "lesson": 19,
+      "grammar": [
+        {
+          "id": "grammar-01",
+          "question": "How are ordinary proper names represented in sitelen pona?",
+          "answer": "Use a cartouche; in the basic initial-letter method, each enclosed glyph contributes its first sound.",
+          "example": "jan Mako",
+          "translation": "A fictional person named Mako."
+        },
+        {
+          "id": "grammar-02",
+          "question": "What are combined sitelen pona glyphs?",
+          "answer": "A modifier may be drawn inside or above the head glyph. The words retain their normal reading order.",
+          "example": "telo lete",
+          "translation": "Cold water."
+        },
+        {
+          "id": "writing-ni-left",
+          "question": "Which word does the left-pointing ni glyph represent?",
+          "answer": "ni — this or that. Its direction is a writing variant.",
+          "example": "ni",
+          "translation": "",
+          "visual": "ni<",
+          "recognition": true,
+          "tier": 3
+        },
+        {
+          "id": "writing-ni-up",
+          "question": "Which word does the upward-pointing ni glyph represent?",
+          "answer": "ni — this or that.",
+          "example": "ni",
+          "translation": "",
+          "visual": "ni^",
+          "recognition": true,
+          "tier": 3
+        },
+        {
+          "id": "writing-ni-right",
+          "question": "Which word does the right-pointing ni glyph represent?",
+          "answer": "ni — this or that.",
+          "example": "ni",
+          "translation": "",
+          "visual": "ni>",
+          "recognition": true,
+          "tier": 3
+        },
+        {
+          "id": "writing-sewi-alt",
+          "question": "Which word does this alternative glyph represent?",
+          "answer": "sewi — above, high, or awe-inspiring.",
+          "example": "sewi",
+          "translation": "",
+          "visual": "sewi^",
+          "recognition": true,
+          "tier": 3
+        },
+        {
+          "id": "contrast-07",
+          "question": "What is one way of writing a proper name in sitelen pona?",
+          "answer": "Use the initial letter of each enclosed word glyph, read in order.",
+          "example": "jan Mako",
+          "translation": "A fictional person named Mako."
+        }
+      ],
+      "exercises": []
+    }
+  ]
+}

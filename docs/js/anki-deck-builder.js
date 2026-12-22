@@ -1,7 +1,9 @@
-import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=316";
-import { buildSitelenAudioPlan } from "./sitelen-audio-plan.js?v=84";
-import { createTokiPonaVoice } from "./toki-pona-voice-api.js?v=91";
-import { REFERENCE_AUDIO_MANIFEST } from "./audio-manifest.js?v=39";
+import {APPLICATION_URL} from './anki-provenance.js?v=92';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=3';
+import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
+import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
+import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
+import { REFERENCE_AUDIO_MANIFEST } from "./audio-manifest.js?v=41";
 import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN,
@@ -9,20 +11,251 @@ import {
 } from "./sitelen-font-pair-controller-merged-updated-font-label.js?v=21";
 import { CartoucheApi } from "./cartouche-api-v3-previewdesc.js";
 import {
-  canvasToPngBlob,
   createZipBlob,
   downloadBlob,
   encodeUtf8,
 } from "./simple-zip.js";
 
-const APP_SCHEMA_VERSION = 2;
+import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=4';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=92';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=92';
+import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
+const APP_SCHEMA_VERSION = 3;
+let libraryStaging=false;
+let libraryTarget=null,libraryDirty=false,librarySaving=null,libraryTimer=null,libraryError=null,libraryLoading=false;
+let builderReadyResolve,builderReadyReject;
+const builderReady=new Promise((resolve,reject)=>{builderReadyResolve=resolve;builderReadyReject=reject;});
+builderReady.catch(()=>{});
+function libraryStatus(message){$('libraryEditorStatus').textContent=message;}
+function queueLibrarySave(){if(libraryLoading||librarySaving||state.exportRunning)return;libraryDirty=true;libraryError=null;libraryStatus('Unsaved changes — saving…');clearTimeout(libraryTimer);libraryTimer=setTimeout(()=>{void flushLibraryProject().catch(()=>{});},0);}
+export async function flushLibraryProject(){await builderReady;clearTimeout(libraryTimer);if(librarySaving)return librarySaving;if(!libraryTarget||!libraryDirty)return;librarySaving=(async()=>{try{libraryStatus('Saving cards and media…');await generateExportZip('library');libraryDirty=false;libraryError=null;libraryStatus('Saved locally.');}catch(e){libraryError=e;libraryStatus('Not saved: '+e.message+' — correct the problem or retry Save deck.');throw e;}finally{librarySaving=null;}})();return librarySaving;}
+export function libraryProjectActive(){return !!libraryTarget;}
+export function currentLibraryId(){return libraryTarget?.id||null;}
+export async function leaveLibraryProject(){await builderReady;if(el.editorOverlay.classList.contains('open'))throw Error('Save or cancel the open note first.');if(state.exportRunning&&!librarySaving)throw Error('Wait for the current export to finish.');await flushLibraryProject();libraryTarget=null;libraryDirty=false;document.body.removeAttribute('data-library-bound');}
+export async function openLibraryProject(id){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot||deck.bundle)throw Error('This deck has no editable source project.');const p=preflightProject(projectFromJsonText(deck.projectSnapshot));await validateProjectAttachments(p);libraryLoading=true;try{libraryTarget={id:deck.id,revision:deck.revision};libraryDirty=false;libraryError=null;state.project=p;state.mediaCache.clear();state.rendererBySignature.clear();state.selectedNoteId=null;resetPreview();writeSettingsToUi();validateAllNotes({render:false});renderAll();showBuilderWorkspace('cards');document.body.dataset.libraryBound='true';$('libraryEditorName').textContent=state.project.deck.name;libraryStatus('Saved locally.');if(!deck.cards.length&&p.notes.some(n=>n.enabled))libraryDirty=true;}finally{libraryLoading=false;}}
+export async function createLibraryProject(name,kind='general',file=null,options={}){await builderReady;await flushLibraryProject();if(kind==='toki-pona'&&!file)return createTokiPonaLibraryProject(name,options);let p;if(file){if(file.size>ATTACHMENT_LIMITS.jsonBytes)throw Error('Project JSON exceeds 48 MiB.');p=preflightProject(projectFromJsonText(await file.text()));await validateProjectAttachments(p);}else if(kind==='nanpa'){await loadCurriculum();p=createRecommendedProject(curriculum);}else p=createGeneralProject();if(name)p.deck.name=name;p.projectId=createGeneralProject().projectId;const snapshot=assertProjectSize(p);const saved=await saveBuiltDeck({name:p.deck.name,projectId:p.projectId,description:p.deck.description,attribution:'',cards:[],assets:[],byteSize:0,projectSnapshot:snapshot});await openLibraryProject(saved.id);if(p.notes.length){libraryDirty=true;await flushLibraryProject();}return saved.id;}
+async function createTokiPonaLibraryProject(name,options){
+  const data=await loadTokiPonaCurriculum(),p=createGeneralProject();
+  p.deck={name:name||'Toki Pona — Vocabulary and Grammar',description:data[1].source+' Vocabulary inventory: Common Sitelen Pona, 17 January 2026. Definitions independently phrased; original exercises.',author:'',tags:'toki_pona',origin:APPLICATION_URL};
+  p.notes=buildTokiPonaNotes(...data,options).map(normalizeNote);p.settings.fontKey=tpPrefs().fontKey;
+  preflightProject(p);assertProjectSize(p);
+  const previous={project:state.project,mediaCache:state.mediaCache,rendererBySignature:state.rendererBySignature,selectedNoteId:state.selectedNoteId,target:libraryTarget,dirty:libraryDirty,error:libraryError};
+  libraryStaging=true;libraryLoading=true;state.cancelRequested=false;
+  try{state.project=p;state.mediaCache=new Map();state.rendererBySignature=new Map();state.selectedNoteId=null;resetPreview();writeSettingsToUi();await ensureNanpaMediaReady();if(state.cancelRequested)throw Error('Generation cancelled.');writeSettingsToUi();await generateExportZip('library-new');libraryDirty=false;libraryError=null;document.body.dataset.libraryBound='true';showBuilderWorkspace('cards');libraryStatus('Saved locally.');return libraryTarget.id;}
+  catch(e){Object.assign(state,{project:previous.project,mediaCache:previous.mediaCache,rendererBySignature:previous.rendererBySignature,selectedNoteId:previous.selectedNoteId});libraryTarget=previous.target;libraryDirty=previous.dirty;libraryError=previous.error;resetPreview();renderAll();throw e;}
+  finally{libraryStaging=false;libraryLoading=false;}
+}
+export function cancelTokiPonaCreation(){if(libraryStaging)state.cancelRequested=true;}
+export async function migrateLegacyProject(){await builderReady;if(state.rejectedStoredProject!==null)return;const raw=localStorage.getItem(STORAGE_KEY);if(!raw||!state.project.notes.length)return;const p=structuredClone(state.project);if((await listDecks()).some(d=>d.projectId===p.projectId&&d.editableProject))return;const key='tp_nln_library_legacy_migrated';if(localStorage.getItem(key)===p.projectId)return;p.deck.name+=' (recovered project)';const saved=await saveBuiltDeck({name:p.deck.name,projectId:p.projectId,description:p.deck.description,attribution:'',cards:[],assets:[],byteSize:0,projectSnapshot:assertProjectSize(p)});localStorage.setItem(key,p.projectId);return saved.id;}
+// Backup restoration validates the exact same source-project and attachment
+// constraints as legacy JSON restore, without generating or committing cards.
+export async function validateLibraryBackupProject(raw,newProjectId=null,deckName=null){await builderReady;const p=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(p);if(deckName!==null&&p.deck.name!==deckName)throw Error('Backup source project and deck name differ.');if(newProjectId!==null)p.projectId=newProjectId;return assertProjectSize(p);}
+export function validateLibraryBackupEditor(value,layouts){
+  assertRecord(value,new Set(['front','back']),'Card editor metadata');const out={};
+  for(const side of ['front','back']){const e=value[side];if(e&&Object.hasOwn(e,'blocks')){out[side]=validateBlockMetadata(e,layouts[side],{record:assertRecord,source:assertRenderSource,settings:validateTpSettings,generation:assertTpGeneration,bool:assertBoolean});continue;}assertRecord(e,new Set(['source','settings','showLatin','latinIndex','generated']),'Card editor side');assertRenderSource(e.source);assertBoolean(e.showLatin,'Show Latin');const settings=validateTpSettings(e.settings),tokens=layouts[side];
+    if(!Number.isInteger(e.latinIndex)||e.latinIndex< -1||e.latinIndex>=tokens.length||e.latinIndex>=0&&tokens[e.latinIndex]?.kind!=='text')throw Error('Invalid Latin text position.');
+    if(!Array.isArray(e.generated)||e.generated.length>512)throw Error('Invalid generated attachment metadata.');const indices=new Set(),generated=[];
+    for(const g of e.generated){assertRecord(g,new Set(['index','filename','source','settings']),'Generated attachment metadata');assertTpGeneration({source:g.source,settings:g.settings});const t=tokens[g.index];if(!Number.isInteger(g.index)||g.index<0||indices.has(g.index)||!t||!['image','sound'].includes(t.kind)||t.filename!==g.filename)throw Error('Invalid generated attachment position.');indices.add(g.index);generated.push({index:g.index,filename:g.filename,source:g.source,settings:validateTpSettings(g.settings)});}
+    out[side]={source:e.source,settings,showLatin:e.showLatin,latinIndex:e.latinIndex,generated};
+  }return out;
+}
+export async function exportLibraryProject(id,format){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot)throw Error('This deck has no editable source project.');downloadBlob(new Blob([deck.projectSnapshot],{type:'application/json'}),`${deck.name.replace(/[^A-Za-z0-9_-]+/g,'-')}-project.json`);}
+
+// Bounds apply to untrusted project data, not the shared renderer's general API.
+const PROJECT_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, notes: 2000, text: 8192, source: 512, identifier: 160, csvColumns: 64, featureIds: 128});
+const ATTACHMENT_LIMITS = Object.freeze({rawBytes:32*1024*1024, jsonBytes:48*1024*1024, perSide:8});
+const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|wav|mp3)$/;
+const ATTACHMENT_MARKER='anki-builder-media-project-v1';
+let projectSaveRevision=0, projectSaveQueue=Promise.resolve(), attachmentDb;
+function attachmentDatabase(){
+  if(!attachmentDb)attachmentDb=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('tp-nln-anki-builder-media-project',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('projects',{keyPath:'id'});
+    request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();attachmentDb=null;};resolve(db);};
+    request.onerror=()=>reject(request.error||Error('Cannot open Builder storage.'));
+    request.onblocked=()=>reject(Error('Builder storage is blocked by another tab.'));
+  }).catch(e=>{attachmentDb=null;throw e;});return attachmentDb;
+}
+async function attachmentSnapshot(mode,snapshot){
+  const db=await attachmentDatabase(),tx=db.transaction(['projects'],mode),store=tx.objectStore('projects');
+  return new Promise((resolve,reject)=>{let result;const request=mode==='readwrite'?(snapshot===null?store.delete('active'):store.put({id:'active',snapshot})):store.get('active');request.onsuccess=()=>{result=request.result;};tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(tx.error||request.error||Error('Builder project storage failed.'));});
+}
+function attachmentSize(a){return a.base64.length/4*3-(a.base64.endsWith('==')?2:a.base64.endsWith('=')?1:0);}
+function attachmentList(note){return note.attachments||[];}
+function assertAttachments(list){
+  if(!Array.isArray(list)||list.length>ATTACHMENT_LIMITS.perSide*2)throw Error('Invalid attachment list.');
+  const counts={front:0,back:0};
+  for(const a of list){assertRecord(a,new Set(['side','filename','name','base64','generation']),'Attachment');if(!['front','back'].includes(a.side)||++counts[a.side]>ATTACHMENT_LIMITS.perSide)throw Error('Too many attachments on one card side (maximum 8).');
+    if(typeof a.filename!=='string'||!ATTACHMENT_NAME.test(a.filename))throw Error('Invalid attachment filename.');
+    assertString(a.name,'Attachment display name',240);
+    if(Object.hasOwn(a,'generation'))assertTpGeneration(a.generation);
+    if(typeof a.base64!=='string'||!a.base64.length||a.base64.length%4||a.base64.length>Math.ceil(10*1024*1024/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.base64)||attachmentSize(a)>(/\.(png|jpg)$/.test(a.filename)?5:10)*1024*1024)throw Error('Invalid attachment encoding or size.');
+  }
+}
+function attachmentBytes(a){const raw=atob(a.base64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
+function bytesBase64(bytes){let chunks=[];for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));return btoa(chunks.join(''));}
+async function attachmentDigest(bytes){if(!globalThis.crypto?.subtle)throw Error('Media attachments require HTTPS or localhost.');return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}
+async function validateAttachment(a){try{const bytes=attachmentBytes(a),media=await validateMedia(a.filename,bytes);if(await attachmentDigest(bytes)!==a.filename.split('_').at(-1).split('.')[0])throw Error('Attachment content checksum mismatch');return media;}catch(e){throw Error(`${a.side==='front'?'Question':'Answer'} media (${a.name}): ${e.message}`);}}
+async function validateProjectAttachments(project,{retainNames=new Set()}={}){
+  const known=new Map(),retained=new Map();let decoded=0;
+  for(const note of project.notes)for(const a of attachmentList(note)){
+    if(known.has(a.filename)){if(known.get(a.filename)!==a.base64)throw Error('Conflicting attachment content.');continue;}
+    const v=await validateAttachment(a);decoded+=v.decoded;if(decoded>256*1024*1024)throw Error('Project attachments exceed decoded media budget.');known.set(a.filename,a.base64);if(retainNames.has(a.filename))retained.set(a.filename,v.blob);
+  }
+  return retained;
+}
+function hasAttachments(project){return project.notes.some(n=>attachmentList(n).length);}
+function latinOnCard(note,side){return side==='front'?(note.showLatinFront?(note.latinFront||'').trim():''):(note.showLatinBack?(note.latinBack||'').trim():'');}
+function latinCardHtml(note,side){const text=latinOnCard(note,side);return text?`<div>${escapeCardText(text)}</div>`:'';}
+function sideHasContent(note,side){return !!(side==='front'?note.prompt:note.answer)||!!latinOnCard(note,side)||attachmentList(note).some(a=>a.side===side);}
+function attachmentHtml(note,side){return attachmentList(note).filter(a=>a.side===side).map(a=>/\.(png|jpg)$/.test(a.filename)?`<div><img src="${a.filename}" alt="${escapeHtml(a.name)}"></div>`:`<div>[sound:${a.filename}]</div>`).join('');}
+async function cacheAttachments(note){for(const a of attachmentList(note)){if(!state.mediaCache.has(a.filename)){const m=await validateAttachment(a);state.mediaCache.set(a.filename,m.blob);}}}
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const NOTE_TEXT_KEYS = ['source','Decimal','decimal','prompt','Prompt','answer','Answer','answerValue','visualProductionPrompt','visualProductionCue','extra','Extra','category','Category','properNameRelaxed','ProperNameRelaxed','strictRecognition','StrictRecognition','fullCartoucheWords','FullCartoucheWords','abbreviatedCartoucheWords','AbbreviatedCartoucheWords','hashAbbreviation','HashAbbreviation','context','Context','tags','Tags'];
+const NOTE_ID_KEYS = ['id','curriculumId','curriculumVersion','createdAt','updatedAt'];
+const LEGACY_NOTE_DERIVED = ['validation','nasinNanpaPonaEquivalent'];
+const NOTE_KEYS = new Set([...NOTE_TEXT_KEYS,...NOTE_ID_KEYS,...LEGACY_NOTE_DERIVED,'enabled','kind','nanpaFormat','featureIds','allowedCardTypes','cardTextOverrides','attachments','reverseCard','forwardCard','latinFront','latinBack','showLatinFront','showLatinBack','lessonType','lessonMedia']);
+const ANKI_DIRECTIVE = /\[(?:sound\s*:|anki\s*:|\/?latex\s*\]|\/?\${1,2}\s*\])|\\[\[(]/i;
+const IMAGE_DIRECTIVE = /img\s*(?:\(|'long-start')/i;
+function assertRecord(value, allowed, label) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error(`${label} must be an object.`);
+  for (const key of Object.keys(value)) {
+    if (FORBIDDEN_KEYS.has(key) || !allowed.has(key)) throw new Error(`${label}: unsupported property ${String(key).slice(0,100)}.`);
+  }
+}
+function assertString(value, label, max=PROJECT_LIMITS.text, numeric=false) {
+  if (numeric && typeof value === 'number' && Number.isFinite(value)) value=String(value);
+  if (typeof value !== 'string') throw new Error(`${label} must be text.`);
+  if (value.length > max) throw new Error(`${label} exceeds ${max} characters.`);
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value)) throw new Error(`${label} contains unsupported control characters.`);
+  return value;
+}
+function assertCardText(value, label) {
+  const text=assertString(value,label);
+  if (ANKI_DIRECTIVE.test(text)) throw new Error(`${label}: raw Anki audio, command or LaTeX markup is not supported. Use plain text and the media attachment controls.`);
+  return text;
+}
+function assertRenderSource(value) {
+  const source=assertString(value,'Sitelen/numeric source',PROJECT_LIMITS.source);
+  if (IMAGE_DIRECTIVE.test(source)) throw new Error('Image-loading instructions (img) are not supported in Anki note sources.');
+  return source;
+}
+function assertBoolean(value,label) { if(typeof value !== 'boolean')throw new Error(`${label} must be true or false.`); }
+function assertNoteShape(note) {
+  assertRecord(note,NOTE_KEYS,'Note');
+  for (const key of NOTE_TEXT_KEYS) if(Object.hasOwn(note,key)&&note[key]!==undefined) {
+    const numeric=['source','Decimal','decimal','answer','Answer','answerValue'].includes(key);
+    assertCardText(assertString(note[key],`Note ${key}`,['source','Decimal','decimal'].includes(key)?PROJECT_LIMITS.source:PROJECT_LIMITS.text,numeric),`Note ${key}`);
+  }
+  for(const key of NOTE_ID_KEYS) if(Object.hasOwn(note,key)&&note[key]!==undefined) assertString(note[key],`Note ${key}`,PROJECT_LIMITS.identifier);
+  for(const key of ['enabled','nanpaFormat']) if(Object.hasOwn(note,key)&&note[key]!==undefined)assertBoolean(note[key],`Note ${key}`);
+  if(note.kind!==undefined&&!['','numeric','visual','general'].includes(note.kind))throw new Error('Unsupported note kind.');
+  for(const key of ['featureIds','allowedCardTypes']) if(Object.hasOwn(note,key)) {
+    const values=note[key];if(!Array.isArray(values)||values.length>PROJECT_LIMITS.featureIds)throw new Error(`Invalid note ${key}.`);
+    for(const value of values){assertString(value,`Note ${key} entry`,PROJECT_LIMITS.identifier);if(key==='allowedCardTypes'&&!Object.hasOwn(CARD_TYPE_DEFINITIONS,value))throw new Error('Unknown card direction.');}
+  }
+  if(Object.hasOwn(note,'cardTextOverrides')) {
+    assertRecord(note.cardTextOverrides,new Set(Object.keys(CARD_TYPE_DEFINITIONS)),'Card overrides');
+    for(const entry of Object.values(note.cardTextOverrides)) {
+      assertRecord(entry,new Set(['frontPrompt','backAnswer']),'Card override');
+      for(const [key,value] of Object.entries(entry))assertCardText(value,`Card override ${key}`);
+    }
+  }
+  for(const key of ['latinFront','latinBack'])if(Object.hasOwn(note,key)){assertRenderSource(note[key]);assertCardText(note[key],key);}
+  for(const key of ['showLatinFront','showLatinBack'])if(Object.hasOwn(note,key))assertBoolean(note[key],key);
+  if(Object.hasOwn(note,'attachments'))assertAttachments(note.attachments);
+  for(const key of ['reverseCard','forwardCard'])if(Object.hasOwn(note,key))assertBoolean(note[key],key);
+  assertRenderSource(String(note.source??note.Decimal??note.decimal??''));
+  if(Object.hasOwn(note,'lessonType')||Object.hasOwn(note,'lessonMedia')){
+    if(!LESSON_TYPES.includes(note.lessonType)||note.source||note.nanpaFormat!==false||note.kind!=='general'||!Array.isArray(note.lessonMedia)||note.lessonMedia.length>12)throw Error('Invalid ordinary Toki Pona lesson note.');
+    for(const a of note.lessonMedia){assertRecord(a,new Set(['side','kind','slot','source','size']),'Lesson media');if(!['front','back'].includes(a.side)||!['png','wav'].includes(a.kind)||!['main','example'].includes(a.slot)||!ordinarySource(a.source)||(a.kind==='png'?![32,80].includes(a.size):a.size!==0))throw Error('Invalid ordinary Toki Pona media source or layout.');}
+  }
+  // Old exports included cached validation and derived equivalent data. Never trust or retain them.
+}
+function assertNoteCollection(notes) {
+  if(!Array.isArray(notes)||notes.length>PROJECT_LIMITS.notes)throw new Error(`A project may contain at most ${PROJECT_LIMITS.notes} notes.`);
+  const ids=new Set();
+  for(const note of notes){assertNoteShape(note);if(note.id){if(ids.has(note.id))throw new Error(`Duplicate note ID: ${note.id}`);ids.add(note.id);}}
+}
+function assertProjectShape(value,base) {
+  assertRecord(value,new Set(Object.keys(base)),'Project');
+  if(value.schemaVersion!==undefined&&(!Number.isInteger(value.schemaVersion)||value.schemaVersion<1||value.schemaVersion>APP_SCHEMA_VERSION))throw new Error('Unsupported project schema version.');
+  if(value.projectMode!==undefined&&!['general','nanpa'].includes(value.projectMode))throw new Error("Unsupported builder project mode.");
+  for(const key of ['projectId','createdAt','updatedAt'])if(Object.hasOwn(value,key))assertString(value[key],`Project ${key}`,PROJECT_LIMITS.identifier);
+  if(value.deck!==undefined){
+    assertRecord(value.deck,new Set(Object.keys(base.deck)),'Deck');
+    for(const [key,v] of Object.entries(value.deck))assertCardText(v,`Deck ${key}`);
+    if(value.deck.name!==undefined&&(!value.deck.name.trim()||value.deck.name.length>240||/[<>\r\n\t]/.test(value.deck.name)))throw new Error('Deck name must be plain, nonempty text (up to 240 characters).');
+  }
+  if(value.settings!==undefined){
+    assertRecord(value.settings,new Set(Object.keys(base.settings)),'Settings');
+    for(const [key,v] of Object.entries(value.settings)){
+      if(key==='cardTypes'){
+        assertRecord(v,new Set(Object.keys(base.settings.cardTypes)),'Card settings');
+        for(const [k,b] of Object.entries(v))assertBoolean(b,`Card setting ${k}`);
+      }else if(typeof base.settings[key]==='boolean')assertBoolean(v,`Setting ${key}`);
+      else if(typeof base.settings[key]==='number'){
+        if(typeof v!=='number'||!Number.isFinite(v))throw new Error(`Setting ${key} must be a finite number.`);
+      }else assertString(v,`Setting ${key}`,PROJECT_LIMITS.identifier);
+    }
+  }
+  assertNoteCollection(value.notes);
+  if(value.notes.flatMap(attachmentList).reduce((sum,a)=>sum+attachmentSize(a),0)>ATTACHMENT_LIMITS.rawBytes)throw Error("Project attachments exceed 32 MiB.");
+}
+function projectFromJsonText(raw) {
+  if(typeof raw!=='string'||raw.length>ATTACHMENT_LIMITS.jsonBytes||new TextEncoder().encode(raw).length>ATTACHMENT_LIMITS.jsonBytes)throw new Error('Project JSON exceeds 48 MiB.');
+  const data=JSON.parse(raw);
+  if(data&&Object.hasOwn(data,'project')){assertRecord(data,new Set(['project']),'Project wrapper');return normalizeProject(data.project);}
+  return normalizeProject(data);
+}
+function assertProjectSize(project) {
+  const snap=projectSnapshot(project), attachments=snap.notes.flatMap(attachmentList);
+  if(attachments.reduce((n,a)=>n+attachmentSize(a),0)>ATTACHMENT_LIMITS.rawBytes)throw Error('Project attachments exceed 32 MiB.');
+  const textOnly={...snap,notes:snap.notes.map(({attachments,...n})=>n)};
+  if(new TextEncoder().encode(JSON.stringify(textOnly)).length>PROJECT_LIMITS.fileBytes)throw Error('Normalised project text exceeds 8 MiB.');
+  const snapshot=JSON.stringify(snap);
+  if(new TextEncoder().encode(snapshot).length>(attachments.length?ATTACHMENT_LIMITS.jsonBytes:PROJECT_LIMITS.fileBytes))throw new Error('Normalised project exceeds size limit.');
+  return snapshot;
+}
+function projectExportText(project) {
+  const compact=assertProjectSize(project);
+  const pretty=JSON.stringify({project:projectSnapshot(project)},null,2);
+  const limit=hasAttachments(project)?ATTACHMENT_LIMITS.jsonBytes:PROJECT_LIMITS.fileBytes;
+  if(new TextEncoder().encode(pretty).length<=limit)return pretty;
+  if(new TextEncoder().encode(`{"project":${compact}}`).length<=limit)return `{"project":${compact}}`;
+  return compact; // The importer also accepts an unwrapped project.
+}
+function projectSnapshot(project) {
+  // Derived results are recomputed, not persisted or exported as user data.
+  const {notes,...rest}=project;
+  return {...rest,notes:notes.map(({validation,nasinNanpaPonaEquivalent,...note})=>note)};
+}
+async function readBoundedFile(file) {
+  if(!file||!Number.isFinite(file.size)||file.size>PROJECT_LIMITS.fileBytes)throw new Error('Import file exceeds 8 MiB.');
+  const text=await file.text();
+  if(text.length>PROJECT_LIMITS.fileBytes||new TextEncoder().encode(text).length>PROJECT_LIMITS.fileBytes)throw new Error('Import text exceeds 8 MiB.');
+  return text;
+}
 const STORAGE_KEY = "tp_nln_anki_builder_project_v1";
 const MEDIA_PREFIX = "tp_nln_";
 const DEFAULT_TEXT_FAMILY = "TP-Nasin-Nanpa-Font";
 const DEFAULT_NUMBER_FAMILY = "TP-Cartouche-Font";
 const DEFAULT_LITERAL_FAMILY = "system-ui";
+const TP_LITERAL_FACES = Object.freeze({
+  'Patrick-Head-Font': ['Patrick-Head-Font','PatrickHand-Regular.ttf','Patrick Hand'],
+  'Arial': ['TP-Vector-Liberation-Sans-Font','LiberationSans-Regular.ttf','Arial'],
+  'Times New Roman': ['TP-Vector-Liberation-Serif-Font','LiberationSerif-Regular.ttf','Times New Roman'],
+  'Courier New': ['TP-Vector-Liberation-Mono-Font','LiberationMono-Regular.ttf','Courier New'],
+  'system-ui': ['TP-Vector-Liberation-Sans-Font','LiberationSans-Regular.ttf','system-ui']
+});
 
 const CARD_TYPE_DEFINITIONS = Object.freeze({
+  "number-to-hash": { settingKey: "numberToHash", label: "Number → compact code", defaultFront: "Write the compact code", defaultBack: note => note.source },
+  "hash-to-number": { settingKey: "hashToNumber", label: "Compact code → number", defaultFront: "Decode this compact code", defaultBack: note => note.source },
+  "strict-to-number": { settingKey: "strictToNumber", label: "Strict proper name → number", defaultFront: "Decode the strict proper name", defaultBack: note => note.source },
+  "number-to-audio": { settingKey: "numberToAudio", label: "Number → pronunciation", defaultFront: "Say the proper name, then listen to check", defaultBack: note => note.source },
+  "number-to-full": { settingKey: "numberToFull", label: "Number → full cartouche", defaultFront: "Write the full cartouche", defaultBack: note => note.source },
+  "number-to-abbreviated": { settingKey: "numberToAbbreviated", label: "Number → abbreviated cartouche", defaultFront: "Write the abbreviated cartouche", defaultBack: note => note.source },
   "abbreviated-to-number": { settingKey: "abbreviatedToNumber", label: "Abbreviated cartouche → number", defaultFront: "Read this cartouche", defaultBack: note => note.source },
   "number-to-proper-name": { settingKey: "numberToProperName", label: "Number → proper name", defaultFront: "Give the relaxed nanpa-linja-n proper name", defaultBack: note => note.properNameRelaxed || note.validation?.parsed?.properName || "" },
   "audio-to-number": { settingKey: "audioToNumber", label: "Audio → number", defaultFront: "Listen and identify the value", defaultBack: note => note.source },
@@ -30,48 +263,40 @@ const CARD_TYPE_DEFINITIONS = Object.freeze({
   "full-cartouche-to-number": { settingKey: "fullToNumber", label: "Full cartouche → number", defaultFront: "Read this full cartouche", defaultBack: note => note.source },
 });
 
-const FONT_PRESETS = {
-  nasinNanpa: {
-    key: "nasinNanpa",
-    label: "nasin nanpa predefined",
-    parserMode: "sitelen-seli-kiwen",
-    textFamily: DEFAULT_TEXT_FAMILY,
-    cartoucheFamily: DEFAULT_NUMBER_FAMILY,
-    literalFamily: DEFAULT_LITERAL_FAMILY,
-    literalCartoucheFamily: DEFAULT_TEXT_FAMILY,
-    settings: {
-      literalCartoucheRuleClipScale: 0.24985,
-      literalCartoucheRuleClipStrategy: "leftCap",
-      literalCartoucheLeftCapClipRatio: 0.90,
-    },
-    literalOptions: [
-      [TEXT_FONT_OPTION_SITELEN, "sitelen font"],
-      [TEXT_FONT_OPTION_NANPA_LINJA_N, "nanpa-linja-n"],
-      [DEFAULT_LITERAL_FAMILY, "system-ui"],
-    ],
-    faces: [
-      {
-        family: DEFAULT_TEXT_FAMILY,
-        url: "./fonts/nasin-nanpa-5.0.0-beta.3-UCSUR-v5.otf",
-        format: "opentype",
-        sample: String.fromCodePoint(0xF196C),
-      },
-      {
-        family: DEFAULT_NUMBER_FAMILY,
-        url: "./fonts/nasin-nanpa-5.0.0-beta.3-UCSUR-nanpa-linja-n-good-kasi.otf",
-        format: "opentype",
-        sample: String.fromCodePoint(0xF1990),
-      },
-    ],
-  },
-};
+const EXPECTED_CURRICULUM_VERSION = "2026-12-21-nanpa-v4";
+const DATA_ROOT = new URL('../anki-deck-builder-data/', import.meta.url);
+const FONT_MANIFEST = new URL('../fonts/preloaded-font-pairs.manifest.json', import.meta.url);
+const EXTENDED_PARSER = {enableHexParsing:true, enableBinaryParsing:true, enableBinaryRendering:true, nanpaColonParsing:true, nanpaColonRendering:true};
+let fontPresets = {};
+async function readJson(url, cache = "no-cache") {
+  const res = await fetch(url, {cache});
+  if (!res.ok) throw new Error(`Could not load ${url}: HTTP ${res.status}`);
+  return res.json();
+}
+async function loadFontPresets() {
+  const manifest = await readJson(FONT_MANIFEST);
+  const root = new URL('../', import.meta.url);
+  const presets = Object.fromEntries((manifest.pairs || []).map(pair => {
+    const faces = [[pair.baseFamily,pair.baseUrl,pair.baseFormat,pair.baseSample], [pair.companionFamily,pair.companionUrl,pair.companionFormat,pair.companionSample], [pair.literalCartoucheFamily,pair.literalCartoucheUrl,pair.literalCartoucheFormat,pair.literalCartoucheSample]].filter(([family,url])=>family&&url).map(([family,url,format,sample])=>({family,url:new URL(url,root).href,format,sample}));
+    for(const [family,file] of Object.values(TP_LITERAL_FACES))if(!faces.some(face=>face.family===family))faces.push({family,url:new URL('fonts/'+file,root).href,format:'truetype',sample:'Hello'});
+    return [pair.fontKey,{key:pair.fontKey,label:pair.label,rev:pair.rev,parserMode:pair.parserMode,textFamily:pair.baseFamily,cartoucheFamily:pair.companionFamily,literalCartoucheFamily:pair.literalCartoucheFamily||pair.baseFamily,literalFamily:DEFAULT_LITERAL_FAMILY,settings:pair.settings||{},renderAdapterId:pair.renderAdapterId,renderAdapterSettings:pair.renderAdapterSettings||{},support:pair.support,faces,literalOptions:[[TEXT_FONT_OPTION_SITELEN,'sitelen font'],[TEXT_FONT_OPTION_NANPA_LINJA_N,'nanpa-linja-n'],...Object.entries(TP_LITERAL_FACES).map(([key,[,,label]])=>[key,label])]}];
+  }));
+  if(!presets.nasinNanpa) throw new Error('Font manifest is missing nasinNanpa. No obsolete font fallback will be used.');
+  return presets;
+}
+
+const RECOMMENDED_CARD_TYPES = Object.freeze({abbreviatedToNumber:true, numberToProperName:true, audioToNumber:true, properNameToNumber:true, fullToNumber:false, numberToAbbreviated:true, numberToFull:false, numberToAudio:true, strictToNumber:false, hashToNumber:false, numberToHash:false});
 
 const SAMPLE_CSV = `Prompt,Answer,Extra,Category,Decimal,ProperNameRelaxed,StrictRecognition,Tags
-Read this abbreviated cartouche,125,Relaxed proper name: Newatulun,Conversion practice,125,Newatulun,Newetelen,conversion integer
-Read this abbreviated cartouche,2.5,The decimal point creates a natural word boundary.,Conversion practice,2.5,Netun One Lun,Nete One Len,conversion decimal
-Read this abbreviated cartouche,-42,Negative values begin with no after the opening ne.,Conversion practice,-42,Neno Nan Tun,Neno Nan Ten,conversion negative
-Read this abbreviated cartouche,03:05,Leading zeros are preserved.,Dates and times,03:05,Nenin Sen Eke Ninin Lun,Nenin Sen Eke Ninin Len,time leading_zero
-Read this abbreviated cartouche,2026-07-28,Date notation is preserved as a date cartouche.,Dates and times,2026-07-28,, ,date
+Read this abbreviated cartouche,125,Relaxed proper name: Nanpa Watulun,Conversion practice,125,,,conversion integer
+Read this abbreviated cartouche,2.5,The decimal point creates a natural word boundary.,Conversion practice,2.5,,,conversion decimal
+Read this abbreviated cartouche,-42,The negative marker is no.,Conversion practice,-42,,,conversion negative
+Read this abbreviated cartouche,03:05,Leading zeros are preserved.,Dates and times,03:05,,,time leading_zero
+Read this abbreviated cartouche,2026-07-28,Suno identifies a date.,Dates and times,2026-07-28,, ,date
+Read this abbreviated cartouche,12:30,Tenpo identifies clock time.,Dates and times,12:30,,,time
+Read this abbreviated cartouche,--12-30,Suno distinguishes a yearless date from clock time.,Dates and times,--12-30,,,date
+Read this abbreviated cartouche,#AF,Nasa identifies hexadecimal.,Number bases,#AF,,,hex
+Read this abbreviated cartouche,0b101,Noka identifies binary.,Number bases,0b101,,,binary
 `;
 
 const state = {
@@ -92,9 +317,11 @@ const state = {
   previewCardType: "",
   editorCardTextOverrides: {},
   editorCardType: "",
+  rejectedStoredProject: null,
 };
 
 const $ = id => document.getElementById(id);
+const EXTRA_CARD_KEYS = ['numberToAbbreviated', 'numberToFull', 'numberToAudio', 'strictToNumber', 'hashToNumber', 'numberToHash'];
 
 const el = {
   loadingVeil: $("loadingVeil"),
@@ -146,21 +373,26 @@ function deepClone(value) {
 function createDefaultProject() {
   return {
     schemaVersion: APP_SCHEMA_VERSION,
+    projectMode: "nanpa",
     projectId: `anki_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     createdAt: nowIso(),
     updatedAt: nowIso(),
     deck: {
       name: "nanpa-linja-n practice",
-      description: "Practice reading and recognising relaxed nanpa-linja-n numeric cartouches.",
+      description: "Practice reading and writing abbreviated numeric cartouches in Nanpa format and recognising their relaxed proper names.",
       author: "",
+      origin: APPLICATION_URL,
       tags: "toki_pona nanpa_linja_n",
     },
     settings: {
+      fontKey: "nasinNanpa",
+      visualRecognition: true,
+      visualProduction: true,
       relaxedMode: true,
       nasinNanpaPonaMediaFormatting: false,
       generateAbbreviated: true,
       showSpacers: true,
-      generateFull: true,
+      generateFull: false,
       generateAudio: true,
       includeNasinNanpaPonaEquivalent: false,
       fontPx: 120,
@@ -168,26 +400,36 @@ function createDefaultProject() {
       renderScale: 2,
       foreground: "#111111",
       audioSpeed: 1,
-      cardTypes: {
-        abbreviatedToNumber: true,
-        numberToProperName: true,
-        audioToNumber: true,
-        properNameToNumber: false,
-        fullToNumber: false,
-      },
+      cardTypes: {...RECOMMENDED_CARD_TYPES},
     },
     notes: [],
   };
 }
 
+// Keep the legacy numeric preset for recommended decks and schema defaults.
+// A new ordinary authoring project has no Nanpa-specific metadata or content.
+function createGeneralProject() {
+  const project=createDefaultProject();
+  project.projectMode="general";
+  project.deck={name:"Untitled deck",description:"",author:"",tags:"",origin:APPLICATION_URL};
+  return project;
+}
+function usesNanpaNotes(notes) {
+  return notes.some(n=>!!(n.source||(n.curriculumId&&!n.lessonType)||n.kind==="visual"));
+}
+function isNanpaProject(project=state.project) {
+  return project?.projectMode==="nanpa"||usesNanpaNotes(project?.notes||[]);
+}
+
 function normalizeProject(project) {
   const base = createDefaultProject();
-  const value = project && typeof project === "object" ? project : {};
+  const value = project;
+  assertProjectShape(value,base);
   const output = {
     ...base,
     ...value,
     schemaVersion: APP_SCHEMA_VERSION,
-    deck: { ...base.deck, ...(value.deck || {}) },
+    deck: { ...base.deck, origin:"", ...(value.deck || {}) },
     settings: {
       ...base.settings,
       ...(value.settings || {}),
@@ -195,20 +437,24 @@ function normalizeProject(project) {
       nasinNanpaPonaMediaFormatting: false,
       cardTypes: {
         ...base.settings.cardTypes,
+        ...(value.schemaVersion && value.schemaVersion <= 3 ? {properNameToNumber:false, numberToAbbreviated:false, numberToAudio:false} : {}),
         ...(value.settings?.cardTypes || {}),
       },
     },
     notes: Array.isArray(value.notes) ? value.notes.map(normalizeNote) : [],
   };
+  output.projectMode = value.projectMode==="nanpa"||usesNanpaNotes(output.notes)?"nanpa":"general";
   output.settings.fontPx = clampNumber(output.settings.fontPx, 32, 512, 120);
   output.settings.nnpFontScale = clampNumber(output.settings.nnpFontScale, 0.10, 1, 0.25);
   output.settings.renderScale = clampNumber(output.settings.renderScale, 1, 4, 2);
   output.settings.foreground = normalizeHex(output.settings.foreground, "#111111");
+  output.settings.audioSpeed = clampNumber(output.settings.audioSpeed, 0.5, 2, 1);
   const types = output.settings.cardTypes;
   output.settings.generateAbbreviated = Object.values(types).some(Boolean);
-  output.settings.generateFull = !!types.fullToNumber;
-  output.settings.generateAudio = !!types.audioToNumber;
+  output.settings.generateFull = !!(types.fullToNumber || types.numberToFull);
+  output.settings.generateAudio = !!(types.audioToNumber || types.numberToAudio);
   output.updatedAt = nowIso();
+  assertNoteCollection(output.notes);assertProjectSize(output);
   return output;
 }
 
@@ -230,14 +476,24 @@ function normalizeNote(note = {}) {
   const prompt = String(note.prompt ?? note.Prompt ?? "").trim();
   const answer = String(note.answer ?? note.Answer ?? "").trim();
   const cardTextOverrides = normalizeCardTextOverrides(note.cardTextOverrides);
-  if (!cardTextOverrides["abbreviated-to-number"].frontPrompt && prompt) cardTextOverrides["abbreviated-to-number"].frontPrompt = prompt;
-  if (!cardTextOverrides["abbreviated-to-number"].backAnswer && answer) cardTextOverrides["abbreviated-to-number"].backAnswer = answer;
+  if (note.kind !== "visual" && source && !cardTextOverrides["abbreviated-to-number"].frontPrompt && prompt) cardTextOverrides["abbreviated-to-number"].frontPrompt = prompt;
+  if (note.kind !== "visual" && source && !cardTextOverrides["abbreviated-to-number"].backAnswer && answer) cardTextOverrides["abbreviated-to-number"].backAnswer = answer;
   return {
     id: String(note.id || `note_${fnv1a(`${source}|${note.prompt || ""}|${Math.random()}`)}`),
     enabled: note.enabled !== false,
+    kind: note.lessonType ? 'general' : note.kind === 'visual' ? 'visual' : 'numeric',
+    ...(note.lessonType?{lessonType:note.lessonType,lessonMedia:note.lessonMedia.map(a=>({...a}))}:{}),
+    nanpaFormat: note.nanpaFormat !== false,
+    featureIds: Array.isArray(note.featureIds) ? note.featureIds.map(String) : [],
+    allowedCardTypes: Array.isArray(note.allowedCardTypes) ? note.allowedCardTypes.filter(t=>Object.hasOwn(CARD_TYPE_DEFINITIONS,t)) : [],
+    curriculumId: String(note.curriculumId || ''),
+    curriculumVersion: String(note.curriculumVersion || ''),
+    answerValue: String(note.answerValue || '').trim(),
     source,
     prompt,
     answer,
+    visualProductionPrompt: String(note.visualProductionPrompt ?? "").trim(),
+    visualProductionCue: String(note.visualProductionCue ?? "").trim(),
     cardTextOverrides,
     extra: String(note.extra ?? note.Extra ?? "").trim(),
     category: String(note.category ?? note.Category ?? "Uncategorised").trim() || "Uncategorised",
@@ -250,6 +506,13 @@ function normalizeNote(note = {}) {
     tags: String(note.tags ?? note.Tags ?? "").trim(),
     createdAt: String(note.createdAt || nowIso()),
     updatedAt: nowIso(),
+    ...(Object.hasOwn(note,'latinFront')?{latinFront:String(note.latinFront)}:{}),
+    ...(Object.hasOwn(note,'latinBack')?{latinBack:String(note.latinBack)}:{}),
+    ...(note.showLatinFront===true?{showLatinFront:true}:{}),
+    ...(note.showLatinBack===true?{showLatinBack:true}:{}),
+    ...(note.attachments?.length?{attachments:note.attachments.map(a=>({...a}))}:{}),
+    ...(note.reverseCard===true?{reverseCard:true}:{}),
+    ...(note.forwardCard===false?{forwardCard:false}:{}),
     validation: null,
   };
 }
@@ -267,6 +530,7 @@ function normalizeHex(value, fallback = "#111111") {
 
 function setStatus(message) {
   el.statusText.textContent = String(message || "");
+  $("builderLiveStatus").textContent = String(message || "");
 }
 
 function fnv1a(value) {
@@ -289,6 +553,10 @@ function escapeHtml(value) {
   }[char]));
 }
 
+function escapeCardText(value) {
+  return escapeHtml(assertCardText(String(value??""),"Card text")).replace(/\r\n?|\n/g,"<br>");
+}
+
 function cleanTsvField(value) {
   return String(value ?? "").replace(/\r?\n/g, "<br>").replace(/\t/g, " ");
 }
@@ -301,12 +569,14 @@ function tagString(...parts) {
   return Array.from(new Set(values)).join(" ");
 }
 
-function parseRelaxedNumber(source) {
+function parseRelaxedNumber(source, nanpaFormat = true) {
   if (!source) return null;
   return NanpaParser.parseNumber(source, {
     mode: "uniform",
     numericMode: "uniform",
     mixedStyle: "short",
+    ...EXTENDED_PARSER,
+    nanpaColonRendering: nanpaFormat,
     relaxedNanpaLinjanParsing: true,
     relaxedNanpaLinjanRendering: true,
   });
@@ -314,19 +584,22 @@ function parseRelaxedNumber(source) {
 
 function validationForNote(note, duplicateCount = 1) {
   const errors = [];
+  try { assertNoteShape(note); } catch(error) { return {ok:false,level:"bad",errors:[error.message],warnings:[],parsed:null}; }
   const warnings = [];
   let parsed = null;
-  if (note.source) {
-    parsed = parseRelaxedNumber(note.source);
+  if (note.kind === "visual") {
+    if (!note.source || !note.answer) errors.push("Visual notes require sitelen source and a meaning/answer.");
+  } else if (note.source) {
+    try { parsed = parseRelaxedNumber(note.source,note.nanpaFormat); } catch { parsed = null; }
     if (!parsed) errors.push("The source is not a valid nanpa-linja-n numeric expression.");
-  } else if (!note.prompt || !note.answer) {
-    errors.push("Provide a numeric source or both a prompt and answer.");
+  } else if (!sideHasContent(note,"front") || !sideHasContent(note,"back") || (note.forwardCard===false&&!note.reverseCard)) {
+    errors.push("Provide both a question and an answer (text or media), and at least one card direction.");
   }
   if (duplicateCount > 1 && note.source) warnings.push("Another enabled note uses the same source expression.");
   if (parsed && note.properNameRelaxed && note.properNameRelaxed !== parsed.properName) {
     warnings.push(`Proper-name override differs from parser output: ${parsed.properName}`);
   }
-  if (parsed && !note.properNameRelaxed) note.properNameRelaxed = parsed.properName;
+  // Keep the override separate from parser-derived names.
   return {
     ok: errors.length === 0,
     level: errors.length ? "bad" : warnings.length ? "warn" : "ok",
@@ -336,34 +609,79 @@ function validationForNote(note, duplicateCount = 1) {
   };
 }
 
-function validateAllNotes({ render = true } = {}) {
+function calculateNoteValidations(project) {
   const counts = new Map();
-  for (const note of state.project.notes.filter(item => item.enabled && item.source)) {
+  for (const note of project.notes.filter(item => item.enabled && item.source)) {
     counts.set(note.source, (counts.get(note.source) || 0) + 1);
   }
-  for (const note of state.project.notes) {
+  for (const note of project.notes) {
     note.validation = validationForNote(note, counts.get(note.source) || 1);
   }
+}
+function preflightProject(project) {
+  // Check generated card definitions without persisting or replacing the current project.
+  const previous=state.project;state.project=project;
+  try {calculateNoteValidations(project);prospectiveDeckSummary(project.notes);}
+  finally {state.project=previous;}
+  return project;
+}
+function validateAllNotes({ render = true } = {}) {
+  calculateNoteValidations(state.project);
   state.project.updatedAt = nowIso();
   saveProject();
   if (render) renderAll();
   return state.project.notes.every(note => !note.enabled || note.validation?.ok);
 }
 
+function showStoredProjectWarning(message="") {
+  const banner=$("storedProjectWarning");if(!banner)return;
+  banner.hidden=!message;$("storedProjectWarningText").textContent=message;$("btnRecoverStoredProject").hidden=state.rejectedStoredProject===null;
+}
+function allowReplacingStoredProject() {
+  state.rejectedStoredProject=null;showStoredProjectWarning();
+}
 function saveProject() {
+  if(libraryStaging)return;
+  if(libraryTarget){queueLibrarySave();return;}
+  if(state.rejectedStoredProject!==null)return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.project));
+    const snapshot=assertProjectSize(state.project);
+    const revision=++projectSaveRevision;
+    if(!hasAttachments(state.project)){
+      const wasMedia=localStorage.getItem(STORAGE_KEY)===ATTACHMENT_MARKER||!!attachmentDb;
+      localStorage.setItem(STORAGE_KEY,snapshot);showStoredProjectWarning();
+      if(wasMedia)projectSaveQueue=projectSaveQueue.catch(()=>{}).then(async()=>{if(revision===projectSaveRevision)await attachmentSnapshot('readwrite',null);}).catch(error=>console.warn('Could not remove unused multimedia project snapshot',error));
+      return;
+    }
+    showStoredProjectWarning('Saving multimedia project locally…');
+    projectSaveQueue=projectSaveQueue.catch(()=>{}).then(async()=>{
+      if(revision!==projectSaveRevision)return;
+      await attachmentSnapshot('readwrite',snapshot);
+      if(revision===projectSaveRevision){localStorage.setItem(STORAGE_KEY,ATTACHMENT_MARKER);showStoredProjectWarning();}
+    }).catch(error=>{if(revision===projectSaveRevision)showStoredProjectWarning('Could not save multimedia project locally. Export project JSON to keep a backup. '+error.message);});
   } catch (error) {
     console.warn("Could not save builder project", error);
+    showStoredProjectWarning("Could not save this project locally. Export project JSON to keep a backup. " + error.message);
   }
 }
 
+async function restoreBuilderProject(){
+  let raw=null;
+  try{if(localStorage.getItem(STORAGE_KEY)!==ATTACHMENT_MARKER){raw=localStorage.getItem(STORAGE_KEY);const project=loadStoredProject();await validateProjectAttachments(project);return project;}
+    raw=(await attachmentSnapshot('readonly'))?.snapshot;
+    if(typeof raw!=='string')throw Error('Saved multimedia project is missing.');
+    const project=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(project);return project;
+  }catch(e){state.rejectedStoredProject=raw??ATTACHMENT_MARKER;showStoredProjectWarning('Saved multimedia project could not be opened safely. Original data retained. '+e.message);return createGeneralProject();}
+}
 function loadStoredProject() {
+  let raw=null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? normalizeProject(JSON.parse(raw)) : createDefaultProject();
-  } catch {
-    return createDefaultProject();
+    raw=localStorage.getItem(STORAGE_KEY);
+    return raw ? preflightProject(projectFromJsonText(raw)) : createGeneralProject();
+  } catch(error) {
+    state.rejectedStoredProject=raw;
+    showStoredProjectWarning(`Saved project could not be opened safely: ${error.message}. The original saved data has not been overwritten. Download it for recovery, or explicitly create/import a new project.`);
+    return createGeneralProject();
   }
 }
 
@@ -372,16 +690,16 @@ function deriveRequiredMediaSettings() {
   const types = settings.cardTypes;
   const anyNumericCard = Object.values(types).some(Boolean);
   settings.generateAbbreviated = anyNumericCard;
-  settings.generateFull = !!types.fullToNumber;
-  settings.generateAudio = !!types.audioToNumber;
+  settings.generateFull = !!(types.fullToNumber || types.numberToFull);
+  settings.generateAudio = !!(types.audioToNumber || types.numberToAudio);
 }
 
 function readSettingsFromUi() {
   const p = state.project;
-  p.deck.name = $("deckName").value.trim();
-  p.deck.description = $("deckDescription").value.trim();
-  p.deck.author = $("deckAuthor").value.trim();
-  p.deck.tags = $("deckTags").value.trim();
+  const deck={origin:p.deck.origin||"",name:$("deckName").value.trim(),description:$("deckDescription").value.trim(),author:$("deckAuthor").value.trim(),tags:$("deckTags").value.trim()};
+  // Check metadata before mutating the working project.
+  assertProjectShape({deck,notes:[]},createDefaultProject());
+  assertProjectSize({...p,deck});p.deck=deck;
   p.settings.showSpacers = $("showSpacers").checked;
   p.settings.includeNasinNanpaPonaEquivalent = $("includeNnp").checked;
   p.settings.fontPx = clampNumber($("fontPx").value, 32, 512, 120);
@@ -393,6 +711,10 @@ function readSettingsFromUi() {
   p.settings.cardTypes.audioToNumber = $("cardAudioNumber").checked;
   p.settings.cardTypes.properNameToNumber = $("cardProperNumber").checked;
   p.settings.cardTypes.fullToNumber = $("cardFullNumber").checked;
+  p.settings.visualRecognition=$("visualRecognition").checked;
+  p.settings.visualProduction=$("visualProduction").checked;
+  for (const key of EXTRA_CARD_KEYS) p.settings.cardTypes[key] = $(key).checked;
+  if ($('fontKey').value && Object.hasOwn(fontPresets,$('fontKey').value)) p.settings.fontKey=$('fontKey').value;
   deriveRequiredMediaSettings();
   p.settings.relaxedMode = true;
   p.settings.nasinNanpaPonaMediaFormatting = false;
@@ -419,8 +741,27 @@ function writeSettingsToUi() {
   $("cardAudioNumber").checked = !!p.settings.cardTypes.audioToNumber;
   $("cardProperNumber").checked = !!p.settings.cardTypes.properNameToNumber;
   $("cardFullNumber").checked = !!p.settings.cardTypes.fullToNumber;
+  $("visualRecognition").checked=p.settings.visualRecognition!==false;
+  $("visualProduction").checked=p.settings.visualProduction!==false;
+  for (const key of EXTRA_CARD_KEYS) $(key).checked = !!p.settings.cardTypes[key];
+  $('fontKey').value = p.settings.fontKey || 'nasinNanpa';
+  if(state.fontController && state.fontController.getActivePreset().key !== $('fontKey').value && Object.hasOwn(fontPresets,$('fontKey').value)) state.fontController.setActivePreset($('fontKey').value,{persist:false});
 }
 
+function prospectiveDeckSummary(notes) {
+  const enabled=notes.filter(n=>n.enabled);
+  const valid=enabled.filter(n=>n.validation?.ok);
+  let cards=0, noCards=0;
+  for(const note of valid){
+    const definitions=buildCardDefinitionsForNote(note,{filenames:mediaFilenamesForNote(note)});
+    cards+=definitions.length;
+    if(!definitions.length)noCards++;
+  }
+  return {enabled:enabled.length,invalid:enabled.length-valid.length,cards,noCards,
+    current:enabled.filter(n=>n.curriculumId&&n.curriculumVersion===(n.lessonType?TOKI_PONA_VERSION:EXPECTED_CURRICULUM_VERSION)).length,
+    older:enabled.filter(n=>n.curriculumId&&n.curriculumVersion!==(n.lessonType?TOKI_PONA_VERSION:EXPECTED_CURRICULUM_VERSION)).length,
+    manual:enabled.filter(n=>!n.curriculumId).length};
+}
 function renderSummary() {
   const enabled = state.project.notes.filter(note => note.enabled);
   const valid = enabled.filter(note => note.validation?.ok);
@@ -428,25 +769,69 @@ function renderSummary() {
   const invalid = enabled.filter(note => note.validation?.level === "bad");
   const mediaCount = Array.from(state.mediaCache.values()).filter(item => item instanceof Blob).length;
   const cardTypeCount = Object.values(state.project.settings.cardTypes).filter(Boolean).length;
+  const planned=prospectiveDeckSummary(state.project.notes);
+  const ready=planned.cards>0&&!planned.invalid&&!planned.noCards;
+  $("deckPlan").textContent=`${planned.enabled} selected notes • ${planned.cards} prospective cards • ${planned.invalid} invalid notes${planned.noCards?` • ${planned.noCards} notes without applicable cards`:''}.`;
+  $("deckOrigins").textContent=`Selected sources: ${planned.current} current curriculum, ${planned.older} older curriculum, ${planned.manual} manual/imported (not curriculum-tagged).`;
+  $("deckOriginWarning").hidden=!isNanpaProject()||!(planned.older||planned.manual);
+  $("btnApkg").disabled=state.exportRunning||!ready;
+  $("btnStudySave").disabled=state.exportRunning||!ready;
+  $("btnStudySave").textContent=planned.cards?`Generate & save to Study — ${planned.cards} cards`:`Generate & save to Study`;
+  el.btnGenerate.disabled=state.exportRunning||!ready;
+  $("btnApkg").textContent=planned.cards?`Generate & download Anki deck (.apkg) — ${planned.cards} cards`:'Generate & download Anki deck (.apkg)';
   el.summary.innerHTML = [
-    `<span class="pill">${cardTypeCount} card type${cardTypeCount === 1 ? "" : "s"}</span>`,
+    isNanpaProject()?`<span class="pill">${cardTypeCount} numeric card type${cardTypeCount === 1 ? "" : "s"}</span>`:`<span class="pill">${planned.cards} cards</span>`,
     `<span class="pill">${state.project.notes.length} notes</span>`,
     `<span class="pill ok">${valid.length} valid</span>`,
     warning.length ? `<span class="pill warn">${warning.length} warning</span>` : "",
     invalid.length ? `<span class="pill bad">${invalid.length} invalid</span>` : "",
     `<span class="pill">${mediaCount} cached media files</span>`,
-    `<span class="pill">prefix: <span class="mono">${MEDIA_PREFIX}</span></span>`,
+    isNanpaProject()?`<span class="pill">prefix: <span class="mono">${MEDIA_PREFIX}</span></span>`:"",
   ].join("");
 }
 
 function mediaLabel(note) {
   const files = mediaFilenamesForNote(note);
-  const ready = Object.values(files).filter(Boolean).filter(name => state.mediaCache.has(name)).length;
-  const total = Object.values(files).filter(Boolean).length;
+  const names=new Set([...Object.values(files).filter(Boolean),...attachmentList(note).map(a=>a.filename)]);
+  const ready = [...names].filter(name => state.mediaCache.has(name)||attachmentList(note).some(a=>a.filename===name)).length;
+  const total = names.size;
   return total ? `${ready}/${total}` : "—";
 }
 
+// Navigation is presentation-only; the current project and all its controls stay mounted.
+let noteListPageY = 0;
+function showBuilderWorkspace(mode) {
+  const cards = mode === "cards";
+  $("builderCardsWorkspace").hidden = !cards;
+  $("builderSetupWorkspace").hidden = cards;
+  $("builderNavCards").setAttribute("aria-pressed", String(cards));
+  $("builderNavSetup").setAttribute("aria-pressed", String(!cards));
+  if (cards) $("builderCardsWorkspace").dataset.cardView = "notes";
+  if (document.body.dataset.view === "builder") window.scrollTo(0,0);
+}
+function showBuilderPreview(noteId) {
+  const workspace = $("builderCardsWorkspace");
+  if (workspace.dataset.cardView !== "preview") noteListPageY = window.scrollY;
+  workspace.dataset.cardView = "preview";
+  if (document.body.dataset.view === "builder" && matchMedia("(max-width:850px)").matches) window.scrollTo(0,0);
+  void selectNote(noteId, {generate:true});
+}
+function showBuilderNoteList() {
+  $("builderCardsWorkspace").dataset.cardView = "notes";
+  if (document.body.dataset.view === "builder" && matchMedia("(max-width:850px)").matches) window.scrollTo(0,noteListPageY);
+}
+function filterNoteRows() {
+  const query = $("noteFilter").value.trim().toLocaleLowerCase();
+  let visible = 0;
+  for (const row of el.notesBody.rows) {
+    row.hidden = !!query && !row.textContent.toLocaleLowerCase().includes(query);
+    if (!row.hidden) visible++;
+  }
+  $("noteFilterCount").textContent = `${visible} of ${state.project.notes.length} notes`;
+  $("builderNoNotes").hidden = state.project.notes.length !== 0;
+}
 function renderNotesTable() {
+  const list = el.notesBody.closest(".tableWrap"), previousTop = list.scrollTop;
   el.notesBody.textContent = "";
   for (const note of state.project.notes) {
     const validation = note.validation || validationForNote(note);
@@ -454,19 +839,19 @@ function renderNotesTable() {
     const row = document.createElement("tr");
     row.dataset.noteId = note.id;
     if (note.id === state.selectedNoteId) row.classList.add("selected");
-    const proper = note.properNameRelaxed || validation.parsed?.properName || "";
-    const messages = [...validation.errors, ...validation.warnings].join(" ");
+    const proper = !isNanpaProject()&&!note.source&&note.kind!=="visual" ? (note.answer||note.latinBack||attachmentList(note).find(a=>a.side==='back')?.name) : (note.properNameRelaxed || validation.parsed?.properName || "");
+    const messages = [...validation.errors, ...validation.warnings, ...(note.allowedCardTypes?.length ? [`Restricted directions: ${note.allowedCardTypes.join(", ")}`] : [])].join(" ");
     row.innerHTML = `
       <td><input type="checkbox" class="noteEnabled" ${note.enabled ? "checked" : ""} aria-label="Include note"></td>
-      <td><strong>${escapeHtml(note.source || note.prompt || "(text note)")}</strong></td>
+      <td><strong>${escapeHtml(note.source || note.prompt || note.latinFront || attachmentList(note).find(a=>a.side==="front")?.name || "(card)")}</strong></td>
       <td>${escapeHtml(proper || "—")}</td>
-      <td>${escapeHtml(note.category)}</td>
+      <td>${escapeHtml(note.category)}<div class="noteOrigin" title="${escapeHtml(note.curriculumVersion||'No curriculum identifier')}">${note.curriculumId ? (note.curriculumVersion===(note.lessonType?TOKI_PONA_VERSION:EXPECTED_CURRICULUM_VERSION)?'Current curriculum':'Older curriculum') : 'Manual / imported'}</div></td>
       <td title="${escapeHtml(messages)}"><span class="statusDot ${validation.level}"></span>${validation.level === "ok" ? "Valid" : validation.level === "warn" ? "Warning" : "Invalid"}</td>
       <td class="mono">${mediaLabel(note)}</td>
       <td><div class="rowBtns"><button type="button" data-action="preview">View cards</button><button type="button" data-action="edit">Edit</button><button type="button" data-action="delete" class="danger">Delete</button></div></td>`;
     row.addEventListener("click", event => {
       if (event.target.closest("button,input")) return;
-      selectNote(note.id);
+      showBuilderPreview(note.id);
     });
     row.querySelector(".noteEnabled").addEventListener("change", event => {
       note.enabled = event.target.checked;
@@ -475,7 +860,7 @@ function renderNotesTable() {
     row.querySelector('[data-action="preview"]').addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
-      void selectNote(note.id, { generate: true });
+      showBuilderPreview(note.id);
     });
     row.querySelector('[data-action="edit"]').addEventListener("click", () => openEditor(note.id));
     row.querySelector('[data-action="delete"]').addEventListener("click", () => deleteNote(note.id));
@@ -484,12 +869,30 @@ function renderNotesTable() {
   const enabled = state.project.notes.filter(note => note.enabled).length;
   el.selectAll.checked = state.project.notes.length > 0 && enabled === state.project.notes.length;
   el.selectAll.indeterminate = enabled > 0 && enabled < state.project.notes.length;
+  filterNoteRows();
+  list.scrollTop = previousTop;
 }
 
+function renderProjectMode() {
+  const nanpa=isNanpaProject();
+  $("builderPanel").dataset.projectMode=nanpa?"nanpa":"general";
+  $("builderModeLabel").textContent=nanpa?"Nanpa / sitelen tools enabled":state.project.notes.some(n=>n.lessonType)?"Toki Pona vocabulary and grammar":"General deck";
+  $("btnNanpaTools").hidden=nanpa;
+  $("btnCreateFromCards").hidden=nanpa;
+  for(const element of document.querySelectorAll("[data-nanpa-project]")) element.hidden=!nanpa;
+  $("builderSetupLead").textContent=nanpa?"Build a Nanpa or mixed deck, or add your own general question-and-answer notes.":"Name your deck, save it to Study, or export it. Add and edit ordinary question-and-answer cards in Notes & cards.";
+  $("builderEmptyHint").textContent=nanpa?"No notes yet. Add a note or create the recommended Nanpa deck in Deck setup & export.":"No cards yet. Choose Add note to enter a question and answer. No Nanpa curriculum is required.";
+  $("btnSample").textContent=nanpa?"Load Nanpa sample":"Load text-card sample";
+  $("deckTags").placeholder=nanpa?"toki_pona nanpa_linja_n":"e.g. vocabulary geography";
+  $("notesSourceHeading").textContent=nanpa?"Source / question":"Question";
+  $("notesProperHeading").textContent=nanpa?"Relaxed proper name":"Answer";
+}
 function renderAll() {
+  renderProjectMode();
   writeSettingsToUi();
   renderSummary();
   renderNotesTable();
+  renderCoverage();
 }
 
 function clearPreviewUrls() {
@@ -516,6 +919,7 @@ function showPreviewProblem(message = "") {
 }
 
 async function renderNasinNanpaPonaBlob(text) {
+  assertRenderSource(text);
   if (!text) throw new Error("No nasin nanpa pona equivalent was supplied.");
   const nnpFontPx = Math.max(8, Math.round(state.project.settings.fontPx * state.project.settings.nnpFontScale));
   const { renderer } = await getRenderer({ abbreviated: false, nasinNanpaPona: false, fontPx: nnpFontPx });
@@ -524,7 +928,7 @@ async function renderNasinNanpaPonaBlob(text) {
     supersampleScale: state.project.settings.renderScale,
     downsample: false,
   });
-  return await canvasToPngBlob(rendered.canvas || rendered);
+  return await encodeGeneratedPng(rendered.canvas || rendered);
 }
 
 function previewMediaUrl(filename) {
@@ -537,31 +941,24 @@ function previewMediaUrl(filename) {
 }
 
 function renderCardHtml(container, html) {
-  const soundPattern = /\[sound:([^\]]+)\]/g;
-  const soundFiles = [];
-  const withSoundSlots = String(html || "").replace(soundPattern, (_, filename) => {
-    const index = soundFiles.push(filename) - 1;
-    return `<span data-preview-sound="${index}"></span>`;
-  });
-  container.innerHTML = withSoundSlots;
-  for (const image of container.querySelectorAll("img[src]")) {
-    const filename = image.getAttribute("src") || "";
-    const url = previewMediaUrl(filename);
-    if (url) image.src = url;
-    else image.replaceWith(Object.assign(document.createElement("span"), { className: "hint", textContent: `Image unavailable: ${filename}` }));
-  }
-  for (const slot of container.querySelectorAll("[data-preview-sound]")) {
-    const filename = soundFiles[Number(slot.dataset.previewSound)] || "";
-    const url = previewMediaUrl(filename);
-    if (url) {
-      const audio = document.createElement("audio");
-      audio.controls = true;
-      audio.src = url;
-      slot.replaceWith(audio);
-    } else {
-      slot.replaceWith(Object.assign(document.createElement("span"), { className: "hint", textContent: `Audio unavailable: ${filename}` }));
+  const tokens=parseGeneratedCardHtml(html); // Validate the entire sequence before constructing DOM.
+  const fragment=document.createDocumentFragment(), stack=[fragment];
+  for(const token of tokens){
+    const parent=stack[stack.length-1];
+    if(token.kind==='text')parent.append(document.createTextNode(token.text));
+    else if(token.kind==='open'){
+      const node=document.createElement(token.tag);if(token.className)node.className=token.className;parent.append(node);stack.push(node);
+    }else if(token.kind==='close')stack.pop();
+    else if(token.kind==='br')parent.append(document.createElement('br'));
+    else if(token.kind==='image'||token.kind==='sound'){
+      const url=previewMediaUrl(token.filename);
+      if(!url){const missing=document.createElement('span');missing.className='hint';missing.textContent=`${token.kind==='image'?'Image':'Audio'} unavailable: ${token.filename}`;parent.append(missing);continue;}
+      const node=document.createElement(token.kind==='image'?'img':'audio');
+      if(token.kind==='image')node.alt=token.alt||'';else node.controls=true;
+      node.src=url;parent.append(node);
     }
   }
+  container.replaceChildren(fragment);
 }
 
 function renderSelectedPreviewCard() {
@@ -569,6 +966,7 @@ function renderSelectedPreviewCard() {
   if (!cards.length) return;
   let card = cards.find(item => item.type === state.previewCardType) || cards[0];
   state.previewCardType = card.type;
+  $("previewDirection").value = card.type;
   for (const button of el.previewTabs.querySelectorAll("button[data-card-type]")) {
     button.classList.toggle("active", button.dataset.cardType === card.type);
   }
@@ -588,6 +986,7 @@ function renderSelectedPreviewCard() {
 
 function renderPreviewTabs(cards) {
   el.previewTabs.textContent = "";
+  $("previewDirection").replaceChildren(...cards.map(card=>new Option(card.label,card.type)));
   for (const card of cards) {
     const button = document.createElement("button");
     button.type = "button";
@@ -612,8 +1011,10 @@ async function selectNote(noteId, { generate = true } = {}) {
   note.validation = validation;
   el.previewEmpty.hidden = true;
   el.previewCardArea.hidden = false;
-  el.previewNoteTitle.textContent = note.source || note.prompt || "Selected note";
+  $("btnPreviewEdit").disabled = false;
+  el.previewNoteTitle.textContent = note.source || note.prompt || note.latinFront || attachmentList(note).find(a=>a.side==="front")?.name || "Selected note";
   el.previewTabs.textContent = "";
+  $("previewDirection").replaceChildren();
   el.previewFront.innerHTML = '<span class="hint">Preparing preview…</span>';
   el.previewBack.innerHTML = '<span class="hint">Preparing preview…</span>';
   showPreviewProblem("");
@@ -632,8 +1033,8 @@ async function selectNote(noteId, { generate = true } = {}) {
     setStatus(`Card preview unavailable: ${message}`);
     return;
   }
-  if (!Object.values(state.project.settings.cardTypes).some(Boolean)) {
-    const message = "Choose at least one card type in step 1.";
+  if (note.source && note.kind !== "visual" && !Object.values(effectiveCardTypes(note)).some(Boolean)) {
+    const message = "Choose at least one applicable card direction.";
     showPreviewProblem(message);
     el.previewFront.innerHTML = `<span class="hint">${escapeHtml(message)}</span>`;
     el.previewBack.innerHTML = `<span class="hint">${escapeHtml(message)}</span>`;
@@ -642,7 +1043,8 @@ async function selectNote(noteId, { generate = true } = {}) {
 
   setStatus(`Generating Anki card preview for ${note.source || note.prompt}…`);
   try {
-    const media = note.source ? await generateNoteMedia(note, { previewOnly: true }) : { filenames: {} };
+    await cacheAttachments(note);
+    const media = (note.source||note.lessonType) ? await generateNoteMedia(note, { previewOnly: true }) : { filenames: {} };
     if (!isCurrentRequest()) return;
     const cards = buildCardDefinitionsForNote(note, media);
     state.previewMedia = media;
@@ -667,6 +1069,7 @@ async function selectNote(noteId, { generate = true } = {}) {
 }
 
 function deleteNote(noteId) {
+  if(state.exportRunning)return;
   const note = state.project.notes.find(item => item.id === noteId);
   if (!note) return;
   if (!confirm(`Delete note ${note.source || note.prompt || ""}?`)) return;
@@ -677,13 +1080,16 @@ function deleteNote(noteId) {
 }
 
 function resetPreview() {
+  state.previewRequestId++;
   clearPreviewUrls();
   state.previewCards = [];
   state.previewMedia = null;
   state.previewCardType = "";
   el.previewEmpty.hidden = false;
   el.previewCardArea.hidden = true;
+  $("btnPreviewEdit").disabled = true;
   el.previewTabs.textContent = "";
+  $("previewDirection").replaceChildren();
   el.previewFront.textContent = "";
   el.previewBack.textContent = "";
   showPreviewProblem("");
@@ -731,10 +1137,341 @@ function populateEditorCardTypes() {
   loadEditorCardText(first);
 }
 
+function renderEditorKind() {
+  const general=$("editKind").value==="general",visual=$("editKind").value==="visual";
+  for(const element of document.querySelectorAll("[data-editor-specialised]")) element.hidden=general;
+  for(const element of document.querySelectorAll("[data-editor-numeric]")) element.hidden=general||visual;
+  $("editPromptLabel").textContent="Main text (question)";
+  $("editAnswerLabel").textContent="Main text (answer)";
+  $('generalCardDirections').hidden=!general;
+  $('attachmentScope').textContent=general?'Both sides have the same three sections. Blank content is omitted from cards. Latin source is only shown if selected. Up to 8 images/audio files per side; 32 MiB total attachments per project.':'Attachments are added to the corresponding side of every generated card for this note. Up to 8 per side; 32 MiB total attachments per project.';
+  $("editorTitle").textContent=state.editingNoteId?"Edit note":"Add note";
+}
+let editorAttachments=[],editorAttachmentUrls=[],editorAttachmentEpoch=0,editorAttachmentBusy=false;
+function clearEditorAttachmentUrls(){for(const url of editorAttachmentUrls)URL.revokeObjectURL(url);editorAttachmentUrls=[];}
+function renderEditorAttachments(){
+  clearEditorAttachmentUrls();
+  for(const side of ['front','back']){
+    const list=$(side+'AttachmentList');list.replaceChildren();const entries=editorAttachments.filter(a=>a.side===side);$(side+'AttachmentCount').textContent=entries.length+' of 8 attachments'+(entries.length?'':' · No media yet');
+    for(const [index,a] of entries.entries()){
+      const row=document.createElement('div');row.className='attachmentRow';const label=document.createElement('span');label.textContent=a.name;label.className='attachmentName';row.append(label);
+      const el=document.createElement(/\.(png|jpg)$/.test(a.filename)?'img':'audio');const url=URL.createObjectURL(new Blob([attachmentBytes(a)],{type:mediaType(a.filename)}));editorAttachmentUrls.push(url);el.src=url;if(el.tagName==='IMG')el.alt=a.name;else {el.controls=true;el.preload='none';}row.append(el);
+      if(a.generation){const detail=document.createElement('span');detail.className='fieldHelp';detail.textContent=(/\.png$/.test(a.filename)?'Generated image':'Generated audio')+' · '+a.generation.source;row.append(detail);const speech=tpSessions[side]?.speech?.get(a);if(speech){const p=document.createElement('p');p.className='fieldHelp';p.textContent='Spoken text: '+speech;row.append(p);}}
+      const actions=document.createElement('div');actions.className='attachmentActions';
+      for(const [text,delta] of [['Move up',-1],['Move down',1],['Remove',0]]){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=editorAttachmentBusy||(delta!==0&&!entries[index+delta]);b.addEventListener('click',()=>{if(editorAttachmentBusy)return;const i=editorAttachments.indexOf(a);if(delta===0){editorAttachments.splice(i,1);const session=tpSessions[side];if(session?.replacing===a){session.replacing=null;tpUpdateButtons(session);}session?.speech.delete(a);}else{const j=editorAttachments.indexOf(entries[index+delta]);[editorAttachments[i],editorAttachments[j]]=[editorAttachments[j],editorAttachments[i]];}renderEditorAttachments();});actions.append(b);}
+      const replacement=document.createElement('input');replacement.type='file';replacement.hidden=true;replacement.accept='.png,.jpg,.jpeg,.wav,.mp3';replacement.addEventListener('change',()=>{if(replacement.files?.length)void addEditorAttachments(side,replacement.files,null,a);});
+      const replaceButton=document.createElement('button');replaceButton.type='button';replaceButton.textContent='Replace';replaceButton.disabled=editorAttachmentBusy;replaceButton.addEventListener('click',()=>replacement.click());actions.append(replaceButton,replacement);
+      if(a.generation){const regenerate=document.createElement('button');regenerate.type='button';regenerate.textContent='Edit generated media';regenerate.disabled=editorAttachmentBusy;regenerate.addEventListener('click',()=>void openTpGenerator(side,a));actions.append(regenerate);}
+      row.append(actions);list.append(row);
+    }
+    if(tpSessions[side])tpUpdateButtons(tpSessions[side],editorAttachmentBusy);
+    $(side+'imageButton').disabled=editorAttachmentBusy;$(side+'audioButton').disabled=editorAttachmentBusy;
+  }
+}
+async function prepareEditorAttachments(side,files,expectedKind=null,replacing=null,generation=null){
+  if(replacing&&(!editorAttachments.includes(replacing)||replacing.side!==side))throw Error('The original attachment no longer exists.');
+  const input=Array.from(files);if(replacing&&input.length!==1)throw Error('Select one replacement file.');
+  if(input.length+editorAttachments.filter(a=>a.side===side).length-(replacing?1:0)>ATTACHMENT_LIMITS.perSide)throw Error('At most eight attachments per side. Remove an existing attachment first.');
+  const other=state.project.notes.filter(n=>n.id!==state.editingNoteId);
+  const existing=[...other.flatMap(attachmentList),...editorAttachments.filter(a=>a!==replacing)];
+  if(existing.reduce((sum,a)=>sum+attachmentSize(a),0)+input.reduce((sum,f)=>sum+f.size,0)>ATTACHMENT_LIMITS.rawBytes)throw Error('Project attachments exceed 32 MiB.');
+  const next=[...editorAttachments],added=[];
+  for(const file of input){
+    const ext=file.name.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg'),type=mediaType('file.'+ext);
+    if(!type||(expectedKind&&!type.startsWith(expectedKind+'/')))throw Error('Only PNG, JPEG, WAV and MP3 attachments are supported.');
+    if(file.size<1||file.size>(type.startsWith('image/')?5:10)*1024*1024)throw Error('Attachment exceeds file size limit: '+file.name);
+    const bytes=new Uint8Array(await file.arrayBuffer());await validateMedia('file.'+ext,bytes);
+    const filename='tp_nln_user_'+await attachmentDigest(bytes)+'.'+ext;
+    const attachment={side,filename,name:file.name.replace(/[\x00-\x1f\x7f]/g,'').slice(0,240)||'Attachment',base64:bytesBase64(bytes),...(generation?{generation:structuredClone(generation)}:{})};
+    if(replacing)next[next.indexOf(replacing)]=attachment;else next.push(attachment);
+    added.push(attachment);
+  }
+  assertAttachments(next);assertProjectSize({...state.project,notes:[...other,{attachments:next}]});await validateProjectAttachments({notes:[...other,{attachments:next}]});
+  return {next,added};
+}
+async function addEditorAttachments(side,files,expectedKind=null,replacing=null,generation=null){
+  if(state.exportRunning||editorAttachmentBusy||!el.editorOverlay.classList.contains('open'))return false;
+  const epoch=editorAttachmentEpoch;editorAttachmentBusy=true;el.btnEditorSave.disabled=true;$('editorSecurityError').textContent='Validating media…';
+  try{
+    const {next}=await prepareEditorAttachments(side,files,expectedKind,replacing,generation);
+    if(epoch!==editorAttachmentEpoch)return false;
+    editorAttachments=next;$('editorSecurityError').textContent='';return true;
+  }catch(e){if(epoch===editorAttachmentEpoch)$('editorSecurityError').textContent='Attachment not added: '+e.message;return false;}
+  finally{if(epoch===editorAttachmentEpoch){editorAttachmentBusy=false;el.btnEditorSave.disabled=false;renderEditorAttachments();}}
+}
+
+// Generated from the canonical renderer WORD_TO_UCSUR_CP map (not a tier list).
+const TP_PICKER_WORDS=Object.freeze(["a", "akesi", "ala", "alasa", "ale", "ali", "anpa", "ante", "anu", "apeja", "awen", "e", "en", "epiku", "esun", "ijo", "ike", "ilo", "insa", "jaki", "jan", "jasima", "jelo", "jo", "kala", "kalama", "kama", "kasi", "ken", "kepeken", "kijetesantakalu", "kili", "kin", "kipisi", "kiwen", "ko", "kokosila", "kon", "ku", "kule", "kulupu", "kute", "la", "lanpan", "lape", "laso", "lawa", "leko", "len", "lete", "li", "lili", "linja", "linluwi", "lipu", "loje", "lon", "luka", "lukin", "lupa", "ma", "majuna", "mama", "mani", "meli", "meso", "mi", "mije", "misikeke", "moku", "moli", "monsi", "monsuta", "mu", "mun", "musi", "mute", "n", "namako", "nanpa", "nasa", "nasin", "nena", "ni", "ni<", "ni>", "ni^", "nimi", "noka", "o", "oko", "olin", "ona", "open", "pakala", "pake", "pali", "palisa", "pan", "pana", "pi", "pilin", "pimeja", "pini", "pipi", "poka", "poki", "pona", "powe", "pu", "sama", "seli", "selo", "seme", "sewi", "sewi^", "sijelo", "sike", "sin", "sina", "sinpin", "sitelen", "soko", "sona", "soweli", "su", "suli", "suno", "supa", "suwi", "tan", "taso", "tawa", "te", "telo", "tenpo", "to", "toki", "tomo", "tonsi", "tu", "unpa", "uta", "utala", "walo", "wan", "waso", "wawa", "weka", "wile"]);
+const TP_PREF_KEY='tp_nln_anki_media_preferences_v1';
+const TP_DEFAULTS=Object.freeze({fontKey:'nasinNanpa',literalFont:'system-ui',fontPx:64,scale:2,foreground:'#000000',background:true,backgroundColor:'#ffffff',halo:false,haloColor:'#ffffff',haloWidth:0,align:'left',spacing:'default',abbreviated:true,spacers:true,nanpa:true,relaxed:true,parseHeads:false,unknownHighlight:true,nnp:false,teTo:false,silenceTeTo:false,soundUnknown:false,breakStops:false,hex:true,binary:true,audioSpeed:1,audioPace:'normal'});
+function validateTpSettings(v){
+  assertRecord(v,new Set(Object.keys(TP_DEFAULTS)),'Toki Pona rendering options');
+  v={...v,audioPace:Object.hasOwn(v,'audioPace')?v.audioPace:'legacy'};
+  for(const [k,d] of Object.entries(TP_DEFAULTS)){
+    const x=v[k];if(typeof x!==typeof d)throw Error('Invalid render option '+k);
+    if(typeof d==='boolean')continue;
+    if(typeof d==='number'){
+      const limits={fontPx:[24,120],scale:[1,2],haloWidth:[0,999],audioSpeed:[0.5,2]}[k];
+      if(!Number.isFinite(x)||x<limits[0]||x>limits[1]||(k!=='audioSpeed'&&!Number.isInteger(x)))throw Error('Invalid render option '+k);
+    }else if(/Color$|^foreground$/.test(k)){if(!/^#[a-f0-9]{6}$/i.test(x))throw Error('Invalid color');}
+    else if(k==='fontKey'){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(x))throw Error('Invalid font key');}
+    else if(!({literalFont:[...Object.keys(TP_LITERAL_FACES),TEXT_FONT_OPTION_SITELEN,TEXT_FONT_OPTION_NANPA_LINJA_N],audioPace:['fast','normal','slow','verySlow','legacy'],align:['left','center','right'],spacing:['default','compact','comfortable']}[k]||[]).includes(x))throw Error('Invalid render option '+k);
+  }
+  return v;
+}
+function assertTpGeneration(g){assertRecord(g,new Set(['source','settings']),'Generated attachment');assertRenderSource(g.source);if(!g.source.trim())throw Error('Empty generated media source');validateTpSettings(g.settings);}
+function tpPrefs(){try{const raw=localStorage.getItem(TP_PREF_KEY);if(!raw)return {...TP_DEFAULTS};return validateTpSettings({...TP_DEFAULTS,audioPace:'legacy',...JSON.parse(raw)});}catch{return {...TP_DEFAULTS};}}
+// Two permanently visible, independent side editors. Only advanced options collapse.
+const tpEl=(side,id)=>$(side.startsWith('library_')?side+'_'+id:side==='back'?'back_'+id:id);
+let tpSession=null;
+const tpSessions={front:null,back:null};
+function tpRefreshLiteralChoices(fontKey,desired,side=tpSession?.side||'front'){
+  const select=tpEl(side,'tpOpt_literalFont');select.replaceChildren();
+  const preset=state.fontController?.getPresetByKey(fontKey);
+  const choices=preset?state.fontController.getTextFontOptionsForPreset(preset):[[TEXT_FONT_OPTION_SITELEN,'Sitelen font'],[TEXT_FONT_OPTION_NANPA_LINJA_N,'Nanpa-linja-n'],...Object.entries(TP_LITERAL_FACES).map(([k,[,,label]])=>[k,label])];
+  for(const [key,label] of choices)if([TEXT_FONT_OPTION_SITELEN,TEXT_FONT_OPTION_NANPA_LINJA_N,...Object.keys(TP_LITERAL_FACES)].includes(key))select.add(new Option(label,key));
+  select.value=Array.from(select.options).some(o=>o.value===desired)?desired:DEFAULT_LITERAL_FAMILY;
+}
+function tpRefreshAudioPace(side=tpSession?.side||'front'){tpEl(side,'tpLegacySpeed').hidden=tpEl(side,'tpOpt_audioPace').value!=='legacy';}
+function tpInvalidatePreview(side=tpSession?.side||'front'){
+  const session=tpSessions[side];if(!session)return;session.revision++;
+  tpEl(side,'tpStatus').textContent='Source or options changed. Generate to update media. Existing attachments are kept.';
+}
+function closeTpGenerator(){for(const side of ['front','back']){if(tpSessions[side])tpSessions[side].revision++;tpSessions[side]=null;}tpSession=null;}
+function tpUpdateButtons(session,busy=editorAttachmentBusy){
+  const side=session.side,pngOnly=!!session.replacing&&session.replacing.filename.endsWith('.png'),wavOnly=!!session.replacing&&session.replacing.filename.endsWith('.wav');
+  tpEl(side,'tpPreviewPng').disabled=busy||wavOnly;tpEl(side,'tpPreviewWav').disabled=busy||pngOnly;$(side+'TpGenerate').disabled=busy||!!session.replacing;
+  tpEl(side,'tpCancelReplace').hidden=!session.replacing;tpEl(side,'tpCancelReplace').disabled=busy;
+}
+function tpSideText(side){return $(side==='front'?'editPrompt':'editAnswer').value;}
+function tpReadOptions(side=tpSession?.side||'front'){const opts={};for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);opts[k]=typeof d==='boolean'?e.checked:typeof d==='number'?Number(e.value):e.value;}return validateTpSettings(opts);}
+function tpWriteOptions(opts,side=tpSession?.side||'front'){
+  opts=validateTpSettings(opts);const select=tpEl(side,'tpOpt_fontKey');select.replaceChildren();
+  for(const [key,preset] of Object.entries(fontPresets))select.add(new Option(preset.label,key));
+  if(!Array.from(select.options).some(o=>o.value===opts.fontKey))select.add(new Option(opts.fontKey,opts.fontKey));
+  tpRefreshLiteralChoices(opts.fontKey,opts.literalFont,side);
+  for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);if(typeof d==='boolean')e.checked=opts[k];else e.value=String(opts[k]);}tpRefreshAudioPace(side);
+}
+function tpInsert(text,side){const e=tpEl(side,'tpSource');const a=e.selectionStart,b=e.selectionEnd;const prefix=a>0&&!/\s$/.test(e.value.slice(0,a))?' ':'';const suffix=b<e.value.length&&!/^\s/.test(e.value.slice(b))?' ':'';if(e.value.length-(b-a)+prefix.length+text.length+suffix.length>512)return;e.setRangeText(prefix+text+suffix,a,b,'end');e.dispatchEvent(new Event('input'));e.focus();}
+function tpFilterWords(side){const q=tpEl(side,'tpWordSearch').value.trim().toLowerCase(),list=tpEl(side,'tpWordList');list.replaceChildren();for(const w of TP_PICKER_WORDS.filter(w=>w.includes(q)))list.add(new Option(w,w));}
+function tpInitEditor(note){
+  closeTpGenerator();
+  for(const side of ['front','back']){
+    const cap=side==='front'?'Front':'Back';const last=attachmentList(note).filter(a=>a.side===side&&a.generation).at(-1);
+    const session={side,replacing:null,targets:{},speech:new Map(),epoch:editorAttachmentEpoch,revision:0,ready:!!state.fontController};tpSessions[side]=session;
+    tpEl(side,'tpSource').value=note['latin'+cap]??last?.generation.source??'';tpEl(side,'tpShowLatin').checked=note['showLatin'+cap]===true;
+    tpEl(side,'tpStatus').textContent='';tpEl(side,'tpWordSearch').value='';tpFilterWords(side);
+    for(const details of tpEl(side,'tpGenerator').querySelectorAll('details'))details.open=false;
+    tpWriteOptions(last?.generation.settings||tpPrefs(),side);tpUpdateButtons(session,false);
+  }
+}
+async function tpLoadFonts(session){
+  const side=session.side;if(editorAttachmentBusy||tpSessions[side]!==session)return false;
+  const epoch=editorAttachmentEpoch;editorAttachmentBusy=true;el.btnEditorSave.disabled=true;renderEditorAttachments();
+  tpEl(side,'tpStatus').textContent='Loading site font choices…';
+  try{
+    await ensureNanpaMediaReady();if(tpSessions[side]!==session||epoch!==editorAttachmentEpoch)return false;
+    // Read the currently selected values, not the global defaults or the other side.
+    const opts=tpReadOptions(side);if(!Object.hasOwn(fontPresets,opts.fontKey)){opts.fontKey='nasinNanpa';}
+    tpWriteOptions(opts,side);session.ready=true;tpEl(side,'tpStatus').textContent='';return true;
+  }catch(e){if(tpSessions[side]===session)tpEl(side,'tpStatus').textContent='Cannot load site font options: '+e.message;return false;}
+  finally{if(epoch===editorAttachmentEpoch){editorAttachmentBusy=false;el.btnEditorSave.disabled=false;renderEditorAttachments();}}
+}
+async function openTpGenerator(side,replacing=null,kind='both'){
+  if(editorAttachmentBusy||state.exportRunning||!el.editorOverlay.classList.contains('open'))return;
+  const session=tpSessions[side];if(!session)return;tpSession=session;
+  if(replacing){
+    session.replacing=replacing;session.targets={};session.targets[replacing.filename.endsWith('.png')?'png':'wav']=replacing;
+    tpEl(side,'tpSource').value=replacing.generation.source;tpWriteOptions(replacing.generation.settings,side);
+    tpEl(side,'tpStatus').textContent='Editing one attachment. Generate its replacement or cancel replacement. The original is kept until validation succeeds.';
+    tpUpdateButtons(session);tpEl(side,'tpSource').scrollIntoView({block:'nearest'});return;
+  }
+  if(!tpEl(side,'tpSource').value.trim()){tpEl(side,'tpStatus').textContent='Enter Latin Toki Pona above, or use Copy main text.';tpEl(side,'tpSource').focus();return;}
+  if(!session.ready&&!(await tpLoadFonts(session)))return;
+  if(tpSessions[side]!==session)return;
+  // Ordinary generation replaces media with the same source; another source adds
+  // another attachment. Explicit Edit generated media replaces just that item.
+  if(!session.replacing){session.targets={};for(const a of editorAttachments.filter(a=>a.side===side&&a.generation?.source===tpEl(side,'tpSource').value))session.targets[a.filename.endsWith('.png')?'png':'wav']=a;}
+  await tpGenerate(kind,side);
+}
+function tpHaloWidth(o,px){if(!o.halo)return 0;const auto=Math.max(2,Math.min(24,Math.round(px*0.10)));return o.haloWidth<=0?auto:Math.min(o.haloWidth,Math.max(auto,Math.round(px*0.18)));}
+function tpRendererConfig(controller,preset,o){
+  const baseConfig={layout:{fontPx:o.fontPx,align:o.align,spacingPreset:o.spacing,paddingPx:18},paint:{fillStyle:o.foreground,halo:{enabled:o.halo,color:o.haloColor,widthPx:tpHaloWidth(o,o.fontPx)},unknownText:{style:'outline-box',colorMode:'auto',color:null,lineWidthPx:1.5,paddingPx:2,dash:false}},parser:{...EXTENDED_PARSER,mode:preset.parserMode,nanpaColonRendering:o.nanpa,nanpaColonParsing:o.nanpa,numericMode:'compat',literalStyle:'double-quote',extensionStyle:'ssk',cartoucheStyle:'ssk',mixedStyle:'short',showUnknownText:o.unknownHighlight,abbreviateNumericCartouches:o.abbreviated,preserveNumericCartoucheBreaksInAbbreviation:o.spacers,relaxedNanpaLinjanParsing:o.relaxed,relaxedNanpaLinjanRendering:o.relaxed,enableGenericNumericStartGlyphSyntax:o.parseHeads,interpretDoubleQuotesAsTeTo:o.teTo,breakLinesAtFullStops:o.breakStops,nasinNanpaPona:o.nnp,enableHexParsing:o.hex,enableBinaryParsing:o.binary,enableBinaryRendering:o.binary}};
+  const config=controller.buildRendererConfig({preset,textFontOptionKey:o.literalFont,baseConfig});
+  const literal=Object.hasOwn(TP_LITERAL_FACES,o.literalFont)?TP_LITERAL_FACES[o.literalFont][0]:controller.resolveLiteralFontFamily(o.literalFont,preset);
+  config.fonts.roles={...config.fonts.roles,literal,unknown:literal};
+  return config;
+}
+// The shared audio planner omits the rendering flag in some parser calls.
+// Its default is relaxed, so make the selected mode explicit at the injected
+// parser boundary, without changing either shared module or numeric deck code.
+function tpAudioParser(o){const defaults={relaxedNanpaLinjanParsing:o.relaxed,relaxedNanpaLinjanRendering:o.relaxed};return {...NanpaParser,parseNumber:(source,opts={})=>NanpaParser.parseNumber(source,{...defaults,...opts}),splitCapsToProperName:(caps,opts={})=>NanpaParser.splitCapsToProperName(caps,{...defaults,...opts})};}
+async function tpBuildLegacyAudio(source,o,renderer,config){
+  const plan=await buildSitelenAudioPlan({rawText:source,pageMap:state.pageMap,renderer,rendererConfig:{...config,parser:{...config.parser,abbreviateNumericCartouches:false}},CartoucheApi,NanpaParser:tpAudioParser(o),nanpaLinjanMode:'uniform',mixedStyle:'short',relaxedNanpaLinjanParsing:o.relaxed,relaxedNanpaLinjanRendering:o.relaxed,nanpaColonParsing:o.nanpa,nanpaColonRendering:o.nanpa,enableHexParsing:o.hex,enableBinaryParsing:o.binary,enableBinaryRendering:o.binary,silenceTeToAudio:o.silenceTeTo,soundOutPhonotacticUnknownWords:o.soundUnknown,interpretDoubleQuotesAsTeTo:o.teTo,normalizeNonDrawableSourceTokens:true});
+  const speech=(plan.speechLines||[]).join('. ').trim();if(!speech)throw Error('No speech text was produced.');
+  const missing=(plan.skipped||[]).filter(x=>!['quoted','silent-te-to','raw-codepoints-silent'].includes(x.kind));
+  if(missing.length)throw Error('Some input could not be pronounced: '+missing.map(x=>x.text||x.kind).join(', '));
+  const voice=await getVoice(),options={alreadyPreprocessed:true,synthesis_mode:'reference_audio',speed:o.audioSpeed,sample_rate:48000,nanpaColonParsing:o.nanpa,nanpaColonRendering:o.nanpa,enableHexParsing:o.hex,enableBinaryParsing:o.binary,relaxedNanpaLinjanParsing:o.relaxed,relaxedNanpaLinjanRendering:o.relaxed};
+  const result=Array.isArray(plan.literalSpeechSegments)?await playSitelenAudioPlan({audioPlan:plan,voice,renderOptions:options,playSamples:false}):await voice.render(speech,options);
+  if(!result.samples?.length)throw Error('No pronunciation audio was produced.');
+  if(result.warnings?.some(w=>/skipped|missing|fallback/i.test(w.message||String(w))))throw Error('Incomplete pronunciation: '+result.warnings.map(w=>w.message||String(w)).join('; '));
+  return {blob:new Blob([result.wavBytes||wavBytesFromSamples(result.samples,result.sampleRate)],{type:'audio/wav'}),speech};
+}
+// Text to Sitelen's four timing profiles; old projects retain their legacy multiplier.
+const TP_AUDIO_PACES=Object.freeze({fast:[0.75,0.010,0.35],normal:[1,0.200,0.350],slow:[2.25,0.700,0.800],verySlow:[4,1.402,1.250]});
+function tpConcatAudioEntries(entries){
+  const usable=entries.filter(e=>e?.samples?.length);if(!usable.length)throw Error('No pronunciation audio was produced.');
+  const rate=usable[0].sampleRate;if(!Number.isInteger(rate)||rate<8000||rate>192000)throw Error('Invalid sample rate.');
+  let length=0;const chunks=[];
+  for(let i=0;i<usable.length;i++){const e=usable[i];if(e.sampleRate!==rate)throw Error('Inconsistent audio sample rates.');const pause=i+1<usable.length?Math.max(0,Math.round((Number(e.pauseAfterSeconds)||0)*rate)):0;length+=e.samples.length+pause;if(length>Math.min(120*rate,Math.floor((10*1024*1024-44)/2)))throw Error('Generated WAV exceeds the audio size or duration limit. Shorten the input or choose a faster pace.');chunks.push({samples:e.samples,pause});}
+  const samples=new Float32Array(length);let offset=0;for(const c of chunks){samples.set(c.samples,offset);offset+=c.samples.length+c.pause;}return {samples,sampleRate:rate};
+}
+// Match the page's rounding in PCM16 conversion (voice encoder truncates).
+function tpTranscriptWav(samples,rate){const bytes=wavBytesFromSamples(samples,rate),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(let i=0;i<samples.length;i++){const x=Math.max(-1,Math.min(1,Number(samples[i])||0));v.setInt16(44+2*i,Math.round(x*(x<0?32768:32767)),true);}return bytes;}
+async function tpBuildAudio(source,o,renderer,config,shouldCancel=()=>false){
+  if(o.audioPace==='legacy')return tpBuildLegacyAudio(source,o,renderer,config);
+  const voice=await getVoice(),pace=TP_AUDIO_PACES[o.audioPace];let renderedSamples=0;
+  // Check each voice result, including numeric groups whose warnings may not be propagated.
+  const checkedVoice={manifest:voice.manifest,render:async (...args)=>{if(shouldCancel())throw Error('Generation cancelled.');const r=await voice.render(...args);if(r.warnings?.some(w=>/skipped|missing|fallback/i.test(w.message||String(w))))throw Error('Incomplete pronunciation: '+r.warnings.map(w=>w.message||String(w)).join('; '));renderedSamples+=r.samples?.length||0;if(renderedSamples>Math.min(120*(r.sampleRate||48000),Math.floor((10*1024*1024-44)/2)))throw Error('Generated WAV exceeds the audio size or duration limit.');return r;}};
+  const result=await buildSitelenSentenceAudioBuffersFromRawText({rawText:source,pageMap:state.pageMap,renderer,rendererConfig:{...config,paint:{...config.paint,halo:{...config.paint.halo,enabled:false,widthPx:0}}},CartoucheApi,NanpaParser:tpAudioParser(o),nanpaLinjanMode:'uniform',mixedStyle:'short',relaxedNanpaLinjanParsing:o.relaxed,relaxedNanpaLinjanRendering:o.relaxed,nanpaColonParsing:o.nanpa,nanpaColonRendering:o.nanpa,enableHexParsing:o.hex,enableBinaryParsing:o.binary,enableBinaryRendering:o.binary,silenceTeToAudio:o.silenceTeTo,soundOutPhonotacticUnknownWords:o.soundUnknown,interpretDoubleQuotesAsTeTo:o.teTo,normalizeNonDrawableSourceTokens:true,voice:checkedVoice,renderOptions:{synthesis_mode:'reference_audio',pauseScale:pace[0],syllableGapSeconds:pace[1]},linePauseSeconds:pace[2],shouldCancel});
+  if(result.cancelled)throw Error('Generation cancelled.');
+  const missing=(result.skipped||[]).filter(x=>!['quoted','silent-te-to','raw-codepoints-silent'].includes(x.kind));
+  if(missing.length)throw Error('Some input could not be pronounced: '+missing.map(x=>x.text||x.kind).join(', '));
+  const speech=(result.audioPlan?.speechLines||[]).join('. ').trim();if(!speech)throw Error('No speech text was produced.');
+  const {samples,sampleRate}=tpConcatAudioEntries(result.entries||[]);
+  return {blob:new Blob([tpTranscriptWav(samples,sampleRate)],{type:'audio/wav'}),speech};
+}
+async function tpCreateMedia(source,o,renderer,config,mediaKind,shouldCancel=()=>false){
+  let file,speech='';
+        if(mediaKind==='png'){
+        const input=CartoucheApi.prepareInput(source,state.pageMap);
+      let layout={...config.layout,fontPx:o.fontPx*o.scale,paddingPx:18*o.scale};
+      const visualConfig=()=>({...config,paint:{...config.paint,halo:{...config.paint.halo,widthPx:tpHaloWidth(o,layout.fontPx)}},layout});
+      let plan=await renderer.buildRenderPlan({input,...visualConfig()});
+      const fit=Math.min(1,4096/Math.max(1,plan.widthPx),4096/Math.max(1,plan.heightPx),Math.sqrt(16000000/Math.max(1,plan.widthPx*plan.heightPx)));
+      if(fit<1){layout={...layout,fontPx:Math.max(8,Math.floor(layout.fontPx*fit)),paddingPx:Math.max(2,Math.floor(layout.paddingPx*fit))};plan=await renderer.buildRenderPlan({input,...visualConfig()});}
+      if(plan.widthPx>16384||plan.heightPx>16384||plan.widthPx*plan.heightPx>32000000)throw Error('Rendered expression is too large; shorten the source or reduce the font size.');
+      if(!plan.lines?.some(line=>line.runs?.some(run=>run.kind!=='space')))throw Error('No visible content.');
+      if(plan.diagnostics?.length)throw Error('Selected font cannot represent all input: '+plan.diagnostics.map(d=>d.code).join(', '));
+      const rendered=await renderer.renderTextToNewCanvas({input,...visualConfig()});const canvas=rendered.canvas||rendered;
+      if(o.background){const ctx=canvas.getContext('2d');ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=o.backgroundColor;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();}
+          file=new File([await encodeGeneratedPng(canvas)],'sitelen-pona.png',{type:'image/png'});
+        }else{
+          const result=await tpBuildAudio(source,o,renderer,config,shouldCancel);file=new File([result.blob],'toki-pona.wav',{type:'audio/wav'});speech=result.speech;
+        }
+  return {file,speech};
+}
+async function tpGenerate(kind,side=tpSession?.side||'front'){
+  const session=tpSessions[side];tpSession=session;if(!session||!session.ready||editorAttachmentBusy)return;
+  const epoch=editorAttachmentEpoch;editorAttachmentBusy=true;el.btnEditorSave.disabled=true;const revision=++session.revision;tpUpdateButtons(session,true);renderEditorAttachments();$('editorSecurityError').textContent='';
+  const current=()=>tpSessions[side]===session&&epoch===editorAttachmentEpoch&&revision===session.revision;
+  const wanted=kind==='both'?['png','wav']:[kind],outcomes=[];
+  const showStatus=(pending='')=>{if(!current())return;const summary=outcomes.map(r=>r.label+(r.error?' failed: '+r.error:' attached')).join(' · ');tpEl(side,'tpStatus').textContent=[summary,pending].filter(Boolean).join(' · ');};
+  tpEl(side,'tpStatus').textContent='Generating '+(kind==='both'?'image and audio':kind==='png'?'image':'audio')+'…';
+  try{
+    const source=assertRenderSource(tpEl(side,'tpSource').value);if(!source.trim())throw Error('Enter Toki Pona or renderer input.');const o=tpReadOptions(side);const generation={source,settings:o};assertTpGeneration(generation);
+    const controller=state.fontController,preset=controller.getPresetByKey(o.fontKey);if(!preset||!Object.hasOwn(fontPresets,o.fontKey))throw Error('Choose a supported site font.');
+    const config=tpRendererConfig(controller,preset,o);
+    await controller.ensureFamiliesLoaded(o.fontPx*o.scale,Object.values(config.fonts.roles));if(!current())return;
+    const renderer=guardedRenderer(await SitelenRenderer.create(config));if(!current())return;
+    for(const mediaKind of wanted){
+      if(!current())return;
+      const label=mediaKind==='png'?'PNG image':'WAV audio';showStatus('Generating '+label+'…');
+      try{
+        const {file,speech}=await tpCreateMedia(source,o,renderer,config,mediaKind,()=>!current());
+        if(!current())return;
+        const target=session.targets[mediaKind];const replacing=editorAttachments.includes(target)?target:null;
+        const {next,added}=await prepareEditorAttachments(session.side,[file],mediaKind==='png'?'image':'audio',replacing,generation);
+        if(!current())return;
+        if(source!==tpEl(side,'tpSource').value||JSON.stringify(o)!==JSON.stringify(tpReadOptions(side))){tpInvalidatePreview(side);return;}
+        editorAttachments=next;session.targets[mediaKind]=added[0];
+        if(session.replacing===replacing&&replacing)session.replacing=null;
+        if(replacing)session.speech.delete(replacing);if(speech)session.speech.set(added[0],speech);
+        renderEditorAttachments();outcomes.push({label});showStatus();
+        if(matchMedia('(max-width:900px)').matches&&outcomes.filter(r=>!r.error).length===1)$(side+'AttachmentList').children[editorAttachments.filter(a=>a.side===side).indexOf(added[0])]?.scrollIntoView({block:'nearest'});
+      }catch(e){if(!current())return;outcomes.push({label,error:e.message||String(e)});showStatus();}
+    }
+    if(!current())return;
+    const summary=outcomes.map(r=>r.label+(r.error?' failed: '+r.error:' attached')).join(' · ');
+    const success=outcomes.filter(r=>!r.error).length;
+    tpEl(side,'tpStatus').textContent=success?'Media attached'+(success<wanted.length?' (partial)':'')+'. '+summary+'. Remove anything you do not want before saving.':'Generation failed: '+summary+'. Existing attachments are unchanged.';
+    if(success)try{localStorage.setItem(TP_PREF_KEY,JSON.stringify(o));}catch{}
+  }catch(e){if(current())tpEl(side,'tpStatus').textContent='Generation failed: '+e.message;}
+  finally{if(epoch===editorAttachmentEpoch){editorAttachmentBusy=false;el.btnEditorSave.disabled=false;if(tpSessions[side]===session)tpUpdateButtons(session);renderEditorAttachments();}}
+}
+// Layout-preserving library editor uses the same controls and media renderer.
+// This adapter owns no note state; the caller attaches validated files to its draft.
+export function validateLibraryTpSource(source){return assertRenderSource(source);}
+export function mountLibraryTpGenerator(host,side,{source='',settings=null,showLatin=false,copyText,onGenerate,onCancelReplace}={}){
+  const key='library_'+side, panel=$('tpGenerator').cloneNode(true);
+  for(const node of [panel,...panel.querySelectorAll('[id]')])node.id=key+'_'+node.id;
+  for(const label of panel.querySelectorAll('label[for]'))label.htmlFor=key+'_'+label.htmlFor;
+  panel.setAttribute('aria-label',(side.startsWith('front')?'Front':'Back')+' Latin Toki Pona');
+  host.append(panel);const e=id=>tpEl(key,id),input=e('tpSource'),status=e('tpStatus');
+  status.textContent='';input.value=typeof source==='string'?source.slice(0,512):'';e('tpShowLatin').checked=showLatin===true;e('tpCancelReplace').hidden=true;
+  let opts;try{opts=settings?validateTpSettings(settings):tpPrefs();}catch{opts=tpPrefs();}
+  tpWriteOptions(opts,key);tpFilterWords(key);for(const d of panel.querySelectorAll('details'))d.open=false;
+  const read=()=>({source:assertRenderSource(input.value),settings:tpReadOptions(key),showLatin:e('tpShowLatin').checked});
+  const changed=()=>{status.textContent='Source or options changed. Existing media is kept until you generate again.';};
+  let busy=false;const generate=async kind=>{if(busy)return;busy=true;try{await onGenerate(kind,read(),status);}catch(err){status.textContent='Generation failed: '+err.message;}finally{busy=false;}};
+  e('frontTpGenerate').onclick=()=>void generate('both');e('tpPreviewPng').onclick=()=>void generate('png');e('tpPreviewWav').onclick=()=>void generate('wav');
+  e('tpUseSideText').onclick=()=>{const text=copyText();if(text.length>512){status.textContent='Main text exceeds 512 characters; copy a shorter selection.';return;}input.value=text;changed();};
+  e('tpReset').onclick=()=>{tpWriteOptions({...TP_DEFAULTS},key);changed();};
+  e('tpWordSearch').oninput=()=>tpFilterWords(key);e('tpInsertWord').onclick=()=>{if(e('tpWordList').value)tpInsert(e('tpWordList').value,key);};
+  for(const b of panel.querySelectorAll('[data-tp-fraction]'))b.onclick=()=>{if(input.value.length-(input.selectionEnd-input.selectionStart)>=512)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');changed();input.focus();};
+  for(const b of panel.querySelectorAll('[data-tp-syntax]'))b.onclick=()=>tpInsert(b.dataset.tpSyntax,key);
+  e('tpOpt_fontKey').onchange=()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,key);changed();};
+  e('tpOpt_audioPace').onchange=()=>tpRefreshAudioPace(key);
+  panel.addEventListener('input',event=>{if(event.target===input||event.target.id.includes('tpOpt_'))changed();});
+  e('tpRenderOptions').addEventListener('toggle',async()=>{if(!e('tpRenderOptions')?.open||state.fontController||busy)return;try{await ensureNanpaMediaReady();if(panel.isConnected&&!busy)tpWriteOptions(tpReadOptions(key),key);}catch(err){status.textContent='Cannot load site font choices: '+err.message;}});
+  const replacement=(kind=null)=>{e('frontTpGenerate').disabled=!!kind;e('tpPreviewPng').disabled=kind==='wav';e('tpPreviewWav').disabled=kind==='png';e('tpCancelReplace').hidden=!kind;};e('tpCancelReplace').onclick=()=>{onCancelReplace?.();replacement();status.textContent='Replacement cancelled. Existing media unchanged.';};
+  return {panel,read,replacement,restore(g,kind){input.value=g.source;tpWriteOptions(g.settings,key);replacement(kind);status.textContent='Generate the replacement or cancel replacement. Existing media is kept until validation succeeds.';input.scrollIntoView({block:'nearest'});input.focus();}};
+}
+export async function generateLibraryTpMedia(kind,generation,onMedia,onStatus=()=>{}){
+  await builderReady;assertTpGeneration(generation);const {source,settings:o}=generation;
+  if(!['both','png','wav'].includes(kind))throw Error('Invalid media type.');
+  await ensureNanpaMediaReady();const controller=state.fontController,preset=controller.getPresetByKey(o.fontKey);
+  if(!preset||!Object.hasOwn(fontPresets,o.fontKey))throw Error('Choose a supported site font.');
+  const config=tpRendererConfig(controller,preset,o);await controller.ensureFamiliesLoaded(o.fontPx*o.scale,Object.values(config.fonts.roles));
+  const renderer=guardedRenderer(await SitelenRenderer.create(config));const results=[];
+  for(const k of kind==='both'?['png','wav']:[kind]){const label=k==='png'?'PNG image':'WAV audio';onStatus('Generating '+label+'…');try{const {file,speech}=await tpCreateMedia(source,o,renderer,config,k);const bytes=new Uint8Array(await file.arrayBuffer());const filename='tp_nln_user_'+await attachmentDigest(bytes)+'.'+k;const v=await validateMedia(filename,bytes);await onMedia({filename,blob:v.blob,kind:k,speech,generation:structuredClone(generation)});results.push(label+' attached');}catch(err){results.push(label+' failed: '+err.message);}onStatus(results.join(' · '));}
+  if(results.some(s=>s.endsWith(' attached')))try{localStorage.setItem(TP_PREF_KEY,JSON.stringify(o));}catch{}
+  return results;
+}
+function wireTpGenerator(){
+  for(const side of ['front','back']){
+    const e=id=>tpEl(side,id);
+    $(side+'TpGenerate').addEventListener('click',()=>void openTpGenerator(side));
+    e('tpReset').addEventListener('click',()=>{tpWriteOptions({...TP_DEFAULTS},side);tpInvalidatePreview(side);});
+    e('tpCancelReplace').addEventListener('click',()=>{const session=tpSessions[side];if(!session||editorAttachmentBusy)return;session.replacing=null;session.targets={};tpUpdateButtons(session);e('tpStatus').textContent='Replacement cancelled. Existing media unchanged.';});
+    e('tpUseSideText').addEventListener('click',()=>{const text=tpSideText(side);if(text.length>512){e('tpStatus').textContent='Main text exceeds 512 characters; copy a shorter selection.';return;}e('tpSource').value=text;tpInvalidatePreview(side);});
+    e('tpWordSearch').addEventListener('input',()=>tpFilterWords(side));e('tpInsertWord').addEventListener('click',()=>{if(e('tpWordList').value)tpInsert(e('tpWordList').value,side);});
+    e('tpOpt_fontKey').addEventListener('change',()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,side);tpInvalidatePreview(side);});
+    e('tpOpt_audioPace').addEventListener('change',()=>tpRefreshAudioPace(side));
+    e('tpRenderOptions').addEventListener('toggle',()=>{const session=tpSessions[side];if(e('tpRenderOptions').open&&session&&!session.ready&&!editorAttachmentBusy)void tpLoadFonts(session);});
+    for(const b of e('tpGenerator').querySelectorAll('[data-tp-fraction]'))b.addEventListener('click',()=>{const input=e('tpSource');if(input.value.length-(input.selectionEnd-input.selectionStart)>=512)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));input.focus();});
+    for(const b of e('tpGenerator').querySelectorAll('[data-tp-syntax]'))b.addEventListener('click',()=>tpInsert(b.dataset.tpSyntax,side));
+    for(const id of ['tpSource',...Object.keys(TP_DEFAULTS).map(k=>'tpOpt_'+k)])e(id).addEventListener('input',()=>tpInvalidatePreview(side));
+    for(const [id,kind] of [['tpPreviewPng','png'],['tpPreviewWav','wav']])e(id).addEventListener('click',()=>void openTpGenerator(side,null,kind));
+  }
+}
+
 function openEditor(noteId = null) {
+  $("editorSecurityError").textContent="";
   state.editingNoteId = noteId;
   const note = noteId ? state.project.notes.find(item => item.id === noteId) : normalizeNote({});
+  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;editorAttachments=attachmentList(note||{}).map(a=>({...a}));tpInitEditor(note||{});renderEditorAttachments();
+  $('editForwardCard').checked=note?.forwardCard!==false;$('editReverseCard').checked=note?.reverseCard===true;
+  const lessonPanel=$('editLessonMedia'),lessonList=$('editLessonMediaList');lessonPanel.hidden=!note?.lessonType;lessonList.replaceChildren();
+  for(const a of note?.lessonMedia||[]){const row=document.createElement('label'),input=document.createElement('input');row.textContent=`${a.side} · ${a.kind==='png'?'sitelen pona':'audio'} · ${a.slot} `;input.value=a.source;input.dataset.lessonMedia=JSON.stringify(a);row.append(input);lessonList.append(row);}
   $("editSource").value = note?.source || "";
+  $('editKind').value = noteId?(note?.kind==='visual'?'visual':note?.source?'numeric':'general'):(isNanpaProject()?'numeric':'general');
+  $("editKind").closest(".field").hidden=!isNanpaProject();
+  $('editNanpaFormat').checked=note?.nanpaFormat!==false;
+  $('editPrompt').value = note?.prompt || '';
+  $('editAnswer').value = note?.answer || '';
+  $('editAnswerValue').value = note?.answerValue || '';
+  for(const opt of $('editAllowedTypes').options) opt.selected=!!note?.allowedCardTypes?.includes(opt.value);
   $("editCategory").value = note?.category || "Uncategorised";
   $("editExtra").value = note?.extra || "";
   $("editProper").value = note?.properNameRelaxed || "";
@@ -742,55 +1479,107 @@ function openEditor(noteId = null) {
   $("editTags").value = note?.tags || "";
   state.editorCardTextOverrides = normalizeCardTextOverrides(note?.cardTextOverrides);
   populateEditorCardTypes();
+  renderEditorKind();
   el.editorOverlay.classList.add("open");
-  $("editSource").focus();
+  // Do not open the on-screen keyboard before the learner chooses a field.
+  el.editorOverlay.querySelector(".modalBody").scrollTop = 0;
+  if (!matchMedia("(pointer:coarse)").matches) $($("editKind").value==="general"?"editPrompt":"editSource").focus({preventScroll:true});
 }
 
 function closeEditor() {
+  closeTpGenerator();
+  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;clearEditorAttachmentUrls();editorAttachments=[];
   el.editorOverlay.classList.remove("open");
   state.editingNoteId = null;
   state.editorCardTextOverrides = {};
   state.editorCardType = "";
 }
 
-function saveEditor() {
+async function saveEditor() {
+  const epoch=editorAttachmentEpoch;
+  try {
+  if(state.exportRunning||editorAttachmentBusy)return;
+  if(epoch!==editorAttachmentEpoch||!el.editorOverlay.classList.contains('open'))return;
   saveCurrentEditorCardText();
   const existing = state.editingNoteId
     ? state.project.notes.find(item => item.id === state.editingNoteId)
     : normalizeNote({});
+  const general=$("editKind").value==="general";
   const patch = normalizeNote({
     ...existing,
-    source: $("editSource").value,
+    source: general?"":$("editSource").value,
     category: $("editCategory").value,
     cardTextOverrides: state.editorCardTextOverrides,
-    prompt: state.editorCardTextOverrides["abbreviated-to-number"]?.frontPrompt || "",
-    answer: state.editorCardTextOverrides["abbreviated-to-number"]?.backAnswer || "",
+    kind: $('editKind').value,
+    nanpaFormat: existing.lessonType?false:$('editNanpaFormat').checked,
+    ...(existing.lessonType?{lessonMedia:[...$('editLessonMediaList').querySelectorAll('input')].filter(e=>e.value.trim()).map(e=>({...JSON.parse(e.dataset.lessonMedia),source:e.value.trim()}))}:{}),
+    prompt: $('editPrompt').value,
+    answer: $('editAnswer').value,
+    answerValue: $('editAnswerValue').value,
+    allowedCardTypes: [...$('editAllowedTypes').selectedOptions].map(o=>o.value),
     extra: $("editExtra").value,
     properNameRelaxed: $("editProper").value,
     context: $("editContext").value,
     tags: $("editTags").value,
+    attachments:editorAttachments,
+    latinFront:tpEl('front','tpSource').value,
+    latinBack:tpEl('back','tpSource').value,
+    showLatinFront:tpEl('front','tpShowLatin').checked,
+    showLatinBack:tpEl('back','tpShowLatin').checked,
+    reverseCard:general&&$('editReverseCard').checked,
+    forwardCard:!general||$('editForwardCard').checked,
   });
+  assertNoteShape(patch);
+  if(general&&(!sideHasContent(patch,"front")||!sideHasContent(patch,"back")))throw new Error("Enter both a question and an answer (text or media).");
+  if(general&&patch.forwardCard===false&&!patch.reverseCard)throw Error("Select at least one card direction.");
+  if(!state.editingNoteId&&state.project.notes.length>=PROJECT_LIMITS.notes)throw new Error(`A project may contain at most ${PROJECT_LIMITS.notes} notes.`);
+  const candidate={...state.project,notes:state.editingNoteId?state.project.notes.map(n=>n.id===state.editingNoteId?patch:n):[...state.project.notes,patch]};
+  assertProjectSize(candidate);
+  // Validate the final card markup and exact attachment bytes before the editor
+  // closes or the saved note changes. Keep validation errors actionable.
+  if(general||attachmentList(patch).length){
+    patch.validation=validationForNote(patch);
+    if(!patch.validation.ok)throw Error(patch.validation.errors.join(' '));
+    const cards=buildCardDefinitionsForNote(patch,{filenames:mediaFilenamesForNote(patch)});
+    if(!cards.length)throw Error('No applicable card direction.');
+    for(const card of cards){parseGeneratedCardHtml(card.front);parseGeneratedCardHtml(card.back);}
+  }
+  let validatedMedia=new Map();
+  if(attachmentList(patch).length){
+    editorAttachmentBusy=true;el.btnEditorSave.disabled=true;$('editorSecurityError').textContent='Checking saved card media…';
+    validatedMedia=await validateProjectAttachments(candidate,{retainNames:new Set(attachmentList(patch).map(a=>a.filename))});
+    if(epoch!==editorAttachmentEpoch)return;
+  }
+
   if (state.editingNoteId) {
     const index = state.project.notes.findIndex(item => item.id === state.editingNoteId);
-    if (index >= 0) state.project.notes[index] = { ...state.project.notes[index], ...patch, id: state.editingNoteId, updatedAt: nowIso() };
+    if (index >= 0) {
+      state.project.notes[index] = { ...patch, id: state.editingNoteId, updatedAt: nowIso() };
+      state.selectedNoteId = state.editingNoteId;
+    }
   } else {
     state.project.notes.push(patch);
     state.selectedNoteId = patch.id;
   }
   state.mediaCache.clear();
+  for(const [name,blob] of validatedMedia)state.mediaCache.set(name,blob);
   closeEditor();
   validateAllNotes();
-  if (state.selectedNoteId) void selectNote(state.selectedNoteId);
+  if (state.selectedNoteId) showBuilderPreview(state.selectedNoteId);
+  }catch(error){if(epoch===editorAttachmentEpoch){$("editorSecurityError").textContent=error.message;setStatus(`Note not saved: ${error.message}`);}}
+  finally{if(epoch===editorAttachmentEpoch){editorAttachmentBusy=false;el.btnEditorSave.disabled=false;renderEditorAttachments();}}
 }
 
 function parseCsv(text) {
   const input = String(text ?? "").replace(/^\uFEFF/, "");
+  if(input.length>PROJECT_LIMITS.fileBytes||new TextEncoder().encode(input).length>PROJECT_LIMITS.fileBytes)throw new Error("CSV exceeds 8 MiB.");
   const rows = [];
   let row = [];
   let field = "";
   let quoted = false;
   for (let i = 0; i < input.length; i += 1) {
     const char = input[i];
+    if(field.length>PROJECT_LIMITS.text||row.length>=PROJECT_LIMITS.csvColumns||rows.length>PROJECT_LIMITS.notes)throw new Error("CSV exceeds field, column or note limits.");
     if (quoted) {
       if (char === '"' && input[i + 1] === '"') {
         field += '"';
@@ -815,6 +1604,7 @@ function parseCsv(text) {
       field += char;
     }
   }
+  if(quoted)throw new Error("CSV contains an unterminated quoted field.");
   if (field.length || row.length) {
     row.push(field.replace(/\r$/, ""));
     rows.push(row);
@@ -830,22 +1620,25 @@ function notesFromCsv(text) {
   const rows = parseCsv(text);
   if (!rows.length) return [];
   const known = new Set([
-    "prompt", "answer", "extra", "category", "decimal", "source", "number", "input",
+    "prompt", "answer", "front", "back", "question", "extra", "category", "decimal", "source", "number", "input",
     "propernamerelaxed", "strictrecognition", "fullcartouchewords", "abbreviatedcartouchewords",
-    "hashabbreviation", "tags", "context",
+    "hashabbreviation", "tags", "context", "kind", "answervalue", "nanpaformat",
   ]);
   const firstCanonical = rows[0].map(canonicalHeader);
   const hasHeader = firstCanonical.some(value => known.has(value));
   const headers = hasHeader ? firstCanonical : ["prompt", "answer"];
+  if(hasHeader&&headers.some(h=>FORBIDDEN_KEYS.has(h)||h==="proto"))throw new Error("CSV contains a prohibited column name.");
+  if(hasHeader&&new Set(headers.filter(h=>known.has(h))).size!==headers.filter(h=>known.has(h)).length)throw new Error("CSV contains duplicate recognised column names.");
   const dataRows = hasHeader ? rows.slice(1) : rows;
 
   return dataRows.map(values => {
-    const record = {};
-    headers.forEach((header, index) => { record[header] = values[index] ?? ""; });
-    return normalizeNote({
+    const record = Object.create(null);
+    headers.forEach((header, index) => { if(known.has(header))record[header] = values[index] ?? ""; });
+    const note = normalizeNote({
       source: record.decimal || record.source || record.number || record.input || "",
-      prompt: record.prompt || "",
-      answer: record.answer || "",
+      kind: record.kind, answerValue: record.answervalue, nanpaFormat: !/^(false|0|no)$/i.test(record.nanpaformat || ""),
+      prompt: record.prompt || record.front || record.question || "",
+      answer: record.answer || record.back || "",
       extra: record.extra || "",
       category: record.category || "Uncategorised",
       properNameRelaxed: record.propernamerelaxed || "",
@@ -856,14 +1649,19 @@ function notesFromCsv(text) {
       tags: record.tags || "",
       context: record.context || "",
     });
+    assertNoteShape(note);return note;
   });
 }
 
 function importCsvText(text, { replace = false } = {}) {
+  if(state.exportRunning)throw new Error("Wait until export completes.");
   const notes = notesFromCsv(text);
+  const combined=replace?notes:[...state.project.notes,...notes];
+  assertNoteCollection(combined);assertProjectSize({...state.project,notes:combined});
   if (!notes.length) throw new Error("The CSV did not contain any notes.");
   if (replace) state.project.notes = notes;
   else state.project.notes.push(...notes);
+  if(usesNanpaNotes(notes))state.project.projectMode="nanpa";
   state.mediaCache.clear();
   state.selectedNoteId = notes[0]?.id || null;
   validateAllNotes();
@@ -871,7 +1669,7 @@ function importCsvText(text, { replace = false } = {}) {
   if (state.selectedNoteId) void selectNote(state.selectedNoteId);
 }
 
-function buildBaseRendererConfig({ abbreviated = false, nasinNanpaPona = false, fontPx = null } = {}) {
+function buildBaseRendererConfig({ abbreviated = false, nasinNanpaPona = false, fontPx = null, nanpaFormat = true } = {}) {
   const settings = state.project.settings;
   const preset = state.fontController.getActivePreset();
   const effectiveFontPx = fontPx == null ? settings.fontPx : clampNumber(fontPx, 8, 512, settings.fontPx);
@@ -888,6 +1686,8 @@ function buildBaseRendererConfig({ abbreviated = false, nasinNanpaPona = false, 
       unknownText: { style: "outline-box", colorMode: "auto", lineWidthPx: 1.5, paddingPx: 2, dash: false },
     },
     parser: {
+      ...EXTENDED_PARSER,
+      nanpaColonRendering: nanpaFormat,
       mode: preset.parserMode,
       literalStyle: "double-quote",
       extensionStyle: "ssk",
@@ -909,40 +1709,93 @@ function buildBaseRendererConfig({ abbreviated = false, nasinNanpaPona = false, 
   return state.fontController.buildRendererConfig({ preset, baseConfig });
 }
 
+// A second independent barrier: inspect the renderer's actual parsed AST,
+// including syntax aliases and the audio planner's prepared input, before any
+// renderer path is allowed to load image data. This leaves the common renderer
+// unchanged and confines this restriction to the Anki builder.
+const SAFE_AST_SEGMENTS=new Set(['text','quote','bracket','mixedCartouche','literalNumber','nativeAsciiQuotedCartouche']);
+function assertSafeRendererAst(ast) {
+  if(ast?.type!=='document'||!Array.isArray(ast.lines))throw new Error('Unsupported renderer input structure.');
+  for(const line of ast.lines){
+    if(!Array.isArray(line.children))throw new Error('Unsupported renderer line.');
+    for(const segment of line.children)if(!SAFE_AST_SEGMENTS.has(segment?.kind))throw new Error('Unsupported renderer instruction in Anki card source. Image loading is prohibited.');
+  }
+  return ast;
+}
+function guardedRenderer(renderer) {
+  const checkedParse=async opts=>{
+    const source=assertString(opts.input??'','Prepared renderer input',8192);
+    if(IMAGE_DIRECTIVE.test(source))throw new Error('Image-loading instructions are not supported in Anki note sources.');
+    const parsed=await renderer.parseInput(opts);assertSafeRendererAst(parsed.ast);return parsed;
+  };
+  return Object.freeze({
+    parseInput:checkedParse,
+    async buildRenderPlan(opts={}){
+      const ast=opts.ast?assertSafeRendererAst(opts.ast):(await checkedParse({input:opts.input,parser:opts.parser})).ast;
+      return renderer.buildRenderPlan({...opts,ast});
+    },
+    async renderTextToNewCanvas(opts={}){
+      await checkedParse({input:opts.input,parser:opts.parser});
+      return renderer.renderTextToNewCanvas(opts);
+    },
+    renderRunToNewCanvas:opts=>renderer.renderRunToNewCanvas(opts),
+  });
+}
+
 async function getRenderer(options = {}) {
   const config = buildBaseRendererConfig(options);
   const signature = JSON.stringify(config);
   if (!state.rendererBySignature.has(signature)) {
     await state.fontController.ensureFamiliesLoaded(config.layout.fontPx);
-    state.rendererBySignature.set(signature, await SitelenRenderer.create(config));
+    state.rendererBySignature.set(signature, guardedRenderer(await SitelenRenderer.create(config)));
   }
   return { renderer: state.rendererBySignature.get(signature), config };
 }
 
 function findNumericCartoucheRun(plan) {
   const runs = (plan?.lines || []).flatMap(line => line.runs || []);
-  return runs.find(run => run.kind === "cartouche" && ["number", "date", "time"].includes(run.fontRole))
+  return runs.find(run => run.isMixedCartouche === true && run.isNumericCartouche === true)
+    || runs.find(run => run.kind === "cartouche" && ["number", "date", "time"].includes(run.fontRole))
     || runs.find(run => run.kind === "cartouche" && run.fontFamily === DEFAULT_NUMBER_FAMILY)
-    || runs.find(run => run.kind === "cartouche")
+    || runs.find(run => run.kind === "cartouche" && run.isNumericCartouche)
     || null;
 }
 
-async function renderNumericCartoucheBlob(source, { abbreviated }) {
-  const { renderer, config } = await getRenderer({ abbreviated, nasinNanpaPona: false });
+async function renderNumericCartoucheBlob(source, { abbreviated, nanpaFormat = true }) {
+  assertRenderSource(source);
+  const { renderer, config } = await getRenderer({ abbreviated, nasinNanpaPona: false, nanpaFormat });
   // The media path always forces nasin nanpa pona conversion off.
   config.parser.nasinNanpaPona = false;
   const plan = await renderer.buildRenderPlan({ input: source, ...config });
   const run = findNumericCartoucheRun(plan);
   if (!run) throw new Error(`No numeric cartouche was produced for “${source}”.`);
+  const visibleRuns = (plan.lines || []).flatMap(line=>line.runs||[]).filter(r=>r.kind !== 'space');
+  if (visibleRuns.length > 1 || run.sourceText !== source && (parseRelaxedNumber(source,nanpaFormat)?.isLiteralHead || parseRelaxedNumber(source,nanpaFormat)?.isLiteralTail)) {
+    const rendered = await renderWholeExpression(renderer,config,source);
+    return encodeGeneratedPng(rendered.canvas || rendered);
+  }
   const canvas = await renderer.renderRunToNewCanvas({
     run,
     supersampleScale: state.project.settings.renderScale,
     downsample: false,
   });
-  return await canvasToPngBlob(canvas);
+  return await encodeGeneratedPng(canvas);
 }
 
+async function renderWholeExpression(renderer,config,source) {
+  assertRenderSource(source);
+  const scale=state.project.settings.renderScale;
+  const layout={...config.layout,fontPx:config.layout.fontPx*scale,paddingPx:config.layout.paddingPx*scale};
+  return renderer.renderTextToNewCanvas({input:source,...config,layout});
+}
+async function renderVisualBlob(source,nanpaFormat=true) {
+  assertRenderSource(source);
+  const {renderer,config} = await getRenderer({abbreviated:false,nanpaFormat});
+  const rendered=await renderWholeExpression(renderer,config,source);
+  return encodeGeneratedPng(rendered.canvas||rendered);
+}
 async function nasinNanpaPonaEquivalent(source) {
+  assertRenderSource(source);
   if (!state.project.settings.includeNasinNanpaPonaEquivalent) return "";
   const { renderer, config } = await getRenderer({ abbreviated: false, nasinNanpaPona: true });
   const plan = await renderer.buildRenderPlan({ input: source, ...config });
@@ -964,8 +1817,9 @@ async function getVoice() {
   return state.voice;
 }
 
-async function renderAudioBlob(source) {
-  const { renderer, config } = await getRenderer({ abbreviated: false, nasinNanpaPona: false });
+async function renderAudioBlob(source,nanpaFormat=true) {
+  assertRenderSource(source);
+  const { renderer, config } = await getRenderer({ abbreviated: false, nasinNanpaPona: false, nanpaFormat });
   config.parser.nasinNanpaPona = false;
   const audioPlan = await buildSitelenAudioPlan({
     rawText: source,
@@ -974,6 +1828,8 @@ async function renderAudioBlob(source) {
     rendererConfig: config,
     CartoucheApi,
     NanpaParser,
+    ...EXTENDED_PARSER,
+    nanpaColonRendering: nanpaFormat,
     nanpaLinjanMode: "uniform",
     mixedStyle: "short",
     relaxedNanpaLinjanParsing: true,
@@ -983,17 +1839,22 @@ async function renderAudioBlob(source) {
   const speech = (audioPlan.speechLines || []).join(". ").trim();
   if (!speech) throw new Error(`No speech text was produced for “${source}”.`);
   const voice = await getVoice();
-  return await voice.renderWavBlob(speech, {
-    alreadyPreprocessed: true,
-    synthesis_mode: "reference_audio",
-    speed: state.project.settings.audioSpeed,
-    sample_rate: 48000,
-  });
+  const options = {alreadyPreprocessed:true,synthesis_mode:'reference_audio',speed:state.project.settings.audioSpeed,sample_rate:48000,...EXTENDED_PARSER,nanpaColonRendering:nanpaFormat};
+  if(Array.isArray(audioPlan.literalSpeechSegments)) {
+    const result=await playSitelenAudioPlan({audioPlan,voice,renderOptions:options,playSamples:false});
+    if(!result.samples?.length) throw new Error(`No audio samples for ${source}`);
+    return new Blob([wavBytesFromSamples(result.samples,result.sampleRate)],{type:'audio/wav'});
+  }
+  const result=await voice.render(speech,options);
+  if(!result.samples?.length) throw new Error(`No audio samples for ${source}`);
+  if(result.warnings?.some(w=>/skipped|missing nanpa unit|missing syllable unit.*fallback/i.test(w.message))) throw new Error(`Incomplete pronunciation for ${source}: ${result.warnings.map(w=>w.message).join('; ')}`);
+  return new Blob([result.wavBytes],{type:'audio/wav'});
 }
 
 function noteStableBase(note) {
   return fnv1a(JSON.stringify({
     source: note.source,
+    ...(note.kind === "visual" ? {kind:note.kind} : {}),
     prompt: note.prompt,
     category: note.category,
     properName: note.properNameRelaxed,
@@ -1005,7 +1866,7 @@ function nasinNanpaPonaFilenameForNote(note, equivalent) {
   const base = noteStableBase(note);
   const signature = fnv1a(JSON.stringify({
     equivalent,
-    font: "nasinNanpa",
+    font: settings.fontKey, revision: Object.hasOwn(fontPresets,settings.fontKey)?fontPresets[settings.fontKey].rev:undefined,
     fontPx: Math.max(8, Math.round(settings.fontPx * settings.nnpFontScale)),
     nnpFontScale: settings.nnpFontScale,
     scale: settings.renderScale,
@@ -1028,33 +1889,81 @@ async function generateNasinNanpaPonaMedia(note) {
   return { equivalent, filename, blob: state.mediaCache.get(filename) };
 }
 
+function effectiveCardTypes(note) {
+  const types = {...state.project.settings.cardTypes};
+  if(note.allowedCardTypes?.length) for(const [type,def] of Object.entries(CARD_TYPE_DEFINITIONS)) if(!note.allowedCardTypes.includes(type)) types[def.settingKey]=false;
+  return types;
+}
+// Only ordinary words and initial-letter proper-name cartouches enter this renderer.
+const LESSON_INITIALS={a:'awen',e:'esun',i:'ijo',j:'jan',k:'kasi',l:'lipu',m:'meli',n:'nimi',o:'ona',p:'pali',s:'soweli',t:'toki',u:'uta',w:'waso'};
+function ordinaryLessonInput(source,size){
+  if(!ordinarySource(source))throw Error('Only ordinary Toki Pona text is supported in lesson media.');
+  const lines=[];let line=[],count=0;
+  for(let token of source.trim().split(/\s+/)){const match=token.match(/^([A-Z][a-z]+)([.,!?;:]?)$/);let units=1;if(match){const initials=[...match[1].toLowerCase()].map(c=>LESSON_INITIALS[c]);if(initials.some(x=>!x))throw Error('Invalid proper-name letter.');units=initials.length;token='['+initials.join(' ')+']'+match[2];}
+    if(size===32&&line.length&&count+units>8){lines.push(line.join(' '));line=[];count=0;}line.push(token);count+=units;}
+  if(line.length)lines.push(line.join(' '));return lines.join('\n');
+}
+async function renderOrdinaryLessonImage(source,size){
+  await ensureNanpaMediaReady();const controller=state.fontController,preset=controller.getPresetByKey(state.project.settings.fontKey);
+  const config=tpRendererConfig(controller,preset,{...TP_DEFAULTS,fontPx:size,scale:1,align:'center',nanpa:false,abbreviated:false,spacers:false,nnp:false,parseHeads:false,hex:false,binary:false,teTo:false});
+  Object.assign(config.parser,{enableTemporalNumericHeads:false,enableLiteralNumericHeads:false,nanpaColonParsing:false,nanpaColonRendering:false,nasinNanpaPona:false});
+  const signature='ordinary:'+JSON.stringify(config);if(!state.rendererBySignature.has(signature)){await controller.ensureFamiliesLoaded(size);state.rendererBySignature.set(signature,guardedRenderer(await SitelenRenderer.create(config)));}
+  const renderer=state.rendererBySignature.get(signature),input=ordinaryLessonInput(source,size),plan=await renderer.buildRenderPlan({input,...config});
+  const runs=plan.lines.flatMap(l=>l.runs||[]);
+  if(runs.some(r=>r.isNumericCartouche||r._element?.isNumericCartouche||['number','date','time'].includes(r.fontRole)||r.sourceTransform==='nasinNanpaPona'))throw Error('Unexpected numeric conversion in ordinary Toki Pona lesson.');
+  if(runs.some(r=>r.isUnrecognized))throw Error('Unrecognised lesson glyph: '+runs.filter(r=>r.isUnrecognized).map(r=>r.sourceText||r.encodedText).join(', '));
+  if(plan.diagnostics?.length)throw Error('Selected font cannot represent lesson text: '+plan.diagnostics.map(d=>d.code).join(', '));
+  if(!plan.lines?.some(l=>l.runs?.some(r=>r.kind!=='space')))throw Error('No visible lesson glyphs.');
+  const rendered=await renderer.renderTextToNewCanvas({input,...config}),canvas=rendered.canvas||rendered,ctx=canvas.getContext('2d');ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();return encodeGeneratedPng(canvas);
+}
+async function renderOrdinaryLessonAudio(source){
+  if(!ordinarySource(source)||/[<>^]/.test(source))throw Error('Invalid spoken lesson text.');
+  const r=await (await getVoice()).render(source.toLowerCase(),{alreadyPreprocessed:true,synthesis_mode:'reference_audio',numericTypedHeadSyllableAudio:false,speed:1});
+  if(!r.samples?.length||r.conversions?.length||r.warnings?.some(w=>/skipped|missing|fallback/i.test(w.message||'')&&!/using .*\+n composite/.test(w.message||'')))throw Error('Incomplete pronunciation: '+(r.warnings||[]).map(w=>w.message).join('; '));
+  // Speech-only curriculum audio uses 24 kHz mono PCM to keep portable decks compact.
+  const ratio=r.sampleRate/24000,n=Math.floor(r.samples.length/ratio),samples=new Float32Array(n);
+  for(let i=0;i<n;i++){const start=Math.floor(i*ratio),end=Math.max(start+1,Math.floor((i+1)*ratio));let sum=0;for(let j=start;j<end;j++)sum+=r.samples[j]||0;samples[i]=sum/(end-start);}
+  return new Blob([wavBytesFromSamples(samples,24000)],{type:'audio/wav'});
+}
+function lessonMediaNames(note){return Object.fromEntries(note.lessonMedia.map((a,i)=>{const signature=JSON.stringify([a.kind,a.source,a.size,a.kind==='png'?state.project.settings.fontKey:'voice-reference-24k','v1']);return ['lesson'+i,`tp_lang_${fnv1a(signature)}_${fnv1a([...signature].reverse().join(''))}.${a.kind}`];}));}
+async function generateLessonMedia(note,previewOnly){
+  const filenames=lessonMediaNames(note),errors=[];
+  for(const [i,a] of note.lessonMedia.entries()){if(state.cancelRequested&&!previewOnly)throw Error('Generation cancelled.');const key='lesson'+i,name=filenames[key];try{if(!state.mediaCache.has(name))state.mediaCache.set(name,await (a.kind==='png'?renderOrdinaryLessonImage(a.source,a.size):renderOrdinaryLessonAudio(a.source)));}catch(e){const message=`${a.kind} for “${a.source}”: ${e.message}`;if(!previewOnly)throw Error(message);errors.push(message);delete filenames[key];}}
+  return {filenames,errors};
+}
+function lessonMediaHtml(note,names,side,slot){return note.lessonMedia.map((a,i)=>{const name=names['lesson'+i];if(!name||a.side!==side||a.slot!==slot)return '';return a.kind==='png'?`<div><img src="${escapeHtml(name)}" alt="Sitelen pona"></div>`:`<div>[sound:${escapeHtml(name)}]</div>`;}).join('');}
 function mediaFilenamesForNote(note) {
+  if(note.lessonType&&note.validation?.ok)return lessonMediaNames(note);
   if (!note.source || !note.validation?.ok) return {};
   const settings = state.project.settings;
   const base = noteStableBase(note);
   const imageSignature = fnv1a(JSON.stringify({
-    font: "nasinNanpa",
+    font: settings.fontKey, revision: Object.hasOwn(fontPresets,settings.fontKey)?fontPresets[settings.fontKey].rev:undefined,
     fontPx: settings.fontPx,
     scale: settings.renderScale,
     foreground: settings.foreground,
-    relaxed: true,
+    relaxed: true, nanpaFormat: note.nanpaFormat===true, rendererRevision:"317",
   })).slice(0, 6);
-  const audioSignature = fnv1a(JSON.stringify({ speed: settings.audioSpeed, voice: "reference_audio", relaxed: true })).slice(0, 6);
+  const audioSignature = fnv1a(JSON.stringify({ speed: settings.audioSpeed, voice: "reference_audio", relaxed: true, nanpaFormat:note.nanpaFormat===true, rendererRevision:"317" })).slice(0, 6);
+  const types=effectiveCardTypes(note);
+  if(note.kind === "visual") return {abbreviated:`${MEDIA_PREFIX}${base}_${imageSignature}_visual.png`};
   return {
-    abbreviated: settings.generateAbbreviated
+    abbreviated: Object.values(types).some(Boolean)
       ? `${MEDIA_PREFIX}${base}_${imageSignature}_abbr${settings.showSpacers ? "_spacer" : ""}.png`
       : "",
-    full: settings.generateFull
+    full: (types.fullToNumber || types.numberToFull)
       ? `${MEDIA_PREFIX}${base}_${imageSignature}_full.png`
       : "",
-    audio: settings.generateAudio
+    audio: (types.audioToNumber || types.numberToAudio)
       ? `${MEDIA_PREFIX}${base}_${audioSignature}_audio_normal.wav`
       : "",
   };
 }
 
 async function generateNoteMedia(note, { previewOnly = false } = {}) {
+  if(note.lessonType&&note.validation?.ok)return generateLessonMedia(note,previewOnly);
   if (!note.validation?.ok || !note.source) return {};
+  await ensureNanpaMediaReady();
   const filenames = mediaFilenamesForNote(note);
   const result = { filenames, errors: [] };
   const attempt = async (label, filename, generator, blobKey) => {
@@ -1069,9 +1978,13 @@ async function generateNoteMedia(note, { previewOnly = false } = {}) {
       if (key) result.filenames[key] = "";
     }
   };
-  await attempt("abbreviated cartouche", filenames.abbreviated, () => renderNumericCartoucheBlob(note.source, { abbreviated: true }), "abbreviatedBlob");
-  await attempt("full cartouche", filenames.full, () => renderNumericCartoucheBlob(note.source, { abbreviated: false }), "fullBlob");
-  await attempt("audio", filenames.audio, () => renderAudioBlob(note.source), "audioBlob");
+  if(note.kind === 'visual') {
+    await attempt('visual source',filenames.abbreviated,()=>renderVisualBlob(note.source,note.nanpaFormat),'abbreviatedBlob');
+    return result;
+  }
+  await attempt("abbreviated cartouche", filenames.abbreviated, () => renderNumericCartoucheBlob(note.source, { abbreviated: true, nanpaFormat: note.nanpaFormat }), "abbreviatedBlob");
+  await attempt("full cartouche", filenames.full, () => renderNumericCartoucheBlob(note.source, { abbreviated: false, nanpaFormat: note.nanpaFormat }), "fullBlob");
+  await attempt("audio", filenames.audio, () => renderAudioBlob(note.source,note.nanpaFormat), "audioBlob");
   if (state.project.settings.includeNasinNanpaPonaEquivalent) {
     try {
       const nnpMedia = await generateNasinNanpaPonaMedia(note);
@@ -1104,12 +2017,12 @@ function cardFrontPromptHtml(note, type) {
   const definition = CARD_TYPE_DEFINITIONS[type];
   const override = cardTextOverride(note, type).frontPrompt;
   const text = override || definition?.defaultFront || "";
-  return text ? `<div class="prompt">${text}</div>` : "";
+  return text ? `<div class="prompt">${escapeCardText(text)}</div>` : "";
 }
 
 function cardMainAnswerHtml(note, type, defaultHtml) {
   const override = cardTextOverride(note, type).backAnswer;
-  return override ? `<div class="customAnswer">${override}</div>` : defaultHtml;
+  return override ? `<div class="customAnswer">${escapeCardText(override)}</div>` : defaultHtml;
 }
 
 function cardBack(note, media, { includeProper = true, type = "abbreviated-to-number" } = {}) {
@@ -1117,12 +2030,12 @@ function cardBack(note, media, { includeProper = true, type = "abbreviated-to-nu
   const proper = note.properNameRelaxed || parsed?.properName || "";
   const image = media.filenames?.abbreviated || media.filenames?.full || "";
   const pieces = [
-    cardMainAnswerHtml(note, type, `<div class="answerNumber">${escapeHtml(note.source)}</div>`),
-    includeProper && proper ? `<div class="properName">${escapeHtml(proper)}</div>` : "",
+    cardMainAnswerHtml(note, type, `<div class="answerNumber">${escapeCardText(note.answerValue || note.source)}</div>`),
+    includeProper && proper ? `<div class="properName">${escapeCardText(proper)}</div>` : "",
     image ? `<div class="cartouche"><img src="${escapeHtml(image)}"></div>` : "",
     nasinNanpaPonaAnswerHtml(media),
-    note.extra ? `<div class="extra">${escapeHtml(note.extra)}</div>` : "",
-    note.context ? `<div class="context">${escapeHtml(note.context)}</div>` : "",
+    note.extra ? `<div class="extra">${escapeCardText(note.extra)}</div>` : "",
+    note.context ? `<div class="context">${escapeCardText(note.context)}</div>` : "",
   ];
   return pieces.filter(Boolean).join("");
 }
@@ -1138,11 +2051,44 @@ function buildTsvFile(rows) {
 }
 
 function buildCardDefinitionsForNote(note, media) {
-  const types = state.project.settings.cardTypes;
+  assertNoteShape(note);
+  const types = effectiveCardTypes(note);
   const names = media?.filenames || {};
   const proper = note.properNameRelaxed || note.validation?.parsed?.properName || "";
   const cards = [];
-  const add = (type, label, front, back) => cards.push({ type, label, front, back });
+  const add = (type, label, front, back) => {
+    // Do not reveal pronunciation on a recall prompt. Listening cards already
+    // have audio on the front; every other numeric answer can reuse the WAV.
+    if (note.kind !== 'visual' && note.source && types.numberToAudio && names.audio && type !== 'audio-to-number') {
+      const sound = `[sound:${escapeHtml(names.audio)}]`;
+      if (!back.includes(sound)) back += `<div class="pronunciation">${sound}</div>`;
+    }
+    if(note.source||note.kind==='visual'){front+=latinCardHtml(note,'front')+attachmentHtml(note,'front');back+=latinCardHtml(note,'back')+attachmentHtml(note,'back');}
+    // The builder owns the complete markup vocabulary; never export arbitrary HTML.
+    parseGeneratedCardHtml(front);parseGeneratedCardHtml(back);
+    cards.push({ type, label, front, back });
+  };
+  if(note.kind === 'visual') {
+    if(names.abbreviated) {
+      const img = `<img src="${escapeHtml(names.abbreviated)}">`;
+      if(state.project.settings.visualRecognition!==false) add('visual-recognition','Sitelen → meaning',`<div class="prompt">${escapeCardText(note.prompt || 'Read this')}</div>${img}`,`${escapeCardText(note.answer)}<div class="extra">${escapeCardText(note.source)} ${escapeCardText(note.extra)}</div>`);
+      if(state.project.settings.visualProduction!==false) add('visual-production','Meaning → sitelen',`<div class="prompt">${escapeCardText(note.visualProductionPrompt || 'Write this in sitelen pona')}</div>${escapeCardText(note.visualProductionCue || note.answer)}`,`${img}${note.visualProductionCue ? `<div class="extra">${escapeCardText(note.answer)}</div>` : ''}<div class="extra">${escapeCardText(note.source)} ${escapeCardText(note.extra)}</div>`);
+    }
+    return cards;
+  }
+  if(note.lessonType){
+    const side=s=>escapeCardText(s==='front'?note.prompt:note.answer)+latinCardHtml(note,s)+lessonMediaHtml(note,names,s,'main')+attachmentHtml(note,s);
+    const front=side('front')+lessonMediaHtml(note,names,'front','example'),back=side('back')+(note.extra?`<div class="extra">${escapeCardText(note.extra)}</div>`:'')+lessonMediaHtml(note,names,'back','example');
+    if(note.forwardCard!==false)add(note.lessonType,'Toki Pona lesson',front,back);if(note.reverseCard)add(note.lessonType+'-reverse','Reverse lesson',back,front);return cards;
+  }
+  if(!note.source) {
+    if(sideHasContent(note,'front')&&sideHasContent(note,'back')){
+      const front=escapeCardText(note.prompt)+latinCardHtml(note,'front')+attachmentHtml(note,'front'),back=escapeCardText(note.answer)+latinCardHtml(note,'back')+attachmentHtml(note,'back'),extra=note.extra?`<div class="extra">${escapeCardText(note.extra)}</div>`:'';
+      if(note.forwardCard!==false)add('general',note.attachments?.length?'General card':'General text card',front,back+extra);
+      if(note.reverseCard)add('general-reverse','General reverse card',back,front+extra);
+    }
+    return cards;
+  }
   if (types.abbreviatedToNumber && names.abbreviated) {
     const type = "abbreviated-to-number";
     add(type, CARD_TYPE_DEFINITIONS[type].label,
@@ -1152,8 +2098,8 @@ function buildCardDefinitionsForNote(note, media) {
   if (types.numberToProperName && proper) {
     const type = "number-to-proper-name";
     add(type, CARD_TYPE_DEFINITIONS[type].label,
-      `${cardFrontPromptHtml(note, type)}<div class="sourceNumber">${escapeHtml(note.source)}</div>`,
-      `${cardMainAnswerHtml(note, type, `<div class="properName answer">${escapeHtml(proper)}</div>`)}${names.abbreviated ? `<img src="${escapeHtml(names.abbreviated)}">` : ""}${nasinNanpaPonaAnswerHtml(media)}${note.extra ? `<div class="extra">${escapeHtml(note.extra)}</div>` : ""}`);
+      `${cardFrontPromptHtml(note, type)}<div class="sourceNumber">${escapeCardText(note.answerValue || note.source)}</div>`,
+      `${cardMainAnswerHtml(note, type, `<div class="properName answer">${escapeCardText(proper)}</div>`)}${names.abbreviated ? `<img src="${escapeHtml(names.abbreviated)}">` : ""}${nasinNanpaPonaAnswerHtml(media)}${note.extra ? `<div class="extra">${escapeCardText(note.extra)}</div>` : ""}`);
   }
   if (types.audioToNumber && names.audio) {
     const type = "audio-to-number";
@@ -1164,7 +2110,7 @@ function buildCardDefinitionsForNote(note, media) {
   if (types.properNameToNumber && proper) {
     const type = "proper-name-to-number";
     add(type, CARD_TYPE_DEFINITIONS[type].label,
-      `${cardFrontPromptHtml(note, type)}<div class="properName">${escapeHtml(proper)}</div>`,
+      `${cardFrontPromptHtml(note, type)}<div class="properName">${escapeCardText(proper)}</div>`,
       cardBack(note, media, { includeProper: false, type }));
   }
   if (types.fullToNumber && names.full) {
@@ -1173,9 +2119,19 @@ function buildCardDefinitionsForNote(note, media) {
       `${cardFrontPromptHtml(note, type)}<img src="${escapeHtml(names.full)}">`,
       cardBack(note, media, { type }));
   }
-  if (!note.source && note.prompt && note.answer) {
-    add("general", "General text card", note.prompt, `${note.answer}${note.extra ? `<div class="extra">${escapeHtml(note.extra)}</div>` : ""}`);
-  }
+  const numericFront = `<div class="sourceNumber">${escapeCardText(note.answerValue || note.source)}</div>`;
+  const strictOpts={mode:'uniform',mixedStyle:'short',...EXTENDED_PARSER,nanpaColonRendering:note.nanpaFormat===true,relaxedNanpaLinjanParsing:true,relaxedNanpaLinjanRendering:false};
+  const strict = note.strictRecognition || NanpaParser.parseNumber(note.source,strictOpts)?.properName || NanpaParser.parseNumber(note.validation?.parsed?.uniqueCode || note.source,strictOpts)?.properName;
+  const code = note.hashAbbreviation || note.validation?.parsed?.uniqueCode;
+  const img = name=>`<img src="${escapeHtml(name)}">`;
+  for(const [type,enabled,front,back] of [
+    ['number-to-abbreviated',types.numberToAbbreviated && names.abbreviated,numericFront,img(names.abbreviated)],
+    ['number-to-full',types.numberToFull && names.full,numericFront,img(names.full)],
+    ['number-to-audio',types.numberToAudio && names.audio,numericFront,`[sound:${escapeHtml(names.audio)}]<div>${escapeCardText(proper)}</div>`],
+    ['strict-to-number',types.strictToNumber && strict,`<div class="properName">${escapeCardText(strict)}</div>`,cardBack(note,media,{type:'strict-to-number'})],
+    ['hash-to-number',types.hashToNumber && code,`<div class="sourceNumber">${escapeCardText(code)}</div>`,cardBack(note,media,{type:'hash-to-number'})],
+    ['number-to-hash',types.numberToHash && code,numericFront,`<div class="answerNumber">${escapeCardText(code)}</div>`],
+  ]) if(enabled) add(type,CARD_TYPE_DEFINITIONS[type].label,cardFrontPromptHtml(note,type)+front, ['strict-to-number','hash-to-number'].includes(type)?back:cardMainAnswerHtml(note,type,back));
   return cards;
 }
 
@@ -1221,6 +2177,7 @@ img { max-width: 94%; max-height: 45vh; object-fit: contain; }
 `;
 
 function audioAttribution() {
+  if(!isNanpaProject()&&!state.project.notes.some(n=>n.lessonMedia?.some(a=>a.kind==='wav')))return "";
   return `Audio attribution\n=================\n\n${REFERENCE_AUDIO_MANIFEST.license_note || "No licence note was supplied."}\n\nThe generated WAV files are assembled from the project's reference audio assets.\nManifest version: ${REFERENCE_AUDIO_MANIFEST.version || "unknown"}\nManifest sample rate: ${REFERENCE_AUDIO_MANIFEST.sample_rate || "unknown"}\n`;
 }
 
@@ -1236,7 +2193,8 @@ async function mapWithConcurrency(items, concurrency, worker) {
       results[index] = await worker(items[index], index);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, run));
+  const settled=await Promise.allSettled(Array.from({length:Math.min(concurrency,items.length)},run));
+  const failure=settled.find(r=>r.status==='rejected');if(failure) throw failure.reason;
   return results;
 }
 
@@ -1245,28 +2203,46 @@ function setProgress(done, total, message) {
   el.progress.max = Math.max(1, total);
   el.progress.value = done;
   el.progressText.textContent = message;
+  $("deckGenerationStatus").textContent=message;
+  if(libraryStaging)$("libraryNewStatus").textContent=message;
 }
 
-async function generateExportZip() {
+async function generateExportZip(format = "zip") {
   if (state.exportRunning) return;
+  let studyModule=null,studyTarget=null,studyResult=null;
+  const localLibrary=format==='library'||format==='library-new';
+  if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
+  if(format==='study'){
+    studyModule=await import('./anki-study.js?v=92');
+    const id=$('studySaveTarget').value;
+    if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
+    if(state.exportRunning)return;
+  }
   readSettingsFromUi();
+  assertProjectShape(projectSnapshot(state.project),createDefaultProject());
   validateAllNotes({ render: false });
+  const invalid=state.project.notes.filter(note=>note.enabled&&!note.validation?.ok);
+  if(invalid.length) throw new Error(`${invalid.length} enabled note(s) are invalid. Correct or disable them before export.`);
   const notes = state.project.notes.filter(note => note.enabled && note.validation?.ok);
-  if (!notes.length) throw new Error("There are no enabled valid notes to export.");
+  if (!notes.length){if(format==='library'){const saved=await saveBuiltDeck({name:state.project.deck.name,projectId:state.project.projectId,description:state.project.deck.description,attribution:'',cards:[],assets:[],byteSize:0,projectSnapshot:assertProjectSize(state.project)},studyTarget);libraryTarget={id:saved.id,revision:saved.revision};$('libraryEditorName').textContent=state.project.deck.name;return;}throw new Error("There are no enabled valid notes to export.");}
   const selectedCardType = Object.values(state.project.settings.cardTypes).some(Boolean);
-  if (!selectedCardType) throw new Error("Select at least one card type.");
+  if (!selectedCardType && notes.some(n=>n.source && n.kind!=="visual")) throw new Error("Select at least one numeric card type.");
 
   state.exportRunning = true;
   state.cancelRequested = false;
   el.btnGenerate.disabled = true;
+  $("btnApkg").disabled = true;
+  const locked = [...document.querySelectorAll("button,input,select,textarea")].filter(e=>e!==el.btnCancel&&e!==$('libraryNewCancelGeneration')&&!e.disabled);
+  locked.forEach(e=>e.disabled=true);
   el.btnCancel.disabled = false;
   setProgress(0, notes.length + 1, "Preparing media…");
 
   try {
     const mediaByNoteId = new Map();
     let completed = 0;
-    await mapWithConcurrency(notes, 2, async note => {
-      const media = note.source ? await generateNoteMedia(note) : { filenames: {} };
+    await mapWithConcurrency(notes, 1, async note => {
+      await cacheAttachments(note);
+      const media = (note.source||note.lessonType) ? await generateNoteMedia(note) : { filenames: {} };
       mediaByNoteId.set(note.id, media);
       completed += 1;
       setProgress(completed, notes.length + 1, `Generated media for ${completed} of ${notes.length} notes.`);
@@ -1274,7 +2250,69 @@ async function generateExportZip() {
     });
 
     if (state.cancelRequested) throw new Error("Export cancelled.");
-    setProgress(notes.length, notes.length + 1, "Building TSV files and ZIP…");
+    setProgress(notes.length, notes.length + 1, "Building selected cards…");
+    const cards = notes.flatMap(note => {
+      const definitions=buildCardDefinitionsForNote(note,mediaByNoteId.get(note.id));
+      if(!definitions.length) throw new Error(`No cards produced for ${note.source||note.prompt}`);
+      if(note.source && note.kind!=='visual') {
+        const missing=Object.entries(CARD_TYPE_DEFINITIONS).filter(([type,d])=>effectiveCardTypes(note)[d.settingKey]&&!definitions.some(c=>c.type===type));
+        if(missing.length) throw new Error(`Selected card types unavailable for ${note.source}: ${missing.map(([type])=>type).join(', ')}`);
+      }
+      return definitions.map(card=>({...card,noteId:note.id,tags:tagString(state.project.deck.tags,note.tags,note.category,`card_${card.type}`)}));
+    });
+    // The exported and locally saved media must satisfy the same decoded budget
+    // as imported ZIP/APKG files, without granting generated files an exemption.
+    const fitted=await fitGeneratedDeckMedia(referencedMedia(cards),state.mediaCache,{
+      preservedNames:new Set(notes.flatMap(n=>attachmentList(n).map(a=>a.filename))),
+      cancelled:()=>state.cancelRequested,
+      onProgress:(done,total)=>setProgress(notes.length,notes.length+1,`Fitting generated images to deck media budget (${done} of ${total})…`),
+    });
+    const exportMedia=fitted.media;
+    const fitNotice=fitted.fittedCount?` ${fitted.fittedCount} generated images fitted to the deck media budget.`:'';
+    if(state.cancelRequested)throw Error('Export cancelled.');
+    if(format==='study'||localLibrary){
+      setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=92')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      if(state.cancelRequested)throw Error('Generation cancelled.');
+      el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
+      if(localLibrary){prepared.projectSnapshot=assertProjectSize(state.project);const saved=await saveBuiltDeck(prepared,studyTarget);libraryTarget={id:saved.id,revision:saved.revision};$('libraryEditorName').textContent=state.project.deck.name;setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return;}
+      studyResult=await studyModule.commitStudyDeck(prepared,studyTarget);
+      setProgress(notes.length+1,notes.length+1,`Saved ${studyResult.count} cards to Study. ${studyResult.retained} retained, ${studyResult.restored} restored, ${studyResult.newCards} new, ${studyResult.archived} archived.${fitNotice}`);
+      setStatus('Study deck saved to IndexedDB.'+fitNotice);saveProject();return;
+    }
+    if(format==='zip') {
+      setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
+      const interchange=await import('./anki-interchange.js?v=92');
+      const manifest=await interchange.loadInterchangeManifest();
+      const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
+      const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
+      const notesById=new Map(notes.map(n=>[n.id,n]));
+      const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
+      const result=await interchange.buildStudyZip({project:state.project,cards:exportCards,media:exportMedia,attribution:audioAttribution(),manifest});
+      if(state.cancelRequested)throw Error('Export cancelled.');
+      const name=(state.project.deck.name||'nanpa-linja-n').replace(/[^A-Za-z0-9_-]+/g,'-');
+      downloadBlob(result.blob,`${name}-study-${timestampFile()}.zip`);
+      setProgress(notes.length+1,notes.length+1,`Validated and exported ${result.cardCount} cards and ${result.mediaCount} media files.${fitNotice}`);setStatus('Study ZIP exported. Import using Study → Import study deck.'+fitNotice);saveProject();return;
+    }
+    if(format==='apkg') {
+      const required=referencedMedia(cards);
+      for(const name of required) if(!exportMedia.get(name)?.size) throw new Error(`Missing media: ${name}`);
+      setProgress(notes.length,notes.length+1,'Building native Anki database…');
+      // Use retained scheduling identities for an existing editable library deck.
+      const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
+      const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
+      const notesById=new Map(notes.map(n=>[n.id,n]));
+      const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
+      const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
+      const interchange=await import('./anki-interchange.js?v=92');
+      const manifest=await interchange.loadInterchangeManifest();
+      await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
+      if(state.cancelRequested) throw new Error('Export cancelled.');
+      const name=(state.project.deck.name||'nanpa-linja-n').replace(/[^A-Za-z0-9_-]+/g,'-');
+      downloadBlob(result.blob,`${name}-anki-${timestampFile()}.apkg`);
+      setProgress(notes.length+1,notes.length+1,`Exported ${result.cardCount} cards and ${result.mediaCount} media files.${fitNotice}`);
+      setStatus('Native Anki package exported.'+fitNotice); saveProject(); return;
+    }
     const cardFiles = buildCardFiles(notes, mediaByNoteId);
     if (!cardFiles.length) throw new Error("The selected card types did not produce any rows.");
 
@@ -1283,7 +2321,7 @@ async function generateExportZip() {
     for (const media of mediaByNoteId.values()) {
       for (const filename of Object.values(media.filenames || {}).filter(Boolean)) {
         if (includedMedia.has(filename)) continue;
-        const blob = state.mediaCache.get(filename);
+        const blob = exportMedia.get(filename)||state.mediaCache.get(filename);
         if (!blob) throw new Error(`Generated media is missing: ${filename}`);
         includedMedia.add(filename);
         zipEntries.push({ name: `media/${filename}`, data: blob });
@@ -1298,7 +2336,7 @@ async function generateExportZip() {
       files: Array.from(includedMedia).sort(),
     };
     zipEntries.push(
-      { name: "project.json", data: encodeUtf8(JSON.stringify({ project: state.project }, null, 2)) },
+      { name: "project.json", data: encodeUtf8(projectExportText(state.project)) },
       { name: "media-manifest.json", data: encodeUtf8(JSON.stringify(mediaManifest, null, 2)) },
       { name: "README-import.txt", data: encodeUtf8(importReadme(cardFiles)) },
       { name: "ATTRIBUTION.txt", data: encodeUtf8(audioAttribution()) },
@@ -1308,6 +2346,7 @@ async function generateExportZip() {
     );
 
     const zip = await createZipBlob(zipEntries);
+    if(state.cancelRequested) throw new Error("Export cancelled.");
     const safeDeck = (state.project.deck.name || "nanpa-linja-n").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "nanpa-linja-n";
     downloadBlob(zip, `${safeDeck}-anki-${timestampFile()}.zip`);
     setProgress(notes.length + 1, notes.length + 1, `Exported ${cardFiles.reduce((n, file) => n + file.count, 0)} cards and ${includedMedia.size} media files.`);
@@ -1315,54 +2354,190 @@ async function generateExportZip() {
     saveProject();
   } finally {
     state.exportRunning = false;
+    if(libraryStaging)$('libraryNewCancelGeneration').disabled=false;
+    locked.forEach(e=>e.disabled=false);
+    $("btnApkg").disabled=false;
     el.btnGenerate.disabled = false;
     el.btnCancel.disabled = true;
     renderAll();
+    if(studyResult) void studyModule.showStudyDeck(studyResult.id,studyResult).catch(error=>setStatus(`Deck saved, but Study could not open: ${error.message}`));
   }
 }
 
 function exportProjectJson() {
   readSettingsFromUi();
-  const blob = new Blob([JSON.stringify({ project: state.project }, null, 2)], { type: "application/json;charset=utf-8" });
-  downloadBlob(blob, `nanpa-linja-n-anki-project-${timestampFile()}.json`);
+  const blob = new Blob([projectExportText(state.project)], { type: "application/json;charset=utf-8" });
+  downloadBlob(blob, `${isNanpaProject()?"nanpa-linja-n-anki":"anki"}-project-${timestampFile()}.json`);
   setStatus("Project JSON exported.");
 }
 
 async function importProjectFile(file) {
-  const parsed = JSON.parse(await file.text());
-  const project = parsed?.project || parsed;
-  state.project = normalizeProject(project);
+  if(state.exportRunning)throw new Error("Wait until export completes.");
+  if(!file||!Number.isFinite(file.size)||file.size>ATTACHMENT_LIMITS.jsonBytes)throw Error('Project JSON exceeds 48 MiB.');
+  const project=projectFromJsonText(await file.text());
+  await validateProjectAttachments(project);
+  if(state.exportRunning)throw new Error("Wait until export completes.");
+  if(libraryTarget)throw Error("Import an editable project from My decks to keep this deck intact.");
+  if(!confirm(`Import ${project.notes.length} note(s) and replace the current project? Export a backup first if needed.`))return false;
+  preflightProject(project);
+  allowReplacingStoredProject();
+  $("quickStartStatus").textContent="Imported project. Review note origins and selected card count below.";
+  state.project = project;
+  if(Object.keys(fontPresets).length&&!Object.hasOwn(fontPresets,state.project.settings.fontKey)) state.project.settings.fontKey="nasinNanpa";
   state.mediaCache.clear();
   state.rendererBySignature.clear();
   state.selectedNoteId = state.project.notes[0]?.id || null;
-  validateAllNotes();
-  resetPreview();
+  resetPreview();validateAllNotes();
   if (state.selectedNoteId) void selectNote(state.selectedNoteId);
   setStatus("Project JSON imported.");
+  return true;
 }
 
+let curriculum = null, featureManifest = null, curriculumLoading = null;
+function assertCurriculumVersion(data, manifest) {
+  if(data?.version!==EXPECTED_CURRICULUM_VERSION||manifest?.version!==EXPECTED_CURRICULUM_VERSION||!Array.isArray(data.modules)||!Array.isArray(manifest.features)) {
+    throw new Error(`Curriculum version mismatch. Expected ${EXPECTED_CURRICULUM_VERSION}; received curriculum ${data?.version||'missing'} and manifest ${manifest?.version||'missing'}. Deploy both matching JSON files and reload.`);
+  }
+}
+async function loadCurriculum() {
+  if(curriculumLoading)return curriculumLoading;
+  const work=async()=>{
+    const url=name=>{const u=new URL(name,DATA_ROOT);u.searchParams.set('v',EXPECTED_CURRICULUM_VERSION);return u;};
+    $("curriculumVersion").textContent='Loading curriculum…';
+    try {
+      const [data,manifest]=await Promise.all([readJson(url('anki-curriculum.json'),'no-store'),readJson(url('anki-feature-manifest.json'),'no-store')]);
+      assertCurriculumVersion(data,manifest);
+      curriculum=data;featureManifest=manifest;
+      const host=$('curriculumModules'); host.replaceChildren();
+      for(const module of curriculum.modules) {
+        const label=document.createElement('label'), check=document.createElement('input');
+        check.type='checkbox';check.value=module.id;check.checked=module.defaultSelected!==false;label.append(check,document.createTextNode(` ${module.title} (${module.notes.length} notes)`));
+        const row=document.createElement('div');row.append(label);host.append(row);
+      }
+      $('btnAddModules').disabled=false; $('btnReplaceCurriculum').disabled=false;
+      $('curriculumVersion').textContent=`Loaded curriculum: ${curriculum.version}`;
+      renderCoverage();setStatus(`Curriculum ${curriculum.version} loaded.`);
+    } catch(error) {
+      curriculum=null;featureManifest=null;
+      $('curriculumModules').replaceChildren();$('curriculumCoverage').textContent='';
+      $('btnAddModules').disabled=true;$('btnReplaceCurriculum').disabled=true;
+      $('curriculumVersion').textContent=error.message;
+      throw error;
+    }
+  };
+  curriculumLoading=work();
+  try {await curriculumLoading;} finally {curriculumLoading=null;}
+}
+function createRecommendedProject(data) {
+  const project=createDefaultProject();
+  const modules=new Set(data.modules.filter(m=>m.defaultSelected!==false).map(m=>m.id));
+  project.notes=mergeCurriculumNotes([],data,modules,false).notes;
+  return project;
+}
+async function startRecommendedDeck() {
+  if(state.exportRunning)return;
+  const button=$("btnRecommendedDeck");button.disabled=true;
+  try {
+    if(!curriculum)await loadCurriculum();
+    if(state.exportRunning)return;
+    if((state.project.notes.length||state.rejectedStoredProject!==null)&&!confirm('Start a NEW recommended deck? This replaces ALL notes and settings in the current browser project, including manual/imported notes. Cancel and export project JSON first if you need to keep them.'))return;
+    const project=createRecommendedProject(curriculum);
+    if(libraryTarget){project.projectId=state.project.projectId;project.deck.name=state.project.deck.name;}
+    allowReplacingStoredProject();state.project=project;
+    $("deckGenerationStatus").textContent="No package generated for this new project yet.";
+    state.mediaCache.clear();state.rendererBySignature.clear();state.selectedNoteId=null;
+    resetPreview();validateAllNotes();
+    $("quickStartStatus").textContent="Recommended curriculum loaded. Review the card counts. Your deck is saved locally when generation completes.";
+    setStatus('New recommended deck prepared.');
+    if(!state.fontController)void ensureNanpaMediaReady().catch(error=>setStatus(error.message));
+  } catch(error) {$("quickStartStatus").textContent=error.message;setStatus(error.message);}
+  finally {button.disabled=state.exportRunning;}
+}
+// A deliberate replacement affects curriculum-derived notes only; manual and imported notes are untouched.
+function mergeCurriculumNotes(existing, data, selected, replaceExisting=false) {
+  const previous = new Map(existing.filter(n=>n.curriculumId).map(n=>[n.curriculumId,n]));
+  const notes = replaceExisting ? existing.filter(n=>!n.curriculumId) : [...existing];
+  const ids = new Set(notes.map(n=>n.curriculumId).filter(Boolean));
+  let count=0;
+  for(const module of data.modules.filter(m=>selected.has(m.id))) for(const note of module.notes) {
+    if(ids.has(note.id)) continue;
+    const old=previous.get(note.id);
+    notes.push(normalizeNote({...note,id:old?.id||`curr_${note.id}`,enabled:old?.enabled??true,curriculumId:note.id,curriculumVersion:data.version,category:module.title,tags:`curriculum ${module.id} ${(note.featureIds||[]).join(' ')}`}));
+    ids.add(note.id);count++;
+  }
+  assertNoteCollection(notes);return {notes,count};
+}
+function addCurriculumModules(replaceExisting=false) {
+  if(!curriculum||state.exportRunning)return;
+  const selected=new Set([...$('curriculumModules').querySelectorAll('input:checked')].map(e=>e.value));
+  if(!selected.size){setStatus('Select at least one curriculum module.');return;}
+  if(replaceExisting&&!confirm('Replace ALL previously added curriculum notes with the selected modules? Edits to those curriculum notes will be reset; manually created and imported non-curriculum notes will be retained. Export your project JSON first if you need a backup.'))return;
+  let merged;try{merged=mergeCurriculumNotes(state.project.notes,curriculum,selected,replaceExisting);assertProjectSize({...state.project,notes:merged.notes});}catch(error){setStatus(error.message);return;}
+  const {notes,count}=merged;
+  state.project.notes=notes;
+  if(replaceExisting){state.mediaCache.clear();state.selectedNoteId=null;resetPreview();}
+  validateAllNotes();$("quickStartStatus").textContent=replaceExisting?`Curriculum replaced. ${state.project.notes.filter(n=>!n.curriculumId).length} manual/imported notes retained; see note origins below.`:"Modules appended. Existing notes were retained.";setStatus(`${replaceExisting?'Replaced curriculum with':'Added'} ${count} curriculum notes; ${replaceExisting?'manual and non-curriculum notes':'existing notes'} were retained.`);
+}
+function renderCoverage() {
+  if(!isNanpaProject()||!featureManifest)return;
+  const covered=new Set(state.project.notes.filter(n=>n.enabled&&n.validation?.ok).flatMap(n=>n.featureIds||[]));
+  const features=featureManifest.features;const count=features.filter(f=>covered.has(f.id)).length;
+  $('curriculumCoverage').textContent=`Selected valid notes: ${count}/${features.length} documented feature groups. This measures note coverage, not verified media or mastery. Missing: ${features.filter(f=>!covered.has(f.id)).map(f=>f.label).join(', ')||'none'}.`;
+}
+const GENERAL_SAMPLE_CSV=`Front,Back,Extra,Category
+What is the capital of Ireland?,Dublin,,Geography
+What is 7 × 8?,56,,Mathematics
+What is the Portuguese word for water?,água,,Vocabulary
+`;
 function wireUi() {
+  wireTpGenerator();
+  $('libraryEditorSave').addEventListener('click',()=>{libraryDirty=true;void flushLibraryProject().catch(()=>{});});
+  $("builderNavCards").addEventListener("click", () => showBuilderWorkspace("cards"));
+  $("builderNavSetup").addEventListener("click", () => {showBuilderWorkspace("setup");if(isNanpaProject()&&!state.fontController)void ensureNanpaMediaReady().catch(error=>setStatus(error.message));});
+  $("builderPreviewBack").addEventListener("click", showBuilderNoteList);
+  $("btnPreviewEdit").addEventListener("click", () => {if(state.selectedNoteId)openEditor(state.selectedNoteId);});
+  $("noteFilter").addEventListener("input", filterNoteRows);
+  $("previewDirection").addEventListener("change", () => {state.previewCardType=$("previewDirection").value;renderSelectedPreviewCard();});
+  $("btnCreateFromCards").addEventListener("click", () => {showBuilderWorkspace("setup");$("btnRecommendedDeck").click();});
+  $("btnNanpaTools").addEventListener("click", () => {
+    if(state.exportRunning)return;
+    state.project.projectMode="nanpa";
+    saveProject();renderAll();showBuilderWorkspace("setup");
+    $("quickStartStatus").textContent="Nanpa tools enabled. Your existing cards are unchanged. Add curriculum modules only if you want them.";
+    void loadCurriculum().catch(error=>setStatus(error.message));
+    void ensureNanpaMediaReady().catch(error=>setStatus(error.message));
+  });
+  $("editKind").addEventListener("change",renderEditorKind);
+  for(const side of ['front','back']){
+    for(const kind of ['image','audio']){const input=$(side+kind+'Input');$(side+kind+'Button').addEventListener('click',()=>input.click());input.addEventListener('change',()=>{const files=Array.from(input.files||[]);input.value='';if(files.length)void addEditorAttachments(side,files,kind);});}
+    const zone=$(side+'AttachmentZone');zone.addEventListener('dragover',e=>{e.preventDefault();});zone.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files.length)void addEditorAttachments(side,e.dataTransfer.files);});
+  }
+  for(const [type,def] of Object.entries(CARD_TYPE_DEFINITIONS)) $("editAllowedTypes").add(new Option(def.label,type));
   el.btnNew.addEventListener("click", () => {
-    if (!confirm("Create a new project and replace the current in-browser project?")) return;
-    state.project = createDefaultProject();
+    if(state.exportRunning)return;
+    if (!confirm("Create a blank general deck and replace the current Builder project? Saved Study decks and review histories are unaffected. Export project JSON first if needed.")) return;
+    $("quickStartStatus").textContent="New general deck. Add question-and-answer notes; Nanpa tools are optional.";
+    $("deckGenerationStatus").textContent="No package generated for this project yet.";
+    allowReplacingStoredProject();state.project = createGeneralProject();
     state.mediaCache.clear();
     state.rendererBySignature.clear();
     state.selectedNoteId = null;
     saveProject();
     validateAllNotes();
     resetPreview();
-    setStatus("New project created.");
+    $("noteFilter").value="";filterNoteRows();showBuilderWorkspace("cards");
+    setStatus("New general deck created. Choose Add note.");
   });
   el.btnImportCsv.addEventListener("click", () => el.fileCsv.click());
   el.fileCsv.addEventListener("change", async () => {
     const file = el.fileCsv.files?.[0];
     el.fileCsv.value = "";
     if (!file) return;
-    try { importCsvText(await file.text()); }
+    try { importCsvText(await readBoundedFile(file)); }
     catch (error) { setStatus(`CSV import failed: ${error.message}`); }
   });
   el.btnSample.addEventListener("click", () => {
-    importCsvText(SAMPLE_CSV, { replace: state.project.notes.length === 0 });
+    try{importCsvText(isNanpaProject()?SAMPLE_CSV:GENERAL_SAMPLE_CSV, { replace: state.project.notes.length === 0 });}catch(error){setStatus(error.message);}
   });
   el.btnImportProject.addEventListener("click", () => el.fileProject.click());
   el.fileProject.addEventListener("change", async () => {
@@ -1372,7 +2547,10 @@ function wireUi() {
     try { await importProjectFile(file); }
     catch (error) { setStatus(`Project import failed: ${error.message}`); }
   });
-  el.btnExportProject.addEventListener("click", exportProjectJson);
+  el.btnExportProject.addEventListener("click",()=>{try{exportProjectJson();}catch(error){setStatus(error.message);}});
+  $("btnRecoverStoredProject").addEventListener("click",()=>{
+    if(state.rejectedStoredProject!==null)downloadBlob(new Blob([state.rejectedStoredProject],{type:"application/json"}),`unverified-project-recovery-${timestampFile()}.json`);
+  });
   el.btnAdd.addEventListener("click", () => openEditor());
   el.btnValidate.addEventListener("click", () => {
     const allValid = validateAllNotes();
@@ -1382,7 +2560,21 @@ function wireUi() {
     console.error(error);
     setStatus(error.message);
     el.progressText.textContent = error.message;
+    $("deckGenerationStatus").textContent=`Generation stopped: ${error.message}`;
   }));
+  $('btnApkg').addEventListener('click',()=>generateExportZip('apkg').catch(error=>{console.error(error);setStatus(error.message);el.progressText.textContent=error.message;$("deckGenerationStatus").textContent=`Generation stopped: ${error.message}`;}));
+  $('btnStudySave').addEventListener('click',()=>generateExportZip('study').catch(error=>{console.error(error);setStatus(error.message);el.progressText.textContent=error.message;$('deckGenerationStatus').textContent=`Study generation stopped: ${error.message}`;}));
+  $('btnRecommendedDeck').addEventListener('click',()=>void startRecommendedDeck());
+  $('btnCurriculum').addEventListener('click',()=>loadCurriculum().catch(e=>setStatus(e.message)));
+  $('btnAddModules').addEventListener('click',()=>addCurriculumModules(false));
+  $('btnReplaceCurriculum').addEventListener('click',()=>addCurriculumModules(true));
+  $('btnRecommendedCards').addEventListener('click',()=>{
+    if(state.exportRunning)return;
+    state.project.settings.cardTypes={...RECOMMENDED_CARD_TYPES};
+    writeSettingsToUi();saveProject();renderAll();
+    if(state.selectedNoteId)void selectNote(state.selectedNoteId);
+    setStatus('Recommended numeric directions selected: abbreviated reading/writing, proper-name recognition/production and spoken pronunciation/listening.');
+  });
   el.btnCancel.addEventListener("click", () => {
     state.cancelRequested = true;
     el.btnCancel.disabled = true;
@@ -1394,6 +2586,8 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=92')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {
     saveCurrentEditorCardText();
@@ -1405,34 +2599,42 @@ function wireUi() {
   const settingIds = [
     "deckName", "deckDescription", "deckAuthor", "deckTags", "showSpacers", "includeNnp",
     "fontPx", "nnpFontPercent", "renderScale", "foreground", "cardAbbrNumber", "cardNumberProper",
-    "cardAudioNumber", "cardProperNumber", "cardFullNumber",
+    "cardAudioNumber", "cardProperNumber", "cardFullNumber", "fontKey", "visualRecognition", "visualProduction", ...EXTRA_CARD_KEYS,
   ];
   for (const id of settingIds) {
     $(id).addEventListener("change", () => {
-      readSettingsFromUi();
-      state.mediaCache.clear();
+      try{readSettingsFromUi();}catch(error){setStatus(error.message);writeSettingsToUi();return;}
       renderAll();
       if (state.selectedNoteId) void selectNote(state.selectedNoteId);
     });
   }
 }
 
-async function init() {
-  wireUi();
-  state.project = loadStoredProject();
-  writeSettingsToUi();
+let nanpaMediaLoading=null;
+async function ensureNanpaMediaReady() {
+  if(nanpaMediaLoading)return nanpaMediaLoading;
+  if(state.fontController)return;
+  nanpaMediaLoading=(async()=>{
   setStatus("Loading font controller.");
 
-  state.fontController = createSitelenFontPairController({
-    registry: FONT_PRESETS,
+  fontPresets = await loadFontPresets();
+  $('fontKey').replaceChildren();
+  for (const [key,preset] of Object.entries(fontPresets)) $('fontKey').add(new Option(preset.label,key));
+  if(!Object.hasOwn(fontPresets,state.project.settings.fontKey)) state.project.settings.fontKey='nasinNanpa';
+  const controller = createSitelenFontPairController({
+    registry: fontPresets,
+    indexedDbName: 'tp-nln-anki-font-pairs',
+    defaultPresetKey: state.project.settings.fontKey,
     storageKeyPrefix: "tpNlnAnkiBuilderFont",
-    defaultPresetKey: "nasinNanpa",
     defaultTextFontOption: DEFAULT_LITERAL_FAMILY,
     onInvalidate: () => state.rendererBySignature.clear(),
   });
-  await state.fontController.ready;
-  await state.fontController.ensureFamiliesLoaded(state.project.settings.fontPx);
-  state.fontController.warmUpCanvasFontsOnce(state.project.settings.fontPx);
+  await controller.ready;
+  controller.setActivePreset(state.project.settings.fontKey,{persist:false});
+  state.fontController=controller;
+  $("fontKey").value=state.project.settings.fontKey;
+  // Defer font loading until a visual/audio preview or export actually needs it.
+  // Text-only decks work even if a font asset is missing.
 
   try {
     const cartoucheDb = await CartoucheApi.open({ lookup: true, nanpaParser: NanpaParser });
@@ -1442,6 +2644,19 @@ async function init() {
     state.pageMap = new Map();
   }
 
+  })();
+  try { await nanpaMediaLoading; } finally {nanpaMediaLoading=null;}
+}
+
+async function init() {
+  wireUi();
+  state.project = await restoreBuilderProject();
+  writeSettingsToUi();
+  if(isNanpaProject()) {
+    try { await ensureNanpaMediaReady(); }
+    catch(error) { console.warn("Nanpa media unavailable",error); }
+  }
+
   validateAllNotes({ render: false });
   renderAll();
   if (state.project.notes.length) {
@@ -1449,10 +2664,13 @@ async function init() {
     void selectNote(state.selectedNoteId, { generate: false });
   }
   el.loadingVeil.style.display = "none";
-  setStatus("Ready. Shared renderer and audio libraries were loaded without modification.");
+  if(isNanpaProject())void loadCurriculum().catch(error=>setStatus(error.message));
+  setStatus(isNanpaProject()?"Ready. Nanpa tools available.":"Ready. Add ordinary question-and-answer notes.");
+  builderReadyResolve();
 }
 
 init().catch(error => {
+  builderReadyReject(error);
   console.error(error);
   el.loadingVeil.innerHTML = `<strong>Initialisation failed</strong><span>${escapeHtml(error.message)}</span>`;
   setStatus(`Initialisation failed: ${error.message}`);
