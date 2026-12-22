@@ -1,6 +1,6 @@
 /* Data-only adapter for the ordered saved-card editor. Existing study tokens
  * remain the interchange/rendering format. Source metadata is backup-only. */
-import {validTokens} from './anki-study-data.js';
+import {validTokens} from './anki-study-data.js?v=97';
 export const MAX_BLOCKS=512;
 const media=t=>t?.kind==='image'||t?.kind==='sound';
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -49,7 +49,7 @@ export function removeCardBlock(blocks,b){
   const entries=layoutEntries(blocks);if(!entries.some(e=>e.block===b))return false;
   replaceLayout(blocks,packEntries(entries.filter(e=>e.block!==b)));return true;
 }
-export const groupableBlock=b=>b?.kind==='tp'||b?.kind==='raw'&&['text','image','sound'].includes(b.tokens[0]?.kind);
+export const groupableBlock=b=>b?.kind==='tp'||b?.kind==='raw'&&['text','image','sound'].includes(b.tokens[0]?.kind)&&b.tokens[0]?.format!=='markdown'&&! /\.mp4$/i.test(b.tokens[0]?.filename||'');
 // An explicit user operation: a chosen existing text becomes the source, not
 // an inferred transcription of pixels or audio. A media-only group can be
 // given a source later. Existing media need not claim generation provenance.
@@ -86,8 +86,8 @@ function isLegacyLatin(text){
   return words.length>0&&words.every(w=>LEGACY_TP_WORDS.has(w));
 }
 const rawKind=e=>e?.block.kind==='raw'?e.block.tokens[0]?.kind:null;
-const rawText=e=>rawKind(e)==='text';
-const rawMedia=e=>['image','sound'].includes(rawKind(e));
+const rawText=e=>rawKind(e)==='text'&&e.block.tokens[0].format!=='markdown';
+const rawMedia=e=>['image','sound'].includes(rawKind(e))&&!/\.mp4$/i.test(e.block.tokens[0].filename);
 const rawBreak=e=>rawKind(e)==='br';
 // Older cards have no logical ranges for their explanatory text. Walk each
 // side in order: text run, optional Latin source, then image/audio. Retain all

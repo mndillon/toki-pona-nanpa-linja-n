@@ -1,6 +1,6 @@
 /* Trusted worker code. Only the trusted same-origin decoder asset may be fetched; no archive-directed network, DOM, SQL runtime or storage operations.
  * Worker isolation is for responsiveness/termination, NOT a separate origin. */
-import {inspectImport,prepareImport} from './anki-interchange.js?v=94';
+import {inspectImport,prepareImport} from './anki-interchange.js?v=97';
 import {autoMap} from './anki-interchange-fields.js?v=92';
 let ctx=null,registry=null;
 self.onmessage=async({data})=>{const {id,action}=data;try{

@@ -18,6 +18,16 @@
       "mediaBase": "toki-pona-vocabulary/media/",
       "name": "Toki Pona Vocabulary",
       "cardCount": 952
+    },
+    {
+      "id": "learn-toki-pona",
+      "version": 10,
+      "format": "tsv",
+      "file": "learn-toki-pona/cards.tsv",
+      "mediaBase": "learn-toki-pona/media/",
+      "name": "Learn Toki Pona — jan Kekan San (Unofficial Study Companion)",
+      "cardCount": 10,
+      "description": "An independent, unofficial study companion to jan Kekan San’s Learn Toki Pona! video course. Ten lessons in the creator’s listed order, with links to the original videos and written notes. Vocabulary and grammar summaries are concise study aids based on the written course, not verified video transcripts. Internet access required for linked content."
     }
   ]
 }

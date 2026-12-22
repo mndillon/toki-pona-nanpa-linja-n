@@ -1,6 +1,6 @@
 /* Provenance is inert, bounded text. It is not a licence determination or a
  * claim of authorship. Imported metadata is never interpreted as card markup. */
-import {extractTextMedia,entities} from './anki-interchange-html.js?v=92';
+import {extractTextMedia,entities} from './anki-interchange-html.js?v=97';
 export const APPLICATION_URL='https://www.nanpa-linja-n.com/anki-deck-builder.html';
 export const PROVENANCE_LIMIT=65536;
 export const PROVENANCE_FIELD='Original metadata';

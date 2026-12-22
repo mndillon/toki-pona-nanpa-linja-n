@@ -1,5 +1,8 @@
-import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,clozeOrdinals} from './anki-identity.js?v=92';
-import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=92';
+import {readMarkdownHtml,MARKDOWN_CSS} from './anki-card-markdown.js?v=97';
+import {hasSitelen,ANKI_SITELEN_CSS} from './anki-card-font.js?v=97';
+import {normalizeUrlToken,urlHtml} from './anki-external-media.js?v=95';
+import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,clozeOrdinals} from './anki-identity.js?v=97';
+import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=97';
 /* Standalone browser-local Anki legacy-compatible deck package writer.
  * SQLite is supplied by the locally hosted, MIT-licensed sql.js distribution.
  * The export contains data and media only, not the SQL runtime.
@@ -69,7 +72,7 @@ async function stableId(text) { return 1000000000000 + parseInt((await digest(te
 function cleanHtml(html) { return String(html ?? '').replace(/\x1f/g, ' ').replace(/\x00/g, ''); }
 function escapeHtml(text) { return String(text??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function textForSort(html) {
-  return parseGeneratedCardHtml(html).map(token=>token.kind==='text'?token.text:token.kind==='image'?` ${token.filename} `:token.kind==='sound'?`[sound:${token.filename}]`:'').join('');
+  return parseGeneratedCardHtml(html).map(token=>token.kind==='text'?token.text:token.kind==='image'?` ${token.filename} `:token.kind==='sound'?`[sound:${token.filename}]`:token.kind==='url'?(token.label||token.url):'').join('');
 }
 function deckRecord(id, name, desc, now) { return {id,name,desc,mod:now,usn:-1,dyn:0,collapsed:false,browserCollapsed:false,conf:1,extendNew:0,extendRev:0,newToday:[0,0],revToday:[0,0],lrnToday:[0,0],timeToday:[0,0]}; }
 const DECK_CONFIG={id:1,name:'Default',mod:0,usn:0,maxTaken:60,autoplay:true,timer:0,replayq:true,dyn:false,new:{bury:true,delays:[1,10],initialFactor:2500,ints:[1,4,0],order:1,perDay:20},lapse:{delays:[10],leechAction:0,leechFails:8,minInt:1,mult:0},rev:{bury:true,ease4:1.3,ivlFct:1,maxIvl:36500,perDay:200,hardFactor:1.2}};
@@ -104,18 +107,20 @@ export function parseGeneratedCardHtml(value) {
     const rest=html.slice(pos);
     let m;
     if(rest.startsWith('<')){
+      const md=readMarkdownHtml(rest,decodeCardText);if(md){tokens.push(md.token);pos+=md.length;continue;}
       if((m=/^<div(?: class="([A-Za-z ]+)")?>/.exec(rest))){
         if(m[1]&&!CARD_CLASSES.has(m[1]))throw new Error('Unsupported card class.');
         stack.push('div');tokens.push({kind:'open',tag:'div',className:m[1]||''});
       }else if((m=/^<strong>/.exec(rest))){stack.push('strong');tokens.push({kind:'open',tag:'strong'});}
       else if((m=/^<\/(div|strong)>/.exec(rest))){if(stack.pop()!==m[1])throw new Error('Unbalanced card markup.');tokens.push({kind:'close',tag:m[1]});}
       else if((m=/^<br>/.exec(rest)))tokens.push({kind:'br'});
+      else if((m=/^<a href="([^"<>]+)" data-nln-url="([^"<>]+)">(?:<img src="[^"<>]+" alt="[^"<>]*">)?([^<>]*)<\/a>/.exec(rest))){const t=normalizeUrlToken(JSON.parse(decodeCardText(m[2])));if(urlHtml(t)!==m[0])throw Error('Invalid generated external reference');tokens.push(t);}
       else if((m=/^<img src="([^"<>]+)"(?: alt="([^"<>]*)")?>/.exec(rest)))tokens.push({kind:'image',filename:mediaName(m[1],/\.(?:png|jpe?g)$/i),alt:m[2]?decodeCardText(m[2]):''});
       else throw new Error('Unsupported generated card markup. Only builder-owned formatting and media are permitted.');
       if(stack.length>12)throw new Error('Card markup is nested too deeply.');
       pos+=m[0].length;
     }else if((m=/^\[sound:([^\]]+)\]/.exec(rest))){
-      tokens.push({kind:'sound',filename:mediaName(m[1],/\.(?:wav|mp3)$/i)});pos+=m[0].length;
+      tokens.push({kind:'sound',filename:mediaName(m[1],/\.(?:wav|mp3|mp4|m4a)$/i)});pos+=m[0].length;
     }else{
       const nextTag=rest.indexOf('<'), nextSound=rest.indexOf('[sound:');
       const ends=[nextTag,nextSound].filter(n=>n>=0);const length=ends.length?Math.min(...ends):rest.length;
@@ -136,6 +141,7 @@ export async function buildAnkiPackage({ project, cards, media, css = '', attrib
   if (!project?.projectId || !project?.deck?.name?.trim()) throw new Error('A project identity and deck name are required.');
   if (!Array.isArray(cards)||!cards.length) throw new Error('No cards to export.');
   const required = referencedMedia(cards);
+  const allHtml=cards.flatMap(c=>[c.front,c.back]);if(allHtml.some(h=>h.includes('data-nln-markdown=')))css+='\n'+MARKDOWN_CSS;if(allHtml.some(hasSitelen)){css=css.replace(/(font-family\s*:\s*)([^;}]+)/i,(_,a,b)=>a+'"NLN Card Sitelen",'+b);if(!/font-family\s*:/i.test(css))css+='\n.card{font-family:"NLN Card Sitelen",Arial,sans-serif;}';css+='\n'+ANKI_SITELEN_CSS;}
   for (const name of required) if (!(media.get(name) instanceof Blob) || !media.get(name).size) throw new Error(`Missing or empty media: ${name}`);
   const sql = SQL || await loadSqlJs();
   const nowMs = Date.now(), now = Math.floor(nowMs/1000);

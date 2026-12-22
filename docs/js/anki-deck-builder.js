@@ -1,5 +1,9 @@
-import {APPLICATION_URL} from './anki-provenance.js?v=92';
-import {validateBlockMetadata} from './anki-card-blocks.js?v=3';
+import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
+import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
+import {renderCardText} from './anki-card-text-view.js?v=97';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=95';
+import {APPLICATION_URL} from './anki-provenance.js?v=97';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=97';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -16,9 +20,9 @@ import {
   encodeUtf8,
 } from "./simple-zip.js";
 
-import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=4';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=92';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=94';
+import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=95';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=97';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=98';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -64,7 +68,7 @@ export async function exportLibraryProject(id,format){await builderReady;await f
 // Bounds apply to untrusted project data, not the shared renderer's general API.
 const PROJECT_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, notes: 2000, text: 8192, source: 512, identifier: 160, csvColumns: 64, featureIds: 128});
 const ATTACHMENT_LIMITS = Object.freeze({rawBytes:32*1024*1024, jsonBytes:48*1024*1024, perSide:8});
-const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|wav|mp3)$/;
+const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|wav|mp3|mp4|m4a)$/;
 const ATTACHMENT_MARKER='anki-builder-media-project-v1';
 let projectSaveRevision=0, projectSaveQueue=Promise.resolve(), attachmentDb;
 function attachmentDatabase(){
@@ -107,14 +111,14 @@ async function validateProjectAttachments(project,{retainNames=new Set()}={}){
 function hasAttachments(project){return project.notes.some(n=>attachmentList(n).length);}
 function latinOnCard(note,side){return side==='front'?(note.showLatinFront?(note.latinFront||'').trim():''):(note.showLatinBack?(note.latinBack||'').trim():'');}
 function latinCardHtml(note,side){const text=latinOnCard(note,side);return text?`<div>${escapeCardText(text)}</div>`:'';}
-function sideHasContent(note,side){return !!(side==='front'?note.prompt:note.answer)||!!latinOnCard(note,side)||attachmentList(note).some(a=>a.side===side);}
-function attachmentHtml(note,side){return attachmentList(note).filter(a=>a.side===side).map(a=>/\.(png|jpg)$/.test(a.filename)?`<div><img src="${a.filename}" alt="${escapeHtml(a.name)}"></div>`:`<div>[sound:${a.filename}]</div>`).join('');}
+function sideHasContent(note,side){return !!(side==='front'?note.prompt:note.answer)||!!latinOnCard(note,side)||attachmentList(note).some(a=>a.side===side)||(note.externalRefs||[]).some(a=>a.side===side);}
+function attachmentHtml(note,side){return attachmentList(note).filter(a=>a.side===side).map(a=>/\.(png|jpg)$/.test(a.filename)?`<div><img src="${a.filename}" alt="${escapeHtml(a.name)}"></div>`:`<div>[sound:${a.filename}]</div>`).join('')+(note.externalRefs||[]).filter(r=>r.side===side).map(r=>'<div>'+urlHtml(r.token)+'</div>').join('');}
 async function cacheAttachments(note){for(const a of attachmentList(note)){if(!state.mediaCache.has(a.filename)){const m=await validateAttachment(a);state.mediaCache.set(a.filename,m.blob);}}}
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const NOTE_TEXT_KEYS = ['source','Decimal','decimal','prompt','Prompt','answer','Answer','answerValue','visualProductionPrompt','visualProductionCue','extra','Extra','category','Category','properNameRelaxed','ProperNameRelaxed','strictRecognition','StrictRecognition','fullCartoucheWords','FullCartoucheWords','abbreviatedCartoucheWords','AbbreviatedCartoucheWords','hashAbbreviation','HashAbbreviation','context','Context','tags','Tags'];
 const NOTE_ID_KEYS = ['id','curriculumId','curriculumVersion','createdAt','updatedAt'];
 const LEGACY_NOTE_DERIVED = ['validation','nasinNanpaPonaEquivalent'];
-const NOTE_KEYS = new Set([...NOTE_TEXT_KEYS,...NOTE_ID_KEYS,...LEGACY_NOTE_DERIVED,'enabled','kind','nanpaFormat','featureIds','allowedCardTypes','cardTextOverrides','attachments','reverseCard','forwardCard','latinFront','latinBack','showLatinFront','showLatinBack','lessonType','lessonMedia']);
+const NOTE_KEYS = new Set([...NOTE_TEXT_KEYS,...NOTE_ID_KEYS,...LEGACY_NOTE_DERIVED,'enabled','kind','nanpaFormat','featureIds','allowedCardTypes','cardTextOverrides','attachments','externalRefs','reverseCard','forwardCard','latinFront','latinBack','showLatinFront','showLatinBack','lessonType','lessonMedia','promptFormat','answerFormat']);
 const ANKI_DIRECTIVE = /\[(?:sound\s*:|anki\s*:|\/?latex\s*\]|\/?\${1,2}\s*\])|\\[\[(]/i;
 const IMAGE_DIRECTIVE = /img\s*(?:\(|'long-start')/i;
 function assertRecord(value, allowed, label) {
@@ -147,6 +151,7 @@ function assertNoteShape(note) {
     const numeric=['source','Decimal','decimal','answer','Answer','answerValue'].includes(key);
     assertCardText(assertString(note[key],`Note ${key}`,['source','Decimal','decimal'].includes(key)?PROJECT_LIMITS.source:PROJECT_LIMITS.text,numeric),`Note ${key}`);
   }
+  for(const [key,text] of [['promptFormat','prompt'],['answerFormat','answer']])if(Object.hasOwn(note,key)){if(!['plain','markdown'].includes(note[key]))throw Error('Invalid note text format');if(note[key]==='markdown')validateMarkdown(note[text]||'');}
   for(const key of NOTE_ID_KEYS) if(Object.hasOwn(note,key)&&note[key]!==undefined) assertString(note[key],`Note ${key}`,PROJECT_LIMITS.identifier);
   for(const key of ['enabled','nanpaFormat']) if(Object.hasOwn(note,key)&&note[key]!==undefined)assertBoolean(note[key],`Note ${key}`);
   if(note.kind!==undefined&&!['','numeric','visual','general'].includes(note.kind))throw new Error('Unsupported note kind.');
@@ -164,6 +169,7 @@ function assertNoteShape(note) {
   for(const key of ['latinFront','latinBack'])if(Object.hasOwn(note,key)){assertRenderSource(note[key]);assertCardText(note[key],key);}
   for(const key of ['showLatinFront','showLatinBack'])if(Object.hasOwn(note,key))assertBoolean(note[key],key);
   if(Object.hasOwn(note,'attachments'))assertAttachments(note.attachments);
+  if(Object.hasOwn(note,'externalRefs')){if(!Array.isArray(note.externalRefs)||note.externalRefs.length>32)throw Error('Invalid external reference list');for(const r of note.externalRefs){assertRecord(r,new Set(['side','token']),'External reference');if(!['front','back'].includes(r.side))throw Error('Invalid URL side');normalizeUrlToken(r.token);}}
   for(const key of ['reverseCard','forwardCard'])if(Object.hasOwn(note,key))assertBoolean(note[key],key);
   assertRenderSource(String(note.source??note.Decimal??note.decimal??''));
   if(Object.hasOwn(note,'lessonType')||Object.hasOwn(note,'lessonMedia')){
@@ -492,6 +498,8 @@ function normalizeNote(note = {}) {
     source,
     prompt,
     answer,
+    ...(note.promptFormat==='markdown'?{promptFormat:'markdown'}:{}),
+    ...(note.answerFormat==='markdown'?{answerFormat:'markdown'}:{}),
     visualProductionPrompt: String(note.visualProductionPrompt ?? "").trim(),
     visualProductionCue: String(note.visualProductionCue ?? "").trim(),
     cardTextOverrides,
@@ -510,6 +518,7 @@ function normalizeNote(note = {}) {
     ...(Object.hasOwn(note,'latinBack')?{latinBack:String(note.latinBack)}:{}),
     ...(note.showLatinFront===true?{showLatinFront:true}:{}),
     ...(note.showLatinBack===true?{showLatinBack:true}:{}),
+    ...(note.externalRefs?.length?{externalRefs:note.externalRefs.map(r=>({side:r.side,token:normalizeUrlToken(r.token)}))}:{}),
     ...(note.attachments?.length?{attachments:note.attachments.map(a=>({...a}))}:{}),
     ...(note.reverseCard===true?{reverseCard:true}:{}),
     ...(note.forwardCard===false?{forwardCard:false}:{}),
@@ -553,6 +562,7 @@ function escapeHtml(value) {
   }[char]));
 }
 
+function mainTextHtml(note,side){const text=side==='front'?note.prompt:note.answer;const mode=side==='front'?note.promptFormat:note.answerFormat;return mode==='markdown'&&text?markdownHtml(text):escapeCardText(text);}
 function escapeCardText(value) {
   return escapeHtml(assertCardText(String(value??""),"Card text")).replace(/\r\n?|\n/g,"<br>");
 }
@@ -896,6 +906,7 @@ function renderAll() {
 }
 
 function clearPreviewUrls() {
+  stopMediaPlayback();
   for (const url of state.previewUrls) URL.revokeObjectURL(url);
   state.previewUrls.clear();
 }
@@ -945,16 +956,18 @@ function renderCardHtml(container, html) {
   const fragment=document.createDocumentFragment(), stack=[fragment];
   for(const token of tokens){
     const parent=stack[stack.length-1];
-    if(token.kind==='text')parent.append(document.createTextNode(token.text));
+    if(token.kind==='text')renderCardText(parent,token);
     else if(token.kind==='open'){
       const node=document.createElement(token.tag);if(token.className)node.className=token.className;parent.append(node);stack.push(node);
     }else if(token.kind==='close')stack.pop();
     else if(token.kind==='br')parent.append(document.createElement('br'));
+    else if(token.kind==='url')parent.append(renderExternalReference(token));
     else if(token.kind==='image'||token.kind==='sound'){
       const url=previewMediaUrl(token.filename);
       if(!url){const missing=document.createElement('span');missing.className='hint';missing.textContent=`${token.kind==='image'?'Image':'Audio'} unavailable: ${token.filename}`;parent.append(missing);continue;}
+      if(/\.mp4$/i.test(token.filename)){parent.append(renderLocalVideo(url));continue;}
       const node=document.createElement(token.kind==='image'?'img':'audio');
-      if(token.kind==='image')node.alt=token.alt||'';else node.controls=true;
+      if(token.kind==='image')node.alt=token.alt||'';else {node.controls=true;node.preload='none';bindNativeAudio(node);}
       node.src=url;parent.append(node);
     }
   }
@@ -1144,28 +1157,30 @@ function renderEditorKind() {
   $("editPromptLabel").textContent="Main text (question)";
   $("editAnswerLabel").textContent="Main text (answer)";
   $('generalCardDirections').hidden=!general;
-  $('attachmentScope').textContent=general?'Both sides have the same three sections. Blank content is omitted from cards. Latin source is only shown if selected. Up to 8 images/audio files per side; 32 MiB total attachments per project.':'Attachments are added to the corresponding side of every generated card for this note. Up to 8 per side; 32 MiB total attachments per project.';
+  for(const id of ['editPromptFormat','editAnswerFormat'])$(id).closest('label').hidden=!general;
+  $('attachmentScope').textContent=general?'Both sides have the same three sections. Blank content is omitted from cards. Latin source is only shown if selected. Up to 8 image/audio/video files per side; 32 MiB total attachments per project.':'Attachments are added to the corresponding side of every generated card for this note. Up to 8 per side; 32 MiB total attachments per project.';
   $("editorTitle").textContent=state.editingNoteId?"Edit note":"Add note";
 }
-let editorAttachments=[],editorAttachmentUrls=[],editorAttachmentEpoch=0,editorAttachmentBusy=false;
-function clearEditorAttachmentUrls(){for(const url of editorAttachmentUrls)URL.revokeObjectURL(url);editorAttachmentUrls=[];}
+let editorExternalRefs=[],editorAttachments=[],editorAttachmentUrls=[],editorAttachmentEpoch=0,editorAttachmentBusy=false;
+function clearEditorAttachmentUrls(){stopMediaPlayback();for(const url of editorAttachmentUrls)URL.revokeObjectURL(url);editorAttachmentUrls=[];}
 function renderEditorAttachments(){
   clearEditorAttachmentUrls();
   for(const side of ['front','back']){
     const list=$(side+'AttachmentList');list.replaceChildren();const entries=editorAttachments.filter(a=>a.side===side);$(side+'AttachmentCount').textContent=entries.length+' of 8 attachments'+(entries.length?'':' · No media yet');
     for(const [index,a] of entries.entries()){
       const row=document.createElement('div');row.className='attachmentRow';const label=document.createElement('span');label.textContent=a.name;label.className='attachmentName';row.append(label);
-      const el=document.createElement(/\.(png|jpg)$/.test(a.filename)?'img':'audio');const url=URL.createObjectURL(new Blob([attachmentBytes(a)],{type:mediaType(a.filename)}));editorAttachmentUrls.push(url);el.src=url;if(el.tagName==='IMG')el.alt=a.name;else {el.controls=true;el.preload='none';}row.append(el);
+      const url=URL.createObjectURL(new Blob([attachmentBytes(a)],{type:mediaType(a.filename)}));editorAttachmentUrls.push(url);if(/\.mp4$/i.test(a.filename))row.append(renderLocalVideo(url));else{const el=document.createElement(/\.(png|jpg)$/.test(a.filename)?'img':'audio');if(el.tagName==='IMG')el.alt=a.name;else {el.controls=true;el.preload='none';bindNativeAudio(el);}el.src=url;row.append(el);}
       if(a.generation){const detail=document.createElement('span');detail.className='fieldHelp';detail.textContent=(/\.png$/.test(a.filename)?'Generated image':'Generated audio')+' · '+a.generation.source;row.append(detail);const speech=tpSessions[side]?.speech?.get(a);if(speech){const p=document.createElement('p');p.className='fieldHelp';p.textContent='Spoken text: '+speech;row.append(p);}}
       const actions=document.createElement('div');actions.className='attachmentActions';
       for(const [text,delta] of [['Move up',-1],['Move down',1],['Remove',0]]){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=editorAttachmentBusy||(delta!==0&&!entries[index+delta]);b.addEventListener('click',()=>{if(editorAttachmentBusy)return;const i=editorAttachments.indexOf(a);if(delta===0){editorAttachments.splice(i,1);const session=tpSessions[side];if(session?.replacing===a){session.replacing=null;tpUpdateButtons(session);}session?.speech.delete(a);}else{const j=editorAttachments.indexOf(entries[index+delta]);[editorAttachments[i],editorAttachments[j]]=[editorAttachments[j],editorAttachments[i]];}renderEditorAttachments();});actions.append(b);}
-      const replacement=document.createElement('input');replacement.type='file';replacement.hidden=true;replacement.accept='.png,.jpg,.jpeg,.wav,.mp3';replacement.addEventListener('change',()=>{if(replacement.files?.length)void addEditorAttachments(side,replacement.files,null,a);});
+      const replacement=document.createElement('input');replacement.type='file';replacement.hidden=true;replacement.accept='.png,.jpg,.jpeg,.wav,.mp3,.m4a,.mp4';replacement.addEventListener('change',()=>{if(replacement.files?.length)void addEditorAttachments(side,replacement.files,null,a);});
       const replaceButton=document.createElement('button');replaceButton.type='button';replaceButton.textContent='Replace';replaceButton.disabled=editorAttachmentBusy;replaceButton.addEventListener('click',()=>replacement.click());actions.append(replaceButton,replacement);
       if(a.generation){const regenerate=document.createElement('button');regenerate.type='button';regenerate.textContent='Edit generated media';regenerate.disabled=editorAttachmentBusy;regenerate.addEventListener('click',()=>void openTpGenerator(side,a));actions.append(regenerate);}
       row.append(actions);list.append(row);
     }
     if(tpSessions[side])tpUpdateButtons(tpSessions[side],editorAttachmentBusy);
-    $(side+'imageButton').disabled=editorAttachmentBusy;$(side+'audioButton').disabled=editorAttachmentBusy;
+    $(side+'imageButton').disabled=editorAttachmentBusy;$(side+'audioButton').disabled=editorAttachmentBusy;$(side+'videoButton').disabled=editorAttachmentBusy;
+    const refHost=$(side+'UrlList');refHost.replaceChildren();for(const r of editorExternalRefs.filter(r=>r.side===side)){const editor=urlEditor(r.token,v=>{r.token=v;renderEditorAttachments();});const remove=document.createElement('button');remove.type='button';remove.textContent='Remove URL';remove.onclick=()=>{if(confirm('Remove this URL?')){editorExternalRefs=editorExternalRefs.filter(x=>x!==r);renderEditorAttachments();}};editor.append(remove);refHost.append(editor);}
   }
 }
 async function prepareEditorAttachments(side,files,expectedKind=null,replacing=null,generation=null){
@@ -1178,7 +1193,7 @@ async function prepareEditorAttachments(side,files,expectedKind=null,replacing=n
   const next=[...editorAttachments],added=[];
   for(const file of input){
     const ext=file.name.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg'),type=mediaType('file.'+ext);
-    if(!type||(expectedKind&&!type.startsWith(expectedKind+'/')))throw Error('Only PNG, JPEG, WAV and MP3 attachments are supported.');
+    if(!type||(expectedKind&&!type.startsWith(expectedKind+'/')))throw Error('Only PNG, JPEG, WAV, MP3, M4A and MP4 attachments are supported.');
     if(file.size<1||file.size>(type.startsWith('image/')?5:10)*1024*1024)throw Error('Attachment exceeds file size limit: '+file.name);
     const bytes=new Uint8Array(await file.arrayBuffer());await validateMedia('file.'+ext,bytes);
     const filename='tp_nln_user_'+await attachmentDigest(bytes)+'.'+ext;
@@ -1460,7 +1475,7 @@ function openEditor(noteId = null) {
   $("editorSecurityError").textContent="";
   state.editingNoteId = noteId;
   const note = noteId ? state.project.notes.find(item => item.id === noteId) : normalizeNote({});
-  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;editorAttachments=attachmentList(note||{}).map(a=>({...a}));tpInitEditor(note||{});renderEditorAttachments();
+  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;editorExternalRefs=structuredClone(note?.externalRefs||[]);editorAttachments=attachmentList(note||{}).map(a=>({...a}));tpInitEditor(note||{});renderEditorAttachments();
   $('editForwardCard').checked=note?.forwardCard!==false;$('editReverseCard').checked=note?.reverseCard===true;
   const lessonPanel=$('editLessonMedia'),lessonList=$('editLessonMediaList');lessonPanel.hidden=!note?.lessonType;lessonList.replaceChildren();
   for(const a of note?.lessonMedia||[]){const row=document.createElement('label'),input=document.createElement('input');row.textContent=`${a.side} · ${a.kind==='png'?'sitelen pona':'audio'} · ${a.slot} `;input.value=a.source;input.dataset.lessonMedia=JSON.stringify(a);row.append(input);lessonList.append(row);}
@@ -1470,6 +1485,8 @@ function openEditor(noteId = null) {
   $('editNanpaFormat').checked=note?.nanpaFormat!==false;
   $('editPrompt').value = note?.prompt || '';
   $('editAnswer').value = note?.answer || '';
+  $('editPromptFormat').value=note?.promptFormat||'plain';$('editAnswerFormat').value=note?.answerFormat||'plain';
+  for(const id of ['editPrompt','editAnswer']){const field=$(id);if(hasSitelen(field.value))void ensureCardFont();field.oninput=()=>{if(hasSitelen(field.value))void ensureCardFont();};}
   $('editAnswerValue').value = note?.answerValue || '';
   for(const opt of $('editAllowedTypes').options) opt.selected=!!note?.allowedCardTypes?.includes(opt.value);
   $("editCategory").value = note?.category || "Uncategorised";
@@ -1488,7 +1505,7 @@ function openEditor(noteId = null) {
 
 function closeEditor() {
   closeTpGenerator();
-  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;clearEditorAttachmentUrls();editorAttachments=[];
+  editorAttachmentEpoch++;editorAttachmentBusy=false;el.btnEditorSave.disabled=false;clearEditorAttachmentUrls();editorAttachments=[];editorExternalRefs=[];
   el.editorOverlay.classList.remove("open");
   state.editingNoteId = null;
   state.editorCardTextOverrides = {};
@@ -1515,13 +1532,14 @@ async function saveEditor() {
     ...(existing.lessonType?{lessonMedia:[...$('editLessonMediaList').querySelectorAll('input')].filter(e=>e.value.trim()).map(e=>({...JSON.parse(e.dataset.lessonMedia),source:e.value.trim()}))}:{}),
     prompt: $('editPrompt').value,
     answer: $('editAnswer').value,
+    promptFormat:general?$('editPromptFormat').value:'plain',answerFormat:general?$('editAnswerFormat').value:'plain',
     answerValue: $('editAnswerValue').value,
     allowedCardTypes: [...$('editAllowedTypes').selectedOptions].map(o=>o.value),
     extra: $("editExtra").value,
     properNameRelaxed: $("editProper").value,
     context: $("editContext").value,
     tags: $("editTags").value,
-    attachments:editorAttachments,
+    attachments:editorAttachments,externalRefs:editorExternalRefs,
     latinFront:tpEl('front','tpSource').value,
     latinBack:tpEl('back','tpSource').value,
     showLatinFront:tpEl('front','tpShowLatin').checked,
@@ -2077,13 +2095,13 @@ function buildCardDefinitionsForNote(note, media) {
     return cards;
   }
   if(note.lessonType){
-    const side=s=>escapeCardText(s==='front'?note.prompt:note.answer)+latinCardHtml(note,s)+lessonMediaHtml(note,names,s,'main')+attachmentHtml(note,s);
+    const side=s=>mainTextHtml(note,s)+latinCardHtml(note,s)+lessonMediaHtml(note,names,s,'main')+attachmentHtml(note,s);
     const front=side('front')+lessonMediaHtml(note,names,'front','example'),back=side('back')+(note.extra?`<div class="extra">${escapeCardText(note.extra)}</div>`:'')+lessonMediaHtml(note,names,'back','example');
     if(note.forwardCard!==false)add(note.lessonType,'Toki Pona lesson',front,back);if(note.reverseCard)add(note.lessonType+'-reverse','Reverse lesson',back,front);return cards;
   }
   if(!note.source) {
     if(sideHasContent(note,'front')&&sideHasContent(note,'back')){
-      const front=escapeCardText(note.prompt)+latinCardHtml(note,'front')+attachmentHtml(note,'front'),back=escapeCardText(note.answer)+latinCardHtml(note,'back')+attachmentHtml(note,'back'),extra=note.extra?`<div class="extra">${escapeCardText(note.extra)}</div>`:'';
+      const front=mainTextHtml(note,'front')+latinCardHtml(note,'front')+attachmentHtml(note,'front'),back=mainTextHtml(note,'back')+latinCardHtml(note,'back')+attachmentHtml(note,'back'),extra=note.extra?`<div class="extra">${escapeCardText(note.extra)}</div>`:'';
       if(note.forwardCard!==false)add('general',note.attachments?.length?'General card':'General text card',front,back+extra);
       if(note.reverseCard)add('general-reverse','General reverse card',back,front+extra);
     }
@@ -2213,7 +2231,7 @@ async function generateExportZip(format = "zip") {
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=94');
+    studyModule=await import('./anki-study.js?v=98');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2272,7 +2290,7 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=94')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=98')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
       if(localLibrary){prepared.projectSnapshot=assertProjectSize(state.project);const saved=await saveBuiltDeck(prepared,studyTarget);libraryTarget={id:saved.id,revision:saved.revision};$('libraryEditorName').textContent=state.project.deck.name;setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return;}
@@ -2282,7 +2300,7 @@ async function generateExportZip(format = "zip") {
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=94');
+      const interchange=await import('./anki-interchange.js?v=97');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
@@ -2304,7 +2322,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=94');
+      const interchange=await import('./anki-interchange.js?v=97');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2509,7 +2527,8 @@ function wireUi() {
   });
   $("editKind").addEventListener("change",renderEditorKind);
   for(const side of ['front','back']){
-    for(const kind of ['image','audio']){const input=$(side+kind+'Input');$(side+kind+'Button').addEventListener('click',()=>input.click());input.addEventListener('change',()=>{const files=Array.from(input.files||[]);input.value='';if(files.length)void addEditorAttachments(side,files,kind);});}
+    $(side+'UrlButton').addEventListener('click',()=>{$(side+'UrlList').append(urlEditor(null,v=>{if(editorExternalRefs.length>=32)throw Error('URL limit reached');editorExternalRefs.push({side,token:v});renderEditorAttachments();}));});
+    for(const kind of ['image','audio','video']){const input=$(side+kind+'Input');$(side+kind+'Button').addEventListener('click',()=>input.click());input.addEventListener('change',()=>{const files=Array.from(input.files||[]);input.value='';if(files.length)void addEditorAttachments(side,files,kind);});}
     const zone=$(side+'AttachmentZone');zone.addEventListener('dragover',e=>{e.preventDefault();});zone.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files.length)void addEditorAttachments(side,e.dataTransfer.files);});
   }
   for(const [type,def] of Object.entries(CARD_TYPE_DEFINITIONS)) $("editAllowedTypes").add(new Option(def.label,type));
@@ -2586,7 +2605,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=94')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=98')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {
