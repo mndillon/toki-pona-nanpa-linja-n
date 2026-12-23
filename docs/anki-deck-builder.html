@@ -888,5 +888,42 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
 
 <script type="module" src="./js/anki-study.js?v=100"></script>
 <script type="module" src="./js/anki-deck-builder.js?v=100"></script>
+
+
+<script>
+  const productionHosts = new Set([
+        'nanpa-linja-n.com',
+    'www.nanpa-linja-n.com'
+  ]);
+
+   if (!productionHosts.has(window.location.hostname)) {
+      window.goatcounter = { no_onload: true };
+  }
+ 
+
+function trackUsage(eventName) {
+    if (!productionHosts.has(window.location.hostname)) {
+      return;
+    }
+
+    if (
+      window.goatcounter &&
+      typeof window.goatcounter.count === 'function'
+    ) {
+      window.goatcounter.count({
+        path: eventName,
+        title: eventName,
+        event: true
+      });
+    }
+  }
+</script>
+
+<script
+  data-goatcounter="https://nanpalinjan.goatcounter.com/count"
+  async
+  src="./js/goatcounter-count.js">
+</script>
+
 </body>
 </html>

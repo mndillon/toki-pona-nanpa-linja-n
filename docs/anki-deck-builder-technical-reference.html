@@ -772,4 +772,40 @@ console.log(prepared.cards, prepared.assets, report);
 <p>AI-generated educational content may be inaccurate. Review all questions, answers, translations, generated media and source references. Compatibility with every third-party Anki client is not guaranteed. You are responsible for ensuring that source materials, recordings, fonts and other media may lawfully be used and redistributed. External providers control availability, embedding and playback. The technical contract and implementation may evolve; use the current manifest and validators. A successful structural validation does not establish accuracy, rights or external-media availability.</p>
 
 </div></footer></div>
+
+<script>
+  const productionHosts = new Set([
+        'nanpa-linja-n.com',
+    'www.nanpa-linja-n.com'
+  ]);
+
+   if (!productionHosts.has(window.location.hostname)) {
+      window.goatcounter = { no_onload: true };
+  }
+ 
+
+function trackUsage(eventName) {
+    if (!productionHosts.has(window.location.hostname)) {
+      return;
+    }
+
+    if (
+      window.goatcounter &&
+      typeof window.goatcounter.count === 'function'
+    ) {
+      window.goatcounter.count({
+        path: eventName,
+        title: eventName,
+        event: true
+      });
+    }
+  }
+</script>
+
+<script
+  data-goatcounter="https://nanpalinjan.goatcounter.com/count"
+  async
+  src="./js/goatcounter-count.js">
+</script>
+
 </body></html>
