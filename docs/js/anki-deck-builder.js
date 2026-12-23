@@ -1,9 +1,10 @@
 import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
 import {renderCardText} from './anki-card-text-view.js?v=97';
-import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=95';
-import {APPLICATION_URL} from './anki-provenance.js?v=97';
-import {validateBlockMetadata} from './anki-card-blocks.js?v=97';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=99';
+import {APPLICATION_URL} from './anki-provenance.js?v=99';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=99';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=99';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -21,8 +22,8 @@ import {
 } from "./simple-zip.js";
 
 import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=95';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=97';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=98';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=99';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=99';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -36,21 +37,37 @@ export async function flushLibraryProject(){await builderReady;clearTimeout(libr
 export function libraryProjectActive(){return !!libraryTarget;}
 export function currentLibraryId(){return libraryTarget?.id||null;}
 export async function leaveLibraryProject(){await builderReady;if(el.editorOverlay.classList.contains('open'))throw Error('Save or cancel the open note first.');if(state.exportRunning&&!librarySaving)throw Error('Wait for the current export to finish.');await flushLibraryProject();libraryTarget=null;libraryDirty=false;document.body.removeAttribute('data-library-bound');}
-export async function openLibraryProject(id){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot||deck.bundle)throw Error('This deck has no editable source project.');const p=preflightProject(projectFromJsonText(deck.projectSnapshot));await validateProjectAttachments(p);libraryLoading=true;try{libraryTarget={id:deck.id,revision:deck.revision};libraryDirty=false;libraryError=null;state.project=p;state.mediaCache.clear();state.rendererBySignature.clear();state.selectedNoteId=null;resetPreview();writeSettingsToUi();validateAllNotes({render:false});renderAll();showBuilderWorkspace('cards');document.body.dataset.libraryBound='true';$('libraryEditorName').textContent=state.project.deck.name;libraryStatus('Saved locally.');if(!deck.cards.length&&p.notes.some(n=>n.enabled))libraryDirty=true;}finally{libraryLoading=false;}}
-export async function createLibraryProject(name,kind='general',file=null,options={}){await builderReady;await flushLibraryProject();if(kind==='toki-pona'&&!file)return createTokiPonaLibraryProject(name,options);let p;if(file){if(file.size>ATTACHMENT_LIMITS.jsonBytes)throw Error('Project JSON exceeds 48 MiB.');p=preflightProject(projectFromJsonText(await file.text()));await validateProjectAttachments(p);}else if(kind==='nanpa'){await loadCurriculum();p=createRecommendedProject(curriculum);}else p=createGeneralProject();if(name)p.deck.name=name;p.projectId=createGeneralProject().projectId;const snapshot=assertProjectSize(p);const saved=await saveBuiltDeck({name:p.deck.name,projectId:p.projectId,description:p.deck.description,attribution:'',cards:[],assets:[],byteSize:0,projectSnapshot:snapshot});await openLibraryProject(saved.id);if(p.notes.length){libraryDirty=true;await flushLibraryProject();}return saved.id;}
-async function createTokiPonaLibraryProject(name,options){
-  const data=await loadTokiPonaCurriculum(),p=createGeneralProject();
-  p.deck={name:name||'Toki Pona — Vocabulary and Grammar',description:data[1].source+' Vocabulary inventory: Common Sitelen Pona, 17 January 2026. Definitions independently phrased; original exercises.',author:'',tags:'toki_pona',origin:APPLICATION_URL};
-  p.notes=buildTokiPonaNotes(...data,options).map(normalizeNote);p.settings.fontKey=tpPrefs().fontKey;
+export async function openLibraryProject(){throw Error('Use My decks to edit cards. The old note editor is retired.');}
+// A generator is a transient input, not a second editable deck. Commit only
+// its validated final card records and media, and return to the common editor.
+export async function createLibraryProject(name,kind='general',file=null,options={}){
+  await builderReady;
+  if(libraryStaging||state.exportRunning)throw Error('A generation is already running.');
+  let p;
+  if(file){if(file.size>ATTACHMENT_LIMITS.jsonBytes)throw Error('Project JSON exceeds 48 MiB.');p=preflightProject(projectFromJsonText(await file.text()));await validateProjectAttachments(p);}
+  else if(kind==='nanpa'){await loadCurriculum();p=createRecommendedProject(curriculum);}
+  else if(kind==='toki-pona'){
+    const data=await loadTokiPonaCurriculum();p=createGeneralProject();
+    p.deck={name:name||'Toki Pona — Vocabulary and Grammar',description:data[1].source+' Vocabulary inventory: Common Sitelen Pona, 17 January 2026. Definitions independently phrased; original exercises.',author:'',tags:'toki_pona',origin:APPLICATION_URL};
+    p.notes=buildTokiPonaNotes(...data,options).map(normalizeNote);p.settings.fontKey=tpPrefs().fontKey;
+  }else if(kind==='general'||kind==='blocks')p=createGeneralProject();else throw Error('Unknown starting content.');
+  if(name)p.deck.name=name;p.projectId=createGeneralProject().projectId;
   preflightProject(p);assertProjectSize(p);
   const previous={project:state.project,mediaCache:state.mediaCache,rendererBySignature:state.rendererBySignature,selectedNoteId:state.selectedNoteId,target:libraryTarget,dirty:libraryDirty,error:libraryError};
   libraryStaging=true;libraryLoading=true;state.cancelRequested=false;
-  try{state.project=p;state.mediaCache=new Map();state.rendererBySignature=new Map();state.selectedNoteId=null;resetPreview();writeSettingsToUi();await ensureNanpaMediaReady();if(state.cancelRequested)throw Error('Generation cancelled.');writeSettingsToUi();await generateExportZip('library-new');libraryDirty=false;libraryError=null;document.body.dataset.libraryBound='true';showBuilderWorkspace('cards');libraryStatus('Saved locally.');return libraryTarget.id;}
-  catch(e){Object.assign(state,{project:previous.project,mediaCache:previous.mediaCache,rendererBySignature:previous.rendererBySignature,selectedNoteId:previous.selectedNoteId});libraryTarget=previous.target;libraryDirty=previous.dirty;libraryError=previous.error;resetPreview();renderAll();throw e;}
-  finally{libraryStaging=false;libraryLoading=false;}
+  try{
+    state.project=p;state.mediaCache=new Map();state.rendererBySignature=new Map();state.selectedNoteId=null;resetPreview();writeSettingsToUi();
+    if(p.notes.some(n=>n.enabled&&(n.source||n.lessonType)))await ensureNanpaMediaReady();
+    if(state.cancelRequested)throw Error('Generation cancelled.');writeSettingsToUi();
+    const saved=p.notes.some(n=>n.enabled)?await generateExportZip('library-new'):await saveBuiltDeck({name:p.deck.name,projectId:p.projectId,description:p.deck.description,attribution:'',cards:[],assets:[],byteSize:0});
+    return saved.id;
+  }finally{
+    Object.assign(state,{project:previous.project,mediaCache:previous.mediaCache,rendererBySignature:previous.rendererBySignature,selectedNoteId:previous.selectedNoteId});
+    libraryTarget=previous.target;libraryDirty=previous.dirty;libraryError=previous.error;libraryStaging=false;libraryLoading=false;resetPreview();writeSettingsToUi();renderAll();
+  }
 }
 export function cancelTokiPonaCreation(){if(libraryStaging)state.cancelRequested=true;}
-export async function migrateLegacyProject(){await builderReady;if(state.rejectedStoredProject!==null)return;const raw=localStorage.getItem(STORAGE_KEY);if(!raw||!state.project.notes.length)return;const p=structuredClone(state.project);if((await listDecks()).some(d=>d.projectId===p.projectId&&d.editableProject))return;const key='tp_nln_library_legacy_migrated';if(localStorage.getItem(key)===p.projectId)return;p.deck.name+=' (recovered project)';const saved=await saveBuiltDeck({name:p.deck.name,projectId:p.projectId,description:p.deck.description,attribution:'',cards:[],assets:[],byteSize:0,projectSnapshot:assertProjectSize(p)});localStorage.setItem(key,p.projectId);return saved.id;}
+export async function migrateLegacyProject(){return false;} // development-only migration retired
 // Backup restoration validates the exact same source-project and attachment
 // constraints as legacy JSON restore, without generating or committing cards.
 export async function validateLibraryBackupProject(raw,newProjectId=null,deckName=null){await builderReady;const p=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(p);if(deckName!==null&&p.deck.name!==deckName)throw Error('Backup source project and deck name differ.');if(newProjectId!==null)p.projectId=newProjectId;return assertProjectSize(p);}
@@ -2225,13 +2242,65 @@ function setProgress(done, total, message) {
   if(libraryStaging)$("libraryNewStatus").textContent=message;
 }
 
+// Preserve the known editable source of each generated asset, rather than a
+// second project capable of regenerating and overwriting the whole deck.
+// Curriculum renderers use some specialised crop/voice settings; the stored
+// source is editable with the standard TP block tools, not a byte-exact replay.
+function generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId){
+  const byId=new Map(notes.map(n=>[n.id,n])),p=state.project.settings;
+  const options=overrides=>validateTpSettings({...TP_DEFAULTS,...overrides});
+  const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(n)));
+  for(const [index,row] of prepared.cards.entries()){
+    const note=byId.get(cards[index].noteId),media=mediaByNoteId.get(note.id)||{},names=media.filenames||{},sources=new Map();
+    const remember=(filename,source,settings,exact=false)=>{
+      if(!filename||!source?.trim())return;
+      try{assertRenderSource(source);sources.set(filename,{source,settings:validateTpSettings(settings),exact});}catch{/* Unrepresentable legacy input remains an ordinary media block. */}
+    };
+    for(const a of attachmentList(note))if(a.generation)remember(a.filename,a.generation.source,a.generation.settings,true);
+    if(note.lessonType){
+      for(const [i,a] of note.lessonMedia.entries())remember(names['lesson'+i],a.source,options({fontKey:p.fontKey,fontPx:bounded(a.size||64,24,120),scale:1,align:'center',nanpa:false,abbreviated:false,spacers:false,nnp:false,parseHeads:false,hex:false,binary:false,teTo:false,audioPace:'legacy'}));
+    }else if(note.source){
+      const base=options({fontKey:p.fontKey,fontPx:bounded(p.fontPx,24,120),scale:bounded(p.renderScale,1,2),foreground:p.foreground,align:'center',nanpa:note.nanpaFormat===true,spacers:p.showSpacers===true,relaxed:true,audioSpeed:p.audioSpeed,audioPace:'legacy'});
+      remember(names.abbreviated,note.source,{...base,abbreviated:note.kind!=='visual'});
+      remember(names.full,note.source,{...base,abbreviated:false});
+      remember(names.audio,note.source,{...base,abbreviated:false});
+      remember(names.nasinNanpaPona,media.nasinNanpaPona,{...base,fontPx:bounded(p.fontPx*p.nnpFontScale,24,120),nanpa:false,abbreviated:false,nnp:false});
+    }
+    const meta={};
+    for(const side of ['front','back']){
+      const tokens=validTokens(parseGeneratedCardHtml(row[side]));row[side+'Tokens']=tokens;row[side]=tokensHtml(tokens);
+      // Record the actual existing media/Latin ranges. Do not infer sources
+      // from imported images or sound, and do not rewrite any displayed token.
+      const blocks=[];
+      for(let at=0;at<tokens.length;at++){
+        const t=tokens[at],g=sources.get(t.filename);if(!g||!['image','sound'].includes(t.kind))continue;
+        let start=at,end=at+1,latinIndex=-1;
+        // A directly preceding matching Latin text (and optional break) can
+        // belong to the same block without altering the presentation layout.
+        let li=at-1;if(tokens[li]?.kind==='br')li--;
+        if(li>=0&&tokens[li].kind==='text'&&tokens[li].text===g.source&&tokens[li].format!=='markdown'&&(!blocks.length||li>=blocks.at(-1).start+blocks.at(-1).length)){start=li;latinIndex=0;}
+        // Group immediately adjacent media of the same source, where possible.
+        let j=end;
+        while(j<tokens.length){let k=j;while(tokens[k]?.kind==='br')k++;const next=sources.get(tokens[k]?.filename);if(!next||next.source!==g.source||!['image','sound'].includes(tokens[k].kind)||tokens.slice(at,k).some(x=>x.kind===tokens[k].kind))break;end=k+1;j=end;}
+        const generated=[];for(let i=start;i<end;i++){const m=sources.get(tokens[i].filename);if(m?.exact)generated.push({index:i-start,filename:tokens[i].filename,source:m.source,settings:m.settings});}
+        blocks.push({start,length:end-start,source:g.source,settings:g.settings,showLatin:latinIndex!==-1,latinIndex,generated});at=end-1;
+      }
+      meta[side]={layoutVersion:2,blocks};
+    }
+    row.tpEditor=validateLibraryBackupEditor(meta,{front:row.frontTokens,back:row.backTokens});
+  }
+  prepared.byteSize=prepared.cards.reduce((n,c)=>n+new TextEncoder().encode(JSON.stringify(c)).length,0)+prepared.assets.reduce((n,a)=>n+a.blob.size,0);
+  if(prepared.byteSize>128*1024*1024)throw Error('Generated deck exceeds storage budget.');
+  return prepared;
+}
 async function generateExportZip(format = "zip") {
-  if (state.exportRunning) return;
+  if (state.exportRunning) throw Error('A generation is already running.');
+  if(format==='library')throw Error('The previous note editor is retired. Edit cards in My decks.');
   let studyModule=null,studyTarget=null,studyResult=null;
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=98');
+    studyModule=await import('./anki-study.js?v=99');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2290,17 +2359,17 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=98')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=99')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
-      if(localLibrary){prepared.projectSnapshot=assertProjectSize(state.project);const saved=await saveBuiltDeck(prepared,studyTarget);libraryTarget={id:saved.id,revision:saved.revision};$('libraryEditorName').textContent=state.project.deck.name;setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return;}
+      if(localLibrary){if(format==='library-new'){generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);const saved=await saveBuiltDeck(prepared);setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return saved;}throw Error('The previous note editor is retired. Edit cards in My decks.');}
       studyResult=await studyModule.commitStudyDeck(prepared,studyTarget);
       setProgress(notes.length+1,notes.length+1,`Saved ${studyResult.count} cards to Study. ${studyResult.retained} retained, ${studyResult.restored} restored, ${studyResult.newCards} new, ${studyResult.archived} archived.${fitNotice}`);
       setStatus('Study deck saved to IndexedDB.'+fitNotice);saveProject();return;
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=97');
+      const interchange=await import('./anki-interchange.js?v=99');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
@@ -2322,7 +2391,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=97');
+      const interchange=await import('./anki-interchange.js?v=99');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2605,7 +2674,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=98')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=99')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {
@@ -2669,7 +2738,7 @@ async function ensureNanpaMediaReady() {
 
 async function init() {
   wireUi();
-  state.project = await restoreBuilderProject();
+  state.project = createGeneralProject(); // no automatic recovery of retired development projects
   writeSettingsToUi();
   if(isNanpaProject()) {
     try { await ensureNanpaMediaReady(); }
