@@ -1,12 +1,12 @@
-import {PROVENANCE_COLUMNS,provenanceFromImport} from './anki-provenance.js?v=100';
+import {PROVENANCE_COLUMNS,provenanceFromImport} from './anki-provenance.js?v=106';
 /* Reader for the exact STORE ZIP / schema-11 Basic export emitted by this
  * site's builder. Never expose as a general APKG import API. No templates,
  * CSS, SQL commands, review history or external URLs from the package run. */
 import {crc32} from './simple-zip.js';
-import {COLLECTION_SCHEMA,referencedMedia} from './anki-package-exporter.js?v=100';
+import {COLLECTION_SCHEMA,referencedMedia} from './anki-package-exporter.js?v=106';
 import {readLegacyCollection} from './anki-binary-records.js?v=92';
 import {validateMedia} from './anki-interchange-media.js?v=95';
-import {prepareBuiltDeck} from './anki-study-storage.js?v=100';
+import {prepareBuiltDeck} from './anki-study-storage.js?v=106';
 const MAX=128*1024*1024, ITEM=16*1024*1024, DBMAX=32*1024*1024, COUNT=22000;
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const decoder=new TextDecoder('utf-8',{fatal:true});

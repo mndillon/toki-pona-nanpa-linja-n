@@ -1,13 +1,15 @@
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=100';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=100';
+import {validateCardPreferences} from './anki-card-preferences.js?v=106';
+import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=106';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=106';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=106';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=100';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=100';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=106';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=106';
 import {validateMedia} from './anki-interchange-media.js?v=95';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;
@@ -49,11 +51,14 @@ function validateCards(input,validateEditor){ck(Array.isArray(input)&&input.leng
 const json=(v)=>JSON.stringify(v);
 const parse=(b)=>JSON.parse(UTF8.decode(b));
 function archiveEntry(name,data){return {name,data};}
-export async function buildEditableBackup({deck,assets,progress=[],history=[]},{validateProject,validateEditor,includeReview=true}={}){
+export async function buildEditableBackup({deck,assets,progress=[],history=[],personalNotes=[]},{validateProject,validateEditor,includeReview=true}={}){
  // Bundle provenance is intentionally excluded from deckRecord; restoration creates an independent deck.
  const d=deckRecord(deck),{cards,refs}=validateCards(deck.cards.map(c=>({...c,provenance:storedProvenance(c,deck)})),validateEditor),files=new Map(assets.map(a=>[a.filename,a.blob]));ck(files.size===assets.length&&files.size===refs.size&&[...refs].every(n=>files.has(n)),'media references do not match stored assets');
- const entries=[],manifest={format:'tp-anki-editable-backup',version:1,project:typeof deck.projectSnapshot==='string',review:!!includeReview};
+ const preferences=validateCardPreferences(deck.cardPreferences||[]);
+ const entries=[],manifest={format:'tp-anki-editable-backup',version:preferences.length?3:personalNotes.length?2:1,project:typeof deck.projectSnapshot==='string',review:!!includeReview,...(preferences.length?{personalNotes:!!personalNotes.length}:{})};
  entries.push(archiveEntry('manifest.json',json(manifest)),archiveEntry('deck.json',json(d)),archiveEntry('cards.json',json(cards)));
+ if(preferences.length)entries.push(archiveEntry('card-preferences.json',json(preferences)));
+ if(personalNotes.length){const notes=await encodePersonalBackup(personalNotes);entries.push(archiveEntry('personal-notes.json',json(notes.rows)),...notes.entries);}
  if(manifest.project){ck(typeof validateProject==='function','project validation unavailable');await validateProject(deck.projectSnapshot);entries.push(archiveEntry('project.json',deck.projectSnapshot));}
  if(includeReview){const review=reviewRecord({model:MODEL,progress:progress.map(({cardId,state})=>({cardId,state})),history:history.map(({id,deckId,...h})=>h)});entries.push(archiveEntry('review-history.json',json(review)));}
  let decoded=0;
@@ -63,12 +68,14 @@ export async function buildEditableBackup({deck,assets,progress=[],history=[]},{
 }
 export async function prepareEditableBackup(bytes,{validateProject,validateEditor,restoreReview=true,newProjectId=crypto.randomUUID()}={}){
  const zip=inspectZip(bytes),read=async(name,max)=>parse(await zip.extract(name,max));
- const manifest=obj(await read('manifest.json',4096),['format','version','project','review'],'backup manifest');ck(manifest.format==='tp-anki-editable-backup'&&manifest.version===1&&typeof manifest.project==='boolean'&&typeof manifest.review==='boolean','unsupported backup format');
+ const manifest=obj(await read('manifest.json',4096),['format','version','project','review','personalNotes'],'backup manifest');ck(manifest.format==='tp-anki-editable-backup'&&[1,2,3].includes(manifest.version)&&(manifest.version===3?typeof manifest.personalNotes==='boolean':!Object.hasOwn(manifest,'personalNotes'))&&typeof manifest.project==='boolean'&&typeof manifest.review==='boolean','unsupported backup format');
  const d=deckRecord(obj(await read('deck.json',128*1024),['name','description','attribution','projectId'],'deck'));
  const {cards,refs}=validateCards(await read('cards.json',128*MiB),validateEditor),expected=new Set(['manifest.json','deck.json','cards.json',...Array.from(refs,n=>'media/'+n)]);
  let projectSnapshot;if(manifest.project){expected.add('project.json');ck(typeof validateProject==='function','project validation unavailable');projectSnapshot=await validateProject(UTF8.decode(await zip.extract('project.json',48*MiB)),newProjectId,d.name);ck(typeof projectSnapshot==='string','invalid source project');}
  let review=null;if(manifest.review){expected.add('review-history.json');const checked=reviewRecord(await read('review-history.json',128*MiB));if(restoreReview)review=checked;}
+ let personalNotes=[];if(manifest.version===2||manifest.version===3&&manifest.personalNotes){expected.add('personal-notes.json');personalNotes=await decodePersonalBackup(await read('personal-notes.json',64*MiB),(name,max)=>zip.extract(name,max),expected);}
+ let cardPreferences=[];if(manifest.version===3){expected.add('card-preferences.json');cardPreferences=validateCardPreferences(await read('card-preferences.json',32*MiB));}
  ck(zip.entries.size===expected.size&&[...expected].every(n=>zip.entries.has(n)),'unexpected or missing archive entries');
  let decoded=0,byteSize=enc.encode(JSON.stringify(cards)).length;const assets=[];for(const filename of refs){const data=await zip.extract('media/'+filename,10*MiB),v=await validateMedia(filename,data);decoded+=v.decoded;byteSize+=v.blob.size;ck(decoded<=2*1024*MiB&&byteSize<=TOTAL_LIMIT,'deck media budget exceeded');assets.push({filename,blob:v.blob});}
- return {prepared:{...d,projectId:newProjectId,cards,assets,byteSize,...(projectSnapshot===undefined?{}:{projectSnapshot})},review};
+ return {prepared:{...d,projectId:newProjectId,cards,assets,byteSize,...(personalNotes.length?{personalNotes}:{}),...(cardPreferences.length?{cardPreferences}:{}),...(projectSnapshot===undefined?{}:{projectSnapshot})},review};
 }

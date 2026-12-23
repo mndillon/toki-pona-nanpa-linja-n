@@ -1,5 +1,5 @@
 /* Partition only fully validated cards. No archive parsing, media decoding or DOM. */
-import {tokenMedia,validTokens} from './anki-study-data.js?v=100';
+import {tokenMedia,validTokens} from './anki-study-data.js?v=106';
 const LIMIT=128*1024*1024, enc=new TextEncoder();
 const source=c=>c.packageDeck||c.sourceDeck||'Unnamed deck';
 export function importDeckGroups(prepared){

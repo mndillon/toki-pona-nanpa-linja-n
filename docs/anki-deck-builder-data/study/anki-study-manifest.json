@@ -3,12 +3,13 @@
   "decks": [
     {
       "id": "nanpa-practice",
-      "version": 7,
+      "version": 8,
       "format": "tsv",
       "file": "nanpa-practice/cards.tsv",
       "mediaBase": "nanpa-practice/media/",
       "name": "Nanpa-linja-n Practice",
-      "cardCount": 1072
+      "cardCount": 1072,
+      "hidden":true
     },
     {
       "id": "toki-pona-vocabulary",

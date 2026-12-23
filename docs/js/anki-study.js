@@ -1,12 +1,14 @@
+import {cardPreference,isPaused,EXTRA_SCOPES,lessonKeys,practicePool,paintBookmark,openCardActions} from './anki-card-preferences.js?v=106';
+import {openPersonalNotes,personalNotesOpen} from './anki-personal-notes.js?v=106';
 import {appendLinkedText,deckInfoDetails,showDeckInfoDialog} from './anki-deck-info.js?v=98';
 import {renderCardText} from './anki-card-text-view.js?v=97';
 import {isBundleInactive} from './anki-bundle-availability.js?v=96';
-import {renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback,externalImagesEnabled} from './anki-external-media.js?v=100';
+import {renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback,externalImagesEnabled} from './anki-external-media.js?v=106';
 /* Study tab: only builder-generated, restricted card markup and local media. */
-import {validTokens} from './anki-study-data.js?v=100';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=100';
-import {listDecks,prepareBuiltDeck,saveBuiltDeck,saveImportedDecks,deckSnapshot,mediaForCard,prefetchCardMedia,recordReview,recordPracticeReview,historyForDeck,exportHistory} from './anki-study-storage.js?v=100';
-import {discoverBundledDecks,listAvailableDecks,ensureBundledDeck} from './anki-study-bundles.js?v=100';
+import {validTokens} from './anki-study-data.js?v=106';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=106';
+import {listDecks,prepareBuiltDeck,saveBuiltDeck,saveImportedDecks,deckSnapshot,mediaForCard,prefetchCardMedia,recordReview,recordPracticeReview,historyForDeck,exportHistory,readCardPreference,updateCardPreference,personalNoteFilterIds} from './anki-study-storage.js?v=106';
+import {discoverBundledDecks,listAvailableDecks,ensureBundledDeck} from './anki-study-bundles.js?v=106';
 import {reviewCard,MODEL,DAY,MINUTE,localDay,normalizeNewOrder,moduleForCard,newProgress} from './anki-study-fsrs.js?v=5';
 import {practiceCards,practicePreferences} from './anki-study-practice.js?v=1';
 export {listDecks as getStudyDecks, prepareBuiltDeck as prepareStudyDeck, saveBuiltDeck as commitStudyDeck};
@@ -41,9 +43,10 @@ function focusWithoutScroll(node){node.focus({preventScroll:true});}
 
 function releaseCard(){
   stopMediaPlayback();
+  $('studyBookmarkedWaiting').hidden=true;$('studyBookmarkedWaiting').disabled=true;
   $('studyPracticeWaiting').hidden=true;$('studyPracticeWaiting').disabled=true;$('studyPracticeRestart').hidden=true;$('studyPracticeNav').hidden=true;delete $('studyPracticeNav').parentElement.dataset.practice;
   $('studyMoreWaiting').hidden=true;$('studyMoreWaiting').disabled=true;
-  current=null;$('studyCard').hidden=true;$('studyAnswerArea').hidden=true;$('studyReveal').hidden=false;$('studyReveal').disabled=false;$('studyRatings').hidden=true;
+  current=null;paintBookmark($('studyBookmark'),null);$('studyCardActions').disabled=true;$('studyBookmark').disabled=true;$('studyCard').hidden=true;$('studyAnswerArea').hidden=true;$('studyReveal').hidden=false;$('studyReveal').disabled=false;$('studyRatings').hidden=true;
   $('studyRatingHelp').textContent='Recall the answer, then reveal it (Space).';
   $('studyQuestionArea').scrollTop=0;$('studyAnswerArea').scrollTop=0;
   $('studyWaiting').hidden=!active;if(active)$('studyWaitingMessage').textContent='Loading next card…';
@@ -58,8 +61,8 @@ export function setView(name,{remember=true}={}){
   if(!isStudy)stopSession();if(name==='library'&&remember)rememberWorkspace(null,null);window.scrollTo(0,0);
 }
 export {renderSide};
-export async function showLibrary(){const lib=await import('./anki-deck-library.js?v=100');await lib.showLibrary();}
-export async function openLibraryImport(){if(busy)throw Error('Please finish the current operation first.');setView('study');const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);ui.openStudyImport();}
+export async function showLibrary(){const lib=await import('./anki-deck-library.js?v=106');await lib.showLibrary();}
+export async function openLibraryImport(){if(busy)throw Error('Please finish the current operation first.');setView('study');const ui=await import('./anki-study-import-ui.js?v=106');ui.wireImportControls(renderSide);ui.openStudyImport();}
 function dateText(value){return new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 function delayText(ms){if(ms>=DAY){const d=ms/DAY;return `${Math.round(d*10)/10} ${d===1?'day':'days'}`;}const minutes=Math.max(1,Math.round(ms/MINUTE*10)/10);return `${minutes} min`;}
 function replaceOptions(select,decks,first,desired){
@@ -101,16 +104,19 @@ function renderHistory(snap,logs){
 async function refreshStudy({present=active,update=true}={}){
   const id=$('studyDeckSelect').value,ticket=++epoch;releaseCard();
   if(infoDeck?.id!==id){infoDeck=null;$('studyDeckDescription').replaceChildren();$('studyDeckDescription').hidden=true;$('studyDeckInfo').replaceChildren();}
-  if(!id){infoDeck=null;$('studyDeckDescription').replaceChildren();$('studyDeckDescription').hidden=true;$('studyDeckInfo').replaceChildren();$('studyPracticeOpen').hidden=true;$('studyPracticeOpen').disabled=true;$('studyStart').disabled=true;$('studyMore').hidden=true;$('studyMore').disabled=true;$('studyMoreHint').hidden=true;return;}
-  if(!present&&update){status('Opening deck…');for(const key of ['studyStart','studyMore','studyMoreWaiting','studyPracticeOpen','studyPracticeWaiting'])$(key).disabled=true;await ensureBundledDeck(id,{notify:status});if(ticket!==epoch)return;}
+  if(!id){infoDeck=null;$('studyDeckDescription').replaceChildren();$('studyDeckDescription').hidden=true;$('studyDeckInfo').replaceChildren();$('studyPracticeOpen').hidden=true;$('studyPracticeOpen').disabled=true;$('studyStart').disabled=true;$('studyBookmarked').disabled=true;$('studyBookmarked').textContent='★ Practise bookmarked cards (0)';$('studyMore').hidden=true;$('studyMore').disabled=true;$('studyMoreHint').hidden=true;return;}
+  if(!present&&update){status('Opening deck…');for(const key of ['studyStart','studyMore','studyMoreWaiting','studyPracticeOpen','studyPracticeWaiting','studyBookmarked','studyBookmarkedWaiting'])$(key).disabled=true;await ensureBundledDeck(id,{notify:status});if(ticket!==epoch)return;}
   const now=Date.now(),more=moreFor(id,now),order=selectedOrder();
   const [snap,logs]=await Promise.all([deckSnapshot(id,now,more,order),historyForDeck(id)]);if(ticket!==epoch)return;
-  const {deck,queue}=snap;$('studyDeckMeta').textContent=`${deck.bundle?`Bundled · v${deck.bundle.version} · protected • `:''}${deck.cards.length} cards • ${(deck.byteSize/1024/1024).toFixed(1)} MiB${deck.bundle?.lazyMedia?' definitions + cached media':''} • Updated ${dateText(deck.updatedAt)}`;
+  const {deck,queue}=snap;$('studyDeckMeta').textContent=`${deck.bundle?`Bundled · v${deck.bundle.version} · protected • `:''}${deck.cards.length} cards${snap.pausedCount?` · ${snap.pausedCount} paused`:''} • ${(deck.byteSize/1024/1024).toFixed(1)} MiB${deck.bundle?.lazyMedia?' definitions + cached media':''} • Updated ${dateText(deck.updatedAt)}`;
   $('studyOrderHint').textContent=order==='mixed'?(deck.cards.some(c=>moduleForCard(c))?'New cards are shuffled within each curriculum module. Unclassified cards come last.':'This deck has no module information; new cards are shuffled as one group.') :order==='random'?'All new cards are shuffled together.':'New cards follow the saved deck order.';
   const infoChanged=infoDeck?.id!==deck.id||infoDeck?.revision!==deck.revision;infoDeck=deck;
   if(infoChanged){$('studyDeckDescription').replaceChildren();appendLinkedText($('studyDeckDescription'),deck.description||'');$('studyDeckDescription').hidden=!deck.description;$('studyDeckInfo').replaceChildren(deckInfoDetails(()=>infoDeck,{includeDescription:false}));}
   for(const [node,key] of [['studyNew','new'],['studyLearning','learning'],['studyReview','review'],['studyBuried','buried']])$(node).textContent=String(queue.counts[key]);
   $('studyToday').textContent=String(queue.studied);$('studyStart').disabled=!queue.next;
+  const bookmarked=practicePool(deck.cards,deck.cardPreferences,localDay(now),'bookmarked').length;
+  for(const key of ['studyBookmarked','studyBookmarkedWaiting']){const b=$(key);b.textContent=`★ Practise bookmarked cards (${bookmarked})`;b.disabled=!bookmarked;}
+  $('studyBookmarkedWaiting').hidden=!bookmarked||!!queue.next;
   const canPractice=deck.cards.length>0;
   $('studyPracticeOpen').hidden=!canPractice;$('studyPracticeOpen').disabled=!canPractice;
   $('studyPracticeWaiting').hidden=!canPractice||!!queue.next;$('studyPracticeWaiting').disabled=!canPractice;
@@ -125,13 +131,13 @@ async function refreshStudy({present=active,update=true}={}){
   $('studySessionDeck').textContent=deck.name;$('studySessionDeck').title=deck.name;
   $('studySessionCounts').textContent=`New ${queue.counts.new} · Learning ${queue.counts.learning} · Due ${queue.counts.review} · Today ${queue.studied}`;
   renderHistory(snap,logs);
-  if(!queue.next){status(`Scheduled reviews complete for now.${canMore?` ${queue.additional} more new or due cards can be studied using Study more cards.`:''}${queue.future!==null?` Next scheduled card: ${dateText(queue.future)}.`:''}${canPractice?' You can continue practising at any time.':''}`);return;}
+  if(!queue.next){status(`Scheduled reviews complete for now.${snap.pausedCount?` ${snap.pausedCount} paused cards. Use Study more / recap → Paused cards to resume them.`:''}${canMore?` ${queue.additional} more new or due cards can be studied using Study more cards.`:''}${queue.future!==null?` Next scheduled card: ${dateText(queue.future)}.`:''}${canPractice?' You can continue practising at any time.':''}`);return;}
   if(!present||!active){status('Ready. Start a study session when you are ready.');return;}
   const {card,p}=queue.next,lazy=!!deck.bundle?.lazyMedia;const media=lazy?new Map():await mediaForCard(deck.id,card,deck.revision,{deferVideo:true});if(ticket!==epoch||!active)return;
-  current={deckId:deck.id,revision:deck.revision,card,p,media,order};
+  current={deckId:deck.id,revision:deck.revision,card,p,media,order,preference:cardPreference(deck.cardPreferences,card.id)};paintCurrentPreference();
   const next=queue.eligible.filter(id=>id!==card.id).slice(0,5).map(id=>deck.cards.find(c=>c.id===id)).filter(Boolean);
   if(lazy)void loadCurrentMedia(current,ticket,true,next);else renderSide($('studyFront'),card.front,media,card.frontTokens,urls,false,videoOptions(current));
-  $('studyCardLabel').textContent=card.label;$('studyWaiting').hidden=true;$('studyCard').hidden=false;$('studyReveal').hidden=false;
+  $('studyCardTitleText').textContent=card.label;$('studyWaiting').hidden=true;$('studyCard').hidden=false;$('studyReveal').hidden=false;
   $('studyQuestionArea').scrollTop=0;if(!$('studyReveal').disabled)focusWithoutScroll($('studyReveal'));
   status(`${p.phase==='new'?'New card':p.phase==='review'?'Scheduled review':'Learning / relearning'} — answer before revealing.`);
 }
@@ -142,37 +148,44 @@ async function loadCurrentMedia(entry,ticket,lazy,next=[]){
   try{renderSide($('studyFront'),entry.card.front,new Map(),entry.card.frontTokens,urls,true,videoOptions(entry));const media=await mediaForCard(entry.deckId,entry.card,entry.revision,{deferVideo:true});if(!still())return;entry.media=media;stopMediaPlayback();renderSide($('studyFront'),entry.card.front,media,entry.card.frontTokens,urls,false,videoOptions(entry));entry.loading=false;$('studyReveal').disabled=false;if(document.activeElement===document.body)focusWithoutScroll($('studyReveal'));status('Card ready — answer before revealing.');if(lazy)void prefetchCardMedia(entry.deckId,next,entry.revision,still);
   }catch(e){if(!still())return;const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading media';retry.addEventListener('click',()=>void loadCurrentMedia(entry,ticket,lazy,next),{once:true});const note=document.createElement('p');note.textContent='Media unavailable: '+e.message;note.append(' ',retry);$('studyFront').append(note);status('Media unavailable. Retry or return to deck list.');}
 }
+function paintCurrentPreference(){paintBookmark($('studyBookmark'),current?.preference);$('studyBookmark').disabled=!current;$('studyCardActions').disabled=!current;}
+async function applyCurrentAction(action,entry){
+ if(busy||current!==entry)throw Error('Card changed.');busy=true;try{const p=await updateCardPreference(entry.deckId,entry.card.id,action);entry.preference=p;paintCurrentPreference();return p;}finally{busy=false;}
+}
+async function advanceAfterAction(action,entry){if(action==='bookmark'||current!==entry||busy)return;busy=true;try{if(practice){const session=practice;const remove=session.scope==='paused'?!isPaused(entry.preference,localDay()):isPaused(entry.preference,localDay());if(remove)session.cards.splice(session.index,1);await presentPractice();}else await refreshStudy({present:active,update:false});}finally{busy=false;}}
+async function showCurrentActions(){if(!current||busy)return;const entry=current;const p=await readCardPreference(entry.deckId,entry.card.id);if(current!==entry||busy)return;entry.preference=p;paintCurrentPreference();openCardActions({preference:p,day:localDay(),trigger:$('studyCardActions'),onAction:action=>applyCurrentAction(action,entry),onAfterAction:action=>void safe(()=>advanceAfterAction(action,entry))()});}
+function syncPracticeScope(){const scope=$('studyPracticeScope').value,paused=scope==='paused';$('studyPracticeLessonRow').hidden=scope!=='lesson';$('studyPracticeSearchRow').hidden=scope!=='search';$('studyPracticeSchedule').disabled=paused;if(paused)$('studyPracticeSchedule').checked=false;}
 function openPracticeOptions(){
   if(busy||!$('studyDeckSelect').value)return;
   const dialog=$('studyPracticeDialog');if(dialog.open)return;
-  let prefs=practicePreferences(null);try{prefs=practicePreferences(JSON.parse(localStorage.getItem(PRACTICE_KEY)||'null'));}catch{}
-  $('studyPracticeScope').value=prefs.scope;$('studyPracticeOrder').value=prefs.order;$('studyPracticeSchedule').checked=false;
-  dialog.returnValue='';dialog.showModal();
+  let raw=null;try{raw=JSON.parse(localStorage.getItem(PRACTICE_KEY)||'null');}catch{}const prefs=practicePreferences(raw&&EXTRA_SCOPES.includes(raw.scope)?{...raw,scope:'all'}:raw);
+  $('studyPracticeScope').value=EXTRA_SCOPES.includes(raw?.scope)?raw.scope:prefs.scope;$('studyPracticeOrder').value=prefs.order;$('studyPracticeSchedule').checked=false;const lessons=[...new Set((infoDeck?.cards||[]).flatMap(lessonKeys))].sort((a,b)=>a.localeCompare(b));$('studyPracticeLesson').replaceChildren(new Option('Choose a lesson or tag',''),...lessons.map(l=>new Option(l,l)));if(lessons.includes(raw?.lesson))$('studyPracticeLesson').value=raw.lesson;$('studyPracticeSearch').value=typeof raw?.query==='string'?raw.query.slice(0,240):'';syncPracticeScope();
+  $('studyPracticeStatus').textContent='';dialog.returnValue='';dialog.showModal();
 }
-async function startPractice(){
+async function startPractice({bookmarkedOnly=false}={}){
   if(busy)return;
   const id=$('studyDeckSelect').value;if(!id)return;
-  const options=practicePreferences({scope:$('studyPracticeScope').value,order:$('studyPracticeOrder').value}),schedule=$('studyPracticeSchedule').checked;
-  try{localStorage.setItem(PRACTICE_KEY,JSON.stringify(options));}catch{}
+  const scope=bookmarkedOnly?'bookmarked':$('studyPracticeScope').value,base=practicePreferences({scope:EXTRA_SCOPES.includes(scope)?'all':scope,order:bookmarkedOnly?'original':$('studyPracticeOrder').value}),options={...base,scope:EXTRA_SCOPES.includes(scope)?scope:base.scope,lesson:bookmarkedOnly?'':$('studyPracticeLesson').value,query:bookmarkedOnly?'':$('studyPracticeSearch').value},schedule=!bookmarkedOnly&&scope!=='paused'&&$('studyPracticeSchedule').checked;
+  if(!bookmarkedOnly)try{localStorage.setItem(PRACTICE_KEY,JSON.stringify(options));}catch{}
   const ticket=++epoch,now=Date.now();
   const [snap,logs]=await Promise.all([deckSnapshot(id,now),historyForDeck(id)]);
   if(ticket!==epoch||$('studyDeckSelect').value!==id||document.body.dataset.view!=='study')return;
-  const cards=practiceCards(snap,logs,options,now);
-  if(!cards.length){status('No cards match that practice selection. Choose another selection.');return;}
-  practice={deckId:id,revision:snap.deck.revision,name:snap.deck.name,cards,progress:snap.progress,index:0,schedule,lazy:!!snap.deck.bundle?.lazyMedia};
+  const notes=['notes','recordings','sketches'].includes(scope)?await personalNoteFilterIds(id,scope):new Set();if(ticket!==epoch)return;const pool=practicePool(snap.deck.cards,snap.deck.cardPreferences,localDay(now),scope,{notes,lesson:options.lesson,query:options.query});const cards=practiceCards({...snap,deck:{...snap.deck,cards:pool}},logs,{...options,scope:EXTRA_SCOPES.includes(scope)?'all':options.scope},now);
+  if(!cards.length){if(bookmarkedOnly){if(practice)stopSession();await refreshStudy({present:active,update:false});status('No available bookmarked cards in this deck.');return;}status('No cards match that practice selection. Choose another selection.');openPracticeOptions();$('studyPracticeStatus').textContent='No cards match that selection. Choose another filter.';return;}
+  practice={deckId:id,revision:snap.deck.revision,name:snap.deck.name,cards,progress:snap.progress,index:0,schedule,scope,bookmarkedOnly,lazy:!!snap.deck.bundle?.lazyMedia};
   active=true;sessionLayout(true);rememberStudy();await presentPractice();
 }
 async function presentPractice(){
   const session=practice;if(!session||!active)return;
   const ticket=++epoch;releaseCard();
   $('studySessionDeck').textContent=session.name;$('studySessionDeck').title=session.name;
-  $('studySessionCounts').textContent=session.schedule?'Practice · FSRS updates enabled':'Practice · schedule unchanged';
-  if(session.index>=session.cards.length){status(`Practice complete — ${session.cards.length} cards. Restart recap or end the session.`);$('studyPracticeRestart').hidden=false;return;}
-  const card=session.cards[session.index],media=session.lazy?new Map():await mediaForCard(session.deckId,card,session.revision,{deferVideo:true});
+  $('studySessionCounts').textContent=session.scope==='paused'?'Paused cards · use ⋯ to resume':session.schedule?'Practice · FSRS updates enabled':session.scope==='bookmarked'?'Bookmarked practice · schedule unchanged':'Practice · schedule unchanged';
+  if(session.index>=session.cards.length){status(session.scope==='paused'?'No more paused cards in this selection. End session or restart recap.':`Practice complete — ${session.cards.length} cards. Restart recap or end the session.`);$('studyPracticeRestart').hidden=false;return;}
+  const card=session.cards[session.index],preference=await readCardPreference(session.deckId,card.id);if(ticket!==epoch||practice!==session||!active)return;if(isPaused(preference,localDay())!==(session.scope==='paused')){session.cards.splice(session.index,1);return presentPractice();}const media=session.lazy?new Map():await mediaForCard(session.deckId,card,session.revision,{deferVideo:true});
   if(ticket!==epoch||practice!==session||!active)return;
-  current={deckId:session.deckId,revision:session.revision,card,p:session.progress.get(card.id)||newProgress(),media};
+  current={deckId:session.deckId,revision:session.revision,card,p:session.progress.get(card.id)||newProgress(),media,preference};paintCurrentPreference();
   if(session.lazy)void loadCurrentMedia(current,ticket,true,session.cards.slice(session.index+1,session.index+6));else renderSide($('studyFront'),card.front,media,card.frontTokens,urls,false,videoOptions(current));
-  $('studyCardLabel').textContent=card.label;$('studyCard').hidden=false;$('studyWaiting').hidden=true;
+  $('studyCardTitleText').textContent=card.label;$('studyCard').hidden=false;$('studyWaiting').hidden=true;
   $('studyPracticeNav').parentElement.dataset.practice='true';$('studyPracticeNav').hidden=false;
   $('studyPracticePrevious').disabled=session.index===0;$('studyPracticeNext').disabled=false;
   $('studyPracticePosition').textContent=`${session.index+1} of ${session.cards.length}`;
@@ -181,7 +194,7 @@ async function presentPractice(){
   focusWithoutScroll($('studyReveal'));
 }
 async function movePractice(delta){if(!practice||!current||busy)return;practice.index=Math.max(0,Math.min(practice.cards.length,practice.index+delta));await presentPractice();}
-function reveal(){if(!current||current.loading||busy||!$('studyAnswerArea').hidden)return;stopMediaPlayback();
+function reveal(){if(!current||current.loading||busy||$('cardActionsDialog').open||!$('studyAnswerArea').hidden)return;stopMediaPlayback();
   try{
     renderSide($('studyBack'),current.card.back,current.media,current.card.backTokens,urls,false,videoOptions(current));$('studyAnswerArea').hidden=false;$('studyReveal').hidden=true;$('studyRatings').hidden=false;
     if(practice&&!practice.schedule){$('studyRatings').hidden=true;$('studyRatingHelp').textContent='Answer revealed. Use Previous or Next to continue; no review is recorded.';focusWithoutScroll($('studyPracticeNext'));return;}
@@ -193,7 +206,7 @@ function reveal(){if(!current||current.loading||busy||!$('studyAnswerArea').hidd
   }catch(e){status(e.message);stopSession();}
 }
 async function rate(grade){
-  if(!current||busy||$('studyAnswerArea').hidden)return;const card=current;busy=true;
+  if(!current||busy||$('cardActionsDialog').open||$('studyAnswerArea').hidden)return;const card=current;busy=true;
   for(const b of $('studyRatings').querySelectorAll('button'))b.disabled=true;
   let recorded=false;
   try{
@@ -223,10 +236,10 @@ async function downloadHistory(){
 export async function initStudy(){
   if(initialized||!$('studyPanel'))return;initialized=true;
   $('studyNewOrder').value=storedOrder();const images=$('studyExternalImages');images.checked=externalImagesEnabled();images.addEventListener('change',()=>{try{localStorage.setItem('tp_nln_external_images',String(images.checked));}catch{}});
-  $('studyImportOpen')?.addEventListener('click',safe(async()=>{if(busy||active)return;const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);ui.openStudyImport();}));
-  $('studyImportFile')?.addEventListener('change',safe(async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||active)return;const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);await ui.beginStudyImport(file,async (prepared,target)=>{const saved=Array.isArray(prepared)?await saveImportedDecks(prepared):await saveBuiltDeck(prepared,target,{retainLogicalIdentity:false});const lib=await import('./anki-deck-library.js?v=100');await lib.importCompleted(saved);},(await listDecks()).filter(d=>!d.editableProject));}));
+  $('studyImportOpen')?.addEventListener('click',safe(async()=>{if(busy||active)return;const ui=await import('./anki-study-import-ui.js?v=106');ui.wireImportControls(renderSide);ui.openStudyImport();}));
+  $('studyImportFile')?.addEventListener('change',safe(async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||active)return;const ui=await import('./anki-study-import-ui.js?v=106');ui.wireImportControls(renderSide);await ui.beginStudyImport(file,async (prepared,target)=>{const saved=Array.isArray(prepared)?await saveImportedDecks(prepared):await saveBuiltDeck(prepared,target,{retainLogicalIdentity:false});const lib=await import('./anki-deck-library.js?v=106');await lib.importCompleted(saved);},(await listDecks()).filter(d=>!d.editableProject));}));
   $('studyNewOrder').addEventListener('change',safe(async()=>{if(busy)return;try{localStorage.setItem(ORDER_KEY,selectedOrder());}catch{}stopSession();rememberStudy();await refreshStudy({present:false});}));
-  $('tabStudy').addEventListener('click',safe(async()=>{if(busy)return;const lib=await import('./anki-deck-library.js?v=100');await lib.leaveWorkspace();setView('study');await refreshDecks();rememberStudy();if(!practice)await refreshStudy({present:active});}));
+  $('tabStudy').addEventListener('click',safe(async()=>{if(busy)return;const lib=await import('./anki-deck-library.js?v=106');await lib.leaveWorkspace();setView('study');await refreshDecks();rememberStudy();if(!practice)await refreshStudy({present:active});}));
   for(const id of ['tabStudy','tabLibrary'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const other=e.key==='Home'?'tabLibrary':e.key==='End'?'tabStudy':id==='tabStudy'?'tabLibrary':'tabStudy';$(other).click();$(other).focus();}});
   $('studyGoBuilder').addEventListener('click',safe(showLibrary));$('studySessionLibrary').addEventListener('click',safe(showLibrary));
   $('studyDeckSelect').addEventListener('change',safe(async()=>{rememberSelection($('studyDeckSelect').value);stopSession();rememberStudy();await refreshStudy({present:false});}));
@@ -235,16 +248,19 @@ export async function initStudy(){
   $('studyStart').addEventListener('click',safe(async()=>{if(busy)return;active=true;sessionLayout(true);rememberStudy();await refreshStudy({present:true});}));
   const studyMore=safe(async()=>{if(busy)return;const id=$('studyDeckSelect').value;if(!id)return;extraDays.set(id,localDay());active=true;sessionLayout(true);rememberStudy();await refreshStudy({present:true});});
   $('studyMore').addEventListener('click',studyMore);$('studyMoreWaiting').addEventListener('click',studyMore);
-  $('studyPracticeOpen').addEventListener('click',openPracticeOptions);$('studyPracticeWaiting').addEventListener('click',openPracticeOptions);
+  $('studyPracticeScope').addEventListener('change',syncPracticeScope);$('studyPracticeOpen').addEventListener('click',openPracticeOptions);$('studyPracticeWaiting').addEventListener('click',openPracticeOptions);
+  const bookmarkedPractice=safe(()=>startPractice({bookmarkedOnly:true}));$('studyBookmarked').addEventListener('click',bookmarkedPractice);$('studyBookmarkedWaiting').addEventListener('click',bookmarkedPractice);
   $('studyPracticeDialog').addEventListener('close',safe(async()=>{if($('studyPracticeDialog').returnValue==='start')await startPractice();}));
   $('studyPracticePrevious').addEventListener('click',safe(()=>movePractice(-1)));$('studyPracticeNext').addEventListener('click',safe(()=>movePractice(1)));
-  $('studyPracticeRestart').addEventListener('click',safe(async()=>{if(!practice||busy)return;practice.index=0;await presentPractice();}));
+  $('studyPracticeRestart').addEventListener('click',safe(async()=>{if(!practice||busy)return;if(practice.bookmarkedOnly)await startPractice({bookmarkedOnly:true});else openPracticeOptions();}));
   $('studyStop').addEventListener('click',safe(async()=>{if(busy)return;stopSession();rememberStudy();await refreshStudy({present:false});focusWithoutScroll($('studyStart').disabled?$('studyDeckSelect'):$('studyStart'));}));
   $('studySessionInfoButton').addEventListener('click',()=>{if(infoDeck?.id===$('studyDeckSelect').value&&!isBundleInactive(infoDeck.id))showDeckInfoDialog(infoDeck);});
+  $('studyBookmark').addEventListener('click',safe(async()=>{if(current&&!busy)await applyCurrentAction('bookmark',current);}));$('studyCardActions').addEventListener('click',safe(showCurrentActions));
+  $('studyPersonalNotes').addEventListener('click',()=>{if(current&&!busy)void openPersonalNotes({deckId:current.deckId,cardId:current.card.id,renderSide,trigger:$('studyPersonalNotes')});});
   $('studyReveal').addEventListener('click',reveal);$('studyExportHistory').addEventListener('click',safe(downloadHistory));
   // Keyboard shortcuts are scoped to active review, never the builder or audio controls.
   document.addEventListener('keydown',e=>{
-    if(!active||!current||busy||$('studyPracticeDialog').open||$('deckInfoDialog').open||document.body.dataset.view!=='study'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+    if(!active||!current||busy||personalNotesOpen()||$('cardActionsDialog').open||$('studyPracticeDialog').open||$('deckInfoDialog').open||document.body.dataset.view!=='study'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
     if(e.target?.closest?.('input,textarea,select,audio,video,[contenteditable=true],a'))return;
     if(e.code==='Space'&&$('studyAnswerArea').hidden){
       if(e.target?.closest?.('button')&&e.target!==$('studyReveal'))return;
@@ -254,7 +270,7 @@ export async function initStudy(){
     }
   });
   // The due queue advances only with time, never by prematurely displaying a future card.
-  setInterval(()=>{if(document.body.dataset.view==='study'&&!document.hidden&&!current&&!practice&&!$('studyPracticeDialog').open&&!$('deckInfoDialog').open&&!busy&&$('studyDeckSelect').value)void safe(()=>refreshStudy({present:active,update:false}))();},30000);
-  const previousWorkspace=readWorkspace();setView('library',{remember:false});const lib=await import('./anki-deck-library.js?v=100');const discovery=refreshBundles();const libraryReady=lib.initLibrary(null);void discovery.then(async()=>{await lib.refreshAvailableDecks();if(document.body.dataset.view==='library'||document.body.dataset.view==='study'&&!active)await refreshDecks();}).catch(e=>status(e.message));await libraryReady;if(previousWorkspace){if(previousWorkspace.id.startsWith('bundled:')){await discovery;await lib.refreshAvailableDecks();}if(document.body.dataset.view==='library')await lib.resumeLibraryWorkspace(previousWorkspace);}
+  setInterval(()=>{if(document.body.dataset.view==='study'&&!document.hidden&&!current&&!practice&&!$('studyPracticeDialog').open&&!$('cardActionsDialog').open&&!$('deckInfoDialog').open&&!busy&&$('studyDeckSelect').value)void safe(()=>refreshStudy({present:active,update:false}))();},30000);
+  const previousWorkspace=readWorkspace();setView('library',{remember:false});const lib=await import('./anki-deck-library.js?v=106');const discovery=refreshBundles();const libraryReady=lib.initLibrary(null);void discovery.then(async()=>{await lib.refreshAvailableDecks();if(document.body.dataset.view==='library'||document.body.dataset.view==='study'&&!active)await refreshDecks();}).catch(e=>status(e.message));await libraryReady;if(previousWorkspace){if(previousWorkspace.id.startsWith('bundled:')){await discovery;await lib.refreshAvailableDecks();}if(document.body.dataset.view==='library')await lib.resumeLibraryWorkspace(previousWorkspace);}
 }
 if(typeof document!=='undefined'&&$('studyPanel'))void initStudy().catch(e=>status(`Cannot open local study storage: ${e.message}. The Deck Builder remains available.`));

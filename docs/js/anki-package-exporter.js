@@ -1,8 +1,8 @@
 import {readMarkdownHtml,MARKDOWN_CSS} from './anki-card-markdown.js?v=97';
 import {hasSitelen,ANKI_SITELEN_CSS} from './anki-card-font.js?v=97';
-import {normalizeUrlToken,urlHtml} from './anki-external-media.js?v=100';
-import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,clozeOrdinals} from './anki-identity.js?v=100';
-import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=100';
+import {normalizeUrlToken,urlHtml} from './anki-external-media.js?v=106';
+import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,clozeOrdinals} from './anki-identity.js?v=106';
+import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=106';
 /* Standalone browser-local Anki legacy-compatible deck package writer.
  * SQLite is supplied by the locally hosted, MIT-licensed sql.js distribution.
  * The export contains data and media only, not the SQL runtime.

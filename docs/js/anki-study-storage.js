@@ -1,10 +1,12 @@
+import {cardPreference,preferenceMap,isPaused,changeCardPreference,validateCardPreferences,noteMatches} from './anki-card-preferences.js?v=106';
+import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=106';
 import {assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=100';
-import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=100';
+import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=106';
+import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=106';
 /* Builder-only study repository. No third-party package or HTML import. */
-import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=100';
+import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=106';
 import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=95';
-import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=100';
+import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=106';
 import {newProgress,reviewCard,selectQueue,localDay,MODEL,moduleForCurriculumId,moduleForTags,normalizeNewOrder} from './anki-study-fsrs.js?v=5';
 export const DB_NAME='tp-nln-anki-study-v1';
 const CACHE_META=''; // Reserved key; portable filenames cannot be empty.
@@ -14,19 +16,22 @@ const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.
 function done(tx){return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Study database transaction aborted.'));tx.onerror=()=>reject(tx.error||Error('Study database transaction failed.'));});}
 export function openStudyDb(){
   if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
-    const r=indexedDB.open(DB_NAME,1);
-    r.onupgradeneeded=()=>{const db=r.result;
+    const r=indexedDB.open(DB_NAME,2);
+    r.onupgradeneeded=e=>{const db=r.result;
+      if(e.oldVersion<1){
       db.createObjectStore('decks',{keyPath:'id'});
       db.createObjectStore('media',{keyPath:['deckId','filename']}).createIndex('byDeck','deckId');
       db.createObjectStore('progress',{keyPath:['deckId','cardId']}).createIndex('byDeck','deckId');
       const log=db.createObjectStore('history',{keyPath:'id',autoIncrement:true});log.createIndex('byDeck','deckId');log.createIndex('byDay',['deckId','day']);
+      }
+      if(e.oldVersion<2)db.createObjectStore('personalNotes',{keyPath:['deckId','cardId']}).createIndex('byDeck','deckId');
     };
     r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>{db.close();dbPromise=null;};resolve(db);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Close other study tabs before opening the database.'));
   }).catch(e=>{dbPromise=null;throw e;});return dbPromise;
 }
 async function transaction(stores,mode,fn){const db=await openStudyDb(),tx=db.transaction(stores,mode),completion=done(tx);completion.catch(()=>{});try{const result=await fn(tx);await completion;return result;}catch(e){try{tx.abort();}catch{}await completion.catch(()=>{});throw e;}}
 const store=(tx,k)=>tx.objectStore(k);
-export async function listDecks(){return transaction(['decks','media'],'readonly',async tx=>{const out=[];for(const {cards,projectSnapshot,...meta} of await req(store(tx,'decks').getAll())){const cache=meta.bundle?.lazyMedia?await req(store(tx,'media').get([meta.id,CACHE_META])):null;out.push({...meta,...(cache?{cachedMediaBytes:cache.bytes,cachedMediaCount:cache.count}:{}),editableProject:typeof projectSnapshot==='string',cardCount:cards.length});}return out.sort((a,b)=>a.name.localeCompare(b.name));});}
+export async function listDecks(){return transaction(['decks','media'],'readonly',async tx=>{const out=[];for(const {cards,projectSnapshot,cardPreferences,...meta} of await req(store(tx,'decks').getAll())){const cache=meta.bundle?.lazyMedia?await req(store(tx,'media').get([meta.id,CACHE_META])):null;out.push({...meta,...(cache?{cachedMediaBytes:cache.bytes,cachedMediaCount:cache.count}:{}),editableProject:typeof projectSnapshot==='string',cardCount:cards.length});}return out.sort((a,b)=>a.name.localeCompare(b.name));});}
 const text=(v,label,max)=>{if(typeof v!=='string'||!v.trim()||v.length>max)throw Error(`Invalid ${label}.`);return v;};
 async function digest(v){if(!crypto?.subtle)throw Error('Study deck generation requires HTTPS or localhost.');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
 // Scheduling identity is independent of editable card content.
@@ -86,15 +91,19 @@ export async function saveImportedDecks(items){
 export async function installBundledDeck(prepared,bundle){
   if(!bundle||!/^[-a-z0-9]{1,64}$/.test(bundle.id)||!Number.isSafeInteger(bundle.version)||bundle.version<1||!/^[a-f0-9]{64}$/.test(bundle.sha256))throw Error('Invalid bundled deck identity.');
   assertBundleActive('bundled:'+bundle.id);const lazy=bundle.lazyMedia;if(lazy){if(typeof lazy.mediaBase!=='string'||lazy.mediaBase.includes('..')||! /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*media\/$/.test(lazy.mediaBase)||!Array.isArray(lazy.names)||JSON.stringify(lazy.names)!==JSON.stringify(prepared.mediaNames)||lazy.hashes&&(!lazy.hashes||typeof lazy.hashes!=='object'||Array.isArray(lazy.hashes)||Object.keys(lazy.hashes).length!==lazy.names.length||lazy.names.some(n=>!Object.hasOwn(lazy.hashes,n)||!/^[a-f0-9]{64}$/.test(lazy.hashes[n]))))throw Error('Invalid lazy media descriptor.');assertImportedDeck(prepared,true);}
-  return commitPreparedDeck(prepared,null,{id:bundle.id,version:bundle.version,sha256:bundle.sha256,...(lazy?{lazyMedia:lazy}:{})});
+  return commitPreparedDeck(prepared,null,{id:bundle.id,version:bundle.version,sha256:bundle.sha256,hidden:bundle.hidden===true,...(lazy?{lazyMedia:lazy}:{})});
 }
 async function commitPreparedDeck(prepared,target,bundle,review=null,retainLogicalIdentity=true){
   const id=bundle?`bundled:${bundle.id}`:target?.id||crypto.randomUUID(), revision=crypto.randomUUID(), now=Date.now();
-  return transaction(review?['decks','media','progress','history']:['decks','media','progress'],'readwrite',async tx=>{
+  const personal=prepared.personalNotes?await validatePersonalRecords(prepared.personalNotes):[];
+  const stores=['decks','media','progress','personalNotes'];if(review)stores.push('history');
+  return transaction(stores,'readwrite',async tx=>{
     const decks=store(tx,'decks'),media=store(tx,'media'),progress=store(tx,'progress');
     const old=await req(decks.get(id));
     if(bundle){
       if(old&&!old.bundle)throw Error('Bundled deck ID collision.');
+      // A publisher default is an initial-install setting, not a visibility reset.
+      if(old)bundle={...bundle,hidden:old.bundle.hidden===true};
       if(old?.bundle?.version>bundle.version)return {id,skipped:true,reason:'older',count:old.cards.length};
       if(old?.bundle?.version===bundle.version){
         if(old.bundle.sha256!==bundle.sha256)throw Error('Bundled deck changed without a version increment.');
@@ -131,8 +140,10 @@ async function commitPreparedDeck(prepared,target,bundle,review=null,retainLogic
     for(const key of await req(media.index('byDeck').getAllKeys(id))){const n=key[1];if(n!==CACHE_META&&hashes&&priorHashes&&Object.hasOwn(hashes,n)&&hashes[n]===priorHashes[n]){const a=await req(media.get(key));if(a?.sha256===hashes[n]&&a.blob instanceof Blob&&Number.isSafeInteger(a.decoded)&&prepared.byteSize+cachedBytes+a.blob.size<=MAX_DECK_BYTES&&cachedDecoded+a.decoded<=2*1024*1024*1024){cachedBytes+=a.blob.size;cachedDecoded+=a.decoded;cachedCount++;continue;}}media.delete(key);}
     for(const asset of prepared.assets)media.put({deckId:id,...asset});
     if(lazy)media.put({deckId:id,filename:CACHE_META,revision,definitionBytes:prepared.byteSize,bytes:cachedBytes,decoded:cachedDecoded,count:cachedCount});
-    decks.put({id,revision,name:prepared.name,projectId:prepared.projectId,description:prepared.description,attribution:prepared.attribution,model:MODEL,createdAt:old?.createdAt||now,updatedAt:now,byteSize:prepared.byteSize,orderSchema:1,cards,...(typeof prepared.projectSnapshot==='string'?{projectSnapshot:prepared.projectSnapshot}:{}),...(bundle?{bundle}:{})});
+    decks.put({id,revision,name:prepared.name,projectId:prepared.projectId,description:prepared.description,attribution:prepared.attribution,model:MODEL,createdAt:old?.createdAt||now,updatedAt:now,byteSize:prepared.byteSize,orderSchema:1,cards,...(typeof prepared.projectSnapshot==='string'?{projectSnapshot:prepared.projectSnapshot}:{}),...(bundle?{bundle}:{}),...((old?.cardPreferences||prepared.cardPreferences)?{cardPreferences:(old?.cardPreferences||validateCardPreferences(prepared.cardPreferences)).filter(p=>p.cardId!==prepared.deletePersonalCardId)}:{})});
     if(review){for(const p of review.progress)progress.put({deckId:id,cardId:p.cardId,state:p.state});const history=store(tx,'history');for(const h of review.history)history.add({...h,deckId:id});}
+    if(prepared.deletePersonalCardId)store(tx,'personalNotes').delete([id,prepared.deletePersonalCardId]);
+    if(personal.length){const notes=store(tx,'personalNotes');const prior=await req(notes.index('byDeck').getAll(id));const incoming=new Set(personal.map(r=>r.cardId));const size=prior.filter(r=>!incoming.has(r.cardId)).reduce((n,r)=>n+noteBytes(r.blocks),0)+personal.reduce((n,r)=>n+noteBytes(r.blocks),0);if(size>MAX_DECK_NOTE_BYTES)throw Error('Personal notes exceed 64 MiB for this deck.');for(const r of personal)notes.put({deckId:id,...r,revision:crypto.randomUUID()});}
     // Historical progress is deliberately retained for archived cards.
     return {id,revision,retained,restored,newCards:prepared.cards.length-retained-restored,archived:oldIds.size-retained,count:prepared.cards.length};
   });
@@ -144,8 +155,9 @@ export async function deckSnapshot(id,now=Date.now(),more=false,order='curriculu
     if(deck.model!==MODEL)throw Error('Unsupported study scheduler version.');
     const progress=new Map((await req(store(tx,'progress').index('byDeck').getAll(id))).map(p=>[p.cardId,p.state]));
     const logs=await req(store(tx,'history').index('byDay').getAll([id,localDay(now)]));
-    const queue=selectQueue(deck.cards,progress,logs,now,queueLimits(more,id,order));
-    return {deck,progress,queue,todayReviewed:new Set(logs.map(l=>l.cardId))};
+    const prefs=preferenceMap(deck.cardPreferences),day=localDay(now),eligible=deck.cards.filter(c=>!isPaused(prefs.get(c.id),day));
+    const queue=selectQueue(eligible,progress,logs,now,queueLimits(more,id,order));
+    return {deck,progress,queue,pausedCount:deck.cards.length-eligible.length,todayReviewed:new Set(logs.map(l=>l.cardId))};
   });
 }
 // Network I/O is outside IndexedDB transactions. The revision is rechecked before
@@ -157,7 +169,7 @@ async function fetchCachedMedia(deck,name){assertBundleActive(deck.id);
   const key=JSON.stringify([deck.id,deck.revision,name]);if(inFlightMedia.has(key))return inFlightMedia.get(key);
   const task=mediaSlot(async()=>{
     const cached=await transaction(['media'],'readonly',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');return req(ms.get([deck.id,name]));});if(cached?.blob)return cached.blob;
-    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=100');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
+    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=106');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
     // The small cache accounting record lives in the existing media store.
     // Do not rewrite the entire multi-megabyte deck for each downloaded asset.
     return transaction(['media'],'readwrite',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');const existing=await req(ms.get([deck.id,name]));if(existing?.blob)return existing.blob;const total=meta.bytes+v.blob.size,decoded=meta.decoded+v.decoded;if(meta.definitionBytes+total>MAX_DECK_BYTES||decoded>2*1024*1024*1024)throw Error('Bundled media exceeds storage budget.');ms.put({deckId:deck.id,filename:name,blob:v.blob,decoded:v.decoded,...(v.sha256?{sha256:v.sha256}:{})});ms.put({...meta,bytes:total,decoded,count:meta.count+1});return v.blob;});
@@ -177,17 +189,18 @@ async function commitReview(deckId,revision,cardId,expectedReps,grade,now,more,o
   return transaction(['decks','progress','history'],'readwrite',async tx=>{
     const deck=await req(store(tx,'decks').get(deckId));if(!deck||deck.revision!==revision)throw Error('Deck was updated. Start a fresh review.');
     const card=deck.cards.find(c=>c.id===cardId);if(!card)throw Error('Card has been archived.');
+    const prefs=preferenceMap(deck.cardPreferences),day=localDay(now);if(isPaused(prefs.get(cardId),day))throw Error('Card is paused. Resume it before rating.');
     const progressStore=store(tx,'progress'),history=store(tx,'history');
     const rows=await req(progressStore.index('byDeck').getAll(deckId));const progress=new Map(rows.map(p=>[p.cardId,p.state]));
     const before=progress.get(cardId)||newProgress(now);if(before.reps!==expectedReps)throw Error('Card was already reviewed in another tab. Refresh the session.');
     if(!practice){const logs=await req(history.index('byDay').getAll([deckId,localDay(now)]));
-    const queue=selectQueue(deck.cards,progress,logs,now,queueLimits(more,deckId,order));if(!queue.eligible.includes(cardId))throw Error('Review queue changed. Refresh the session.');}
+    const queue=selectQueue(deck.cards.filter(c=>!isPaused(prefs.get(c.id),day)),progress,logs,now,queueLimits(more,deckId,order));if(!queue.eligible.includes(cardId))throw Error('Review queue changed. Refresh the session.');}
     const after=reviewCard(before,grade,now);
     progressStore.put({deckId,cardId,state:after});history.add({deckId,cardId,siblingId:card.siblingId,label:card.label,day:localDay(now),at:now,grade,before,after,model:MODEL});return after;
   });
 }
 export async function historyForDeck(id,limit=100){assertBundleActive(id);return transaction(['history'],'readonly',tx=>new Promise((resolve,reject)=>{const rows=[],r=store(tx,'history').index('byDeck').openCursor(IDBKeyRange.only(id),'prev');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const c=r.result;if(!c||rows.length>=limit)return resolve(rows);rows.push(c.value);c.continue();};}));}
-export async function exportHistory(id){assertBundleActive(id);return transaction(['decks','progress','history'],'readonly',async tx=>({schema:1,model:MODEL,deck:await req(store(tx,'decks').get(id)),progress:await req(store(tx,'progress').index('byDeck').getAll(id)),history:await req(store(tx,'history').index('byDeck').getAll(id))}));}
+export async function exportHistory(id){assertBundleActive(id);return transaction(['decks','progress','history'],'readonly',async tx=>{const {cardPreferences,...deck}=await req(store(tx,'decks').get(id));return {schema:1,model:MODEL,deck,progress:await req(store(tx,'progress').index('byDeck').getAll(id)),history:await req(store(tx,'history').index('byDeck').getAll(id))};});}
 
 // Library management shares the study repository; no schema upgrade or history rewrite.
 // Consistent read of deck, assets, and optional FSRS state in one transaction.
@@ -203,13 +216,13 @@ async function recoverLegacyCopyProvenance(tx,deck){
  const sides=['front','back'];for(const side of sides){try{const a=validTokens(c[side+'Tokens']||parseGeneratedCardHtml(c[side])),b=validTokens(source.card[side+'Tokens']||parseGeneratedCardHtml(source.card[side]));if(JSON.stringify(a)!==JSON.stringify(b))return c;}catch{return c;}}
  return {...c,provenance:storedProvenance(source.card,source.deck)};});return {...deck,cards};
 }
-export async function readLibraryBackup(id,options={}){await completeBundledMedia(id,options);return transaction(['decks','media','progress','history'],'readonly',async tx=>{const raw=await req(store(tx,'decks').get(id));if(!raw)throw Error('Deck not found.');const deck=await recoverLegacyCopyProvenance(tx,raw);const assets=(await req(store(tx,'media').index('byDeck').getAll(id))).filter(a=>a.filename!==CACHE_META).map(({filename,blob})=>({filename,blob}));if(deck.bundle?.lazyMedia&&assets.length!==deck.bundle.lazyMedia.names.length)throw Error('Deck media changed during backup. Retry.');return {deck,assets,progress:await req(store(tx,'progress').index('byDeck').getAll(id)),history:await req(store(tx,'history').index('byDeck').getAll(id))};});}
+export async function readLibraryBackup(id,options={}){await completeBundledMedia(id,options);return transaction(['decks','media','progress','history','personalNotes'],'readonly',async tx=>{const raw=await req(store(tx,'decks').get(id));if(!raw)throw Error('Deck not found.');const deck=await recoverLegacyCopyProvenance(tx,raw);const assets=(await req(store(tx,'media').index('byDeck').getAll(id))).filter(a=>a.filename!==CACHE_META).map(({filename,blob})=>({filename,blob}));if(deck.bundle?.lazyMedia&&assets.length!==deck.bundle.lazyMedia.names.length)throw Error('Deck media changed during backup. Retry.');return {deck,assets,progress:await req(store(tx,'progress').index('byDeck').getAll(id)),history:await req(store(tx,'history').index('byDeck').getAll(id)),personalNotes:(await req(store(tx,'personalNotes').index('byDeck').getAll(id))).map(({cardId,blocks})=>({cardId,blocks}))};});}
 // Caller must use prepareEditableBackup: it validates data, all media, the
 // original project and history. The single transaction gives restore atomicity.
 export async function saveRestoredBackup(prepared,review=null){if(!Array.isArray(prepared.cards)||!Array.isArray(prepared.assets)||prepared.cards.length>MAX_CARDS||(!prepared.cards.length&&prepared.assets.length))throw Error('Invalid backup content.');assertImportedDeck(prepared);return commitPreparedDeck(prepared,null,null,review);}
 export async function readLibraryDeck(id,{complete=true,...options}={}){assertBundleActive(id);if(complete)await completeBundledMedia(id,options);return transaction(['decks','media'],'readonly',async tx=>{const raw=await req(store(tx,'decks').get(id));if(!raw)throw Error('Deck no longer exists.');const deck=await recoverLegacyCopyProvenance(tx,raw);const assets=(!complete&&deck.bundle?[]:await req(store(tx,'media').index('byDeck').getAll(id))).filter(a=>a.filename!==CACHE_META).map(({filename,blob})=>({filename,blob}));if(complete&&deck.bundle?.lazyMedia&&assets.length!==deck.bundle.lazyMedia.names.length)throw Error('Deck media changed during export. Retry.');return {deck,assets};});}
 export async function renameLibraryDeck(target,name){name=text(name.trim(),'deck name',240);if(/[\x00-\x1f\x7f]/.test(name))throw Error('Invalid deck name.');return transaction(['decks'],'readwrite',async tx=>{const ds=store(tx,'decks'),d=await req(ds.get(target.id));if(!d||d.revision!==target.revision||d.bundle)throw Error('Deck changed or is protected.');let projectSnapshot=d.projectSnapshot;if(projectSnapshot){const p=JSON.parse(projectSnapshot);p.deck.name=name;projectSnapshot=JSON.stringify(p);}ds.put({...d,name,projectSnapshot,revision:crypto.randomUUID(),updatedAt:Date.now()});});}
-export async function deleteLibraryDeck(target,{reset=false}={}){assertBundleActive(target.id);return transaction(['decks','media','progress','history'],'readwrite',async tx=>{const d=await req(store(tx,'decks').get(target.id));if(!d||d.revision!==target.revision||(!reset&&d.bundle))throw Error('Deck changed or is protected.');for(const name of (reset?['progress','history']:['media','progress','history'])){const st=store(tx,name);for(const key of await req(st.index('byDeck').getAllKeys(d.id)))st.delete(key);}if(!reset)store(tx,'decks').delete(d.id);});}
+export async function deleteLibraryDeck(target,{reset=false}={}){assertBundleActive(target.id);return transaction(['decks','media','progress','history','personalNotes'],'readwrite',async tx=>{const d=await req(store(tx,'decks').get(target.id));if(!d||d.revision!==target.revision||(!reset&&d.bundle))throw Error('Deck changed or is protected.');for(const name of (reset?['progress','history']:['media','progress','history','personalNotes'])){const st=store(tx,name);for(const key of await req(st.index('byDeck').getAllKeys(d.id)))st.delete(key);}if(!reset)store(tx,'decks').delete(d.id);});}
 export async function duplicateLibraryDeck(target,name){const {deck,assets}=await readLibraryDeck(target.id);if(deck.revision!==target.revision)throw Error('Deck changed. Refresh the library.');const projectId=crypto.randomUUID();let projectSnapshot;if(deck.projectSnapshot){const p=JSON.parse(deck.projectSnapshot);p.projectId=projectId;p.deck.name=name;projectSnapshot=JSON.stringify(p);}const cards=await Promise.all(deck.cards.map(async c=>{const out={...c,provenance:storedProvenance(c,deck)};if(!deck.bundle){out.id=await independentId(projectId,c.id);out.modifiedAt=Math.floor(Date.now()/1000);if(c.ankiIdentity){out.ankiIdentity=validateAnkiIdentity({...c.ankiIdentity,guid:c.ankiIdentity.native?await ankiGuidForCardId(out.id):(await independentId(projectId,c.ankiIdentity.guid)).slice(0,20),mod:out.modifiedAt});if(!c.ankiIdentity.native)out.id=await importedAnkiCardId(out.ankiIdentity.guid,out.ankiIdentity.ord);}}return out;})),byteSize=cards.reduce((n,c)=>n+new TextEncoder().encode(JSON.stringify(c)).length,0)+assets.reduce((n,a)=>n+a.blob.size,0);if(byteSize>MAX_DECK_BYTES)throw Error('Deck exceeds 128 MiB.');return saveBuiltDeck({name:text(name.trim(),'deck name',240),projectId,description:deck.description,attribution:deck.attribution,cards,assets,byteSize,projectSnapshot});}
 // A direct field edit applies to the whole Anki note, including siblings.
 // Composite edits are retained as local layouts, not silently guessed.
@@ -233,7 +246,7 @@ function synchronizeImportedNotes(previous,cards){
  }
  return cards;
 }
-export async function saveLibraryCards(target,cards,assets){const {deck}=await readLibraryDeck(target.id);if(deck.bundle||deck.projectSnapshot||deck.revision!==target.revision)throw Error('Deck changed, is protected or belongs to the retired development editor.');cards=synchronizeImportedNotes(deck.cards,cards);const old=new Map(deck.cards.map(c=>[c.logicalId,c])),seen=new Set(),refs=new Set(),out=[];let byteSize=0,decoded=0;for(const c of cards){if(seen.has(c.logicalId))throw Error('Duplicate card.');seen.add(c.logicalId);const f=validTokens(c.frontTokens),b=validTokens(c.backTokens);if(!contentful(f)||!contentful(b))throw Error('Both sides need text or media.');const previous=old.get(c.logicalId);const id=previous?.id||await studyCardIdForLogicalId(c.logicalId);const row={...c,provenance:storedProvenance(c,deck),id,front:tokensHtml(f),back:tokensHtml(b),frontTokens:f,backTokens:b};out.push(row);byteSize+=new TextEncoder().encode(JSON.stringify(row)).length;for(const n of [...tokenMedia(f),...tokenMedia(b)])refs.add(n);}const map=new Map(assets.map(a=>[a.filename,a.blob])),retained=[];for(const filename of refs){const blob=map.get(filename);if(!(blob instanceof Blob))throw Error('Missing media '+filename);const v=await validateMedia(filename,new Uint8Array(await blob.arrayBuffer()));decoded+=v.decoded;byteSize+=v.blob.size;retained.push({filename,blob:v.blob});}if(byteSize>MAX_DECK_BYTES||decoded>DECODED_MEDIA_LIMIT)throw Error('Deck media budget exceeded.');return saveBuiltDeck({name:deck.name,projectId:deck.projectId,description:deck.description,attribution:deck.attribution,cards:out,assets:retained,byteSize},target);}
+export async function saveLibraryCards(target,cards,assets,{newPersonalBlocks=null,newPersonalLogicalId=null,deletePersonalCardId=null}={}){const {deck}=await readLibraryDeck(target.id);if(deck.bundle||deck.projectSnapshot||deck.revision!==target.revision)throw Error('Deck changed, is protected or belongs to the retired development editor.');cards=synchronizeImportedNotes(deck.cards,cards);const old=new Map(deck.cards.map(c=>[c.logicalId,c])),seen=new Set(),refs=new Set(),out=[];let byteSize=0,decoded=0;for(const c of cards){if(seen.has(c.logicalId))throw Error('Duplicate card.');seen.add(c.logicalId);const f=validTokens(c.frontTokens),b=validTokens(c.backTokens);if(!contentful(f)||!contentful(b))throw Error('Both sides need text or media.');const previous=old.get(c.logicalId);const id=previous?.id||await studyCardIdForLogicalId(c.logicalId);const row={...c,provenance:storedProvenance(c,deck),id,front:tokensHtml(f),back:tokensHtml(b),frontTokens:f,backTokens:b};out.push(row);byteSize+=new TextEncoder().encode(JSON.stringify(row)).length;for(const n of [...tokenMedia(f),...tokenMedia(b)])refs.add(n);}const map=new Map(assets.map(a=>[a.filename,a.blob])),retained=[];for(const filename of refs){const blob=map.get(filename);if(!(blob instanceof Blob))throw Error('Missing media '+filename);const v=await validateMedia(filename,new Uint8Array(await blob.arrayBuffer()));decoded+=v.decoded;byteSize+=v.blob.size;retained.push({filename,blob:v.blob});}if(byteSize>MAX_DECK_BYTES||decoded>DECODED_MEDIA_LIMIT)throw Error('Deck media budget exceeded.');return saveBuiltDeck({name:deck.name,projectId:deck.projectId,description:deck.description,attribution:deck.attribution,cards:out,assets:retained,byteSize,...(newPersonalBlocks?.length?{personalNotes:[{cardId:out.find(c=>c.logicalId===newPersonalLogicalId).id,blocks:newPersonalBlocks}]}:{}),deletePersonalCardId},target);}
 
 // Reordering changes only the deck record. Media and review stores are untouched.
 // A revision check prevents overwriting an edit made in another tab.
@@ -249,3 +262,25 @@ export async function reorderLibraryCards(target,orderedIds){
     return {id:deck.id,revision,count:deck.cards.length};
   });
 }
+
+/* Private annotation transactions never alter deck revisions or scheduler records. */
+export async function readPersonalNotes(deckId,cardId){
+ return transaction(['personalNotes'],'readonly',async tx=>{const r=await req(store(tx,'personalNotes').get([deckId,cardId]));return {blocks:r?.blocks||[],revision:r?.revision||null};});
+}
+export async function savePersonalNotes(deckId,cardId,input,expectedRevision){
+ if(!validNoteCardId(cardId))throw Error('Invalid card identity.');const blocks=await validatePersonalBlocks(input);
+ return transaction(['decks','personalNotes'],'readwrite',async tx=>{
+  const d=await req(store(tx,'decks').get(deckId));if(!d?.cards.some(c=>c.id===cardId))throw Error('Card no longer exists. Copy your notes before closing.');
+  const notes=store(tx,'personalNotes'),old=await req(notes.get([deckId,cardId]));if((old?.revision||null)!==expectedRevision)throw Error('Personal notes changed in another tab. Copy your changes before reopening.');
+  const all=await req(notes.index('byDeck').getAll(deckId));if(all.filter(r=>r.cardId!==cardId).reduce((n,r)=>n+noteBytes(r.blocks),0)+noteBytes(blocks)>MAX_DECK_NOTE_BYTES)throw Error('Personal notes exceed 64 MiB for this deck.');
+  const revision=crypto.randomUUID();if(blocks.length)notes.put({deckId,cardId,blocks,revision});else notes.delete([deckId,cardId]);return {blocks,revision:blocks.length?revision:null};
+ });
+}
+export async function personalCardList(deckId){assertBundleActive(deckId);return transaction(['decks'],'readonly',async tx=>{const d=await req(store(tx,'decks').get(deckId));if(!d)throw Error('Deck is not installed.');return {name:d.name,cards:d.cards.map((c,i)=>({id:c.id,label:`${i+1}. ${String(c.frontTokens?c.frontTokens.filter(t=>t.kind==='text').map(t=>t.text).join(' '):c.front).replace(/\s+/g,' ').slice(0,200)||c.label}`}))};});}
+export async function personalCardPreview(deckId,cardId){assertBundleActive(deckId);const item=await transaction(['decks'],'readonly',async tx=>{const d=await req(store(tx,'decks').get(deckId)),card=d?.cards.find(c=>c.id===cardId);if(!card)throw Error('Referenced card is unavailable.');return {card,revision:d.revision,name:d.name};});const media=await mediaForCard(deckId,item.card,item.revision,{deferVideo:true});return {...item,media,loadVideo:async name=>(await mediaForCard(deckId,item.card,item.revision,{onlyName:name})).get(name)};}
+
+// These writes share the deck transaction with reviews and edits. The deck revision
+// is deliberately unchanged: preferences do not change authored content.
+export async function readCardPreference(deckId,cardId){assertBundleActive(deckId);return transaction(['decks'],'readonly',async tx=>{const d=await req(store(tx,'decks').get(deckId));if(!d?.cards.some(c=>c.id===cardId))throw Error('Card no longer exists.');return cardPreference(d.cardPreferences,cardId);});}
+export async function updateCardPreference(deckId,cardId,action){assertBundleActive(deckId);return transaction(['decks'],'readwrite',async tx=>{const ds=store(tx,'decks'),d=await req(ds.get(deckId));if(!d?.cards.some(c=>c.id===cardId))throw Error('Card no longer exists.');const {rows,preference}=changeCardPreference(d.cardPreferences,cardId,action,localDay());ds.put({...d,cardPreferences:rows});return preference;});}
+export async function personalNoteFilterIds(deckId,scope){assertBundleActive(deckId);return transaction(['personalNotes'],'readonly',async tx=>new Set((await req(store(tx,'personalNotes').index('byDeck').getAll(deckId))).filter(r=>noteMatches(r.blocks,scope)).map(r=>r.cardId)));}
