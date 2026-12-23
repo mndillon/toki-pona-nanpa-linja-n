@@ -10,7 +10,7 @@ This static document is intended for human developers and LLMs producing importa
 
 Read this reference, then retrieve the field manifest and only the technical resources needed for the task. Links marked **required** define the interchange contract; links marked **conditional** are needed only for a chosen capability. Source modules may import further modules or fetch assets; resolve those dependencies recursively, preserving directory structure and version query strings. Navigation links (including the home page) are for visitors, not technical dependencies. There is no need to follow them to build a deck. This guidance is advisory, not a crawler directive.
 
-If you cannot retrieve a required resource or execute a necessary tool, report that limitation. Do not silently substitute guessed interfaces or claim successful validation. A text-only deck does not require the renderer, fonts, audio assets, or YouTube access unless the source task itself requires them.
+If you cannot retrieve a required resource or execute a necessary tool, report that limitation and continue wherever the verified interchange contract and available source information permit. Do not silently substitute guessed interfaces or claim successful validation. A text-only deck does not require the renderer, fonts, audio assets, or YouTube access unless the source task itself requires them.
 
 ## Copyable prompt for an LLM
 
@@ -27,20 +27,75 @@ https://www.nanpa-linja-n.com/anki-deck-builder-data/anki-deck-builder-technical
 Learning source: [YouTube playlist URL or other source]
 Deck name: [name, or derive a suitable name from the source]
 Preferences: [language, learning level, number of cards, media requirements]
+Source coverage: [entire source by default, or specified lessons]
+Learning approach: [automatic, source-derived, source-companion, or hybrid]
+External media: [embed playable source video/audio on relevant cards by default]
+
+When parameters are unspecified, use reasonable pedagogical defaults without
+requiring further clarification. Default to the entire source, automatic
+selection of learning approach, and playable in-card external media where relevant.
 
 1. Read the technical reference and current field manifest. Retrieve the
    validators and only the additional libraries/assets required for this task.
    Do not follow general site navigation. Inspect actual exported functions
    and their dependencies before using them.
-2. Examine the source material in lesson/playlist order. Use accessible,
-   reliable transcripts or source text; distinguish verified material from
-   independently authored explanations. Do not invent video content,
-   transcripts, citations, video IDs or timestamps. If access is incomplete,
-   identify the missing lessons and work only with verified material.
+2. Examine the learning source and establish its complete structure, including
+   the available lessons, videos, chapters or other learning units, in their
+   original order.
+
+   Use the richest accessible source material, including transcripts,
+   descriptions, titles, chapters, accompanying documentation and verified
+   metadata.
+
+   Full transcripts are desirable but are not a prerequisite for creating a
+   useful deck. External videos and audio can themselves constitute part of
+   the learning material through supported URL tokens.
+
+   Select the most appropriate approach for each learning unit:
+   - Source-derived: Create cards directly from accessible and verified
+     educational content.
+   - Source-companion: Create independently authored preparatory exercises,
+     vocabulary, explanations, listening activities and follow-up exercises
+     that accompany the referenced source.
+   - Hybrid: Combine verified source-derived material with independently
+     authored companion exercises.
+
+   In automatic mode choose the approach per unit. Respect an explicitly
+   selected learning approach; report any necessary fallback separately.
+   Where detailed source content is unavailable but the source title, subject
+   and individual URL are known, create useful companion cards instead of
+   automatically excluding that learning unit.
+
+   Clearly distinguish source-derived information from independently authored
+   material, including in card text or Tags. Do not invent transcripts,
+   quotations, source-specific facts, citations, video IDs, timestamps or
+   claims about unseen content.
+
+   Preserve coverage of the entire requested source wherever meaningful
+   learning activities can be constructed. Do not claim to have established
+   the complete source structure if the available metadata is incomplete.
 3. Create clear question/answer cards, generally one testable idea per card.
    Cover the taught vocabulary, grammar, concepts and examples as relevant.
    Preserve lesson order, assign Module and Tags, and include source attribution.
    Use separate directions only where pedagogically useful.
+
+   For video-assisted learning, use the referenced videos as integral learning
+   resources rather than merely as attribution links.
+
+   Suitable card types may include:
+   - Preparatory vocabulary and concepts.
+   - Listening and viewing exercises.
+   - Recognition and recall exercises.
+   - Translation and grammar exercises.
+   - Conceptual explanations.
+   - Post-viewing reinforcement.
+   - Self-assessed comprehension exercises.
+
+   Choose card types appropriate to the subject, learning level and source.
+   Do not create repetitive or trivial cards merely to increase the card count.
+   Where exact source content is unavailable, do not provide supposedly
+   authoritative answers to source-specific comprehension questions. Use
+   self-assessment or independently authored exercises instead.
 4. Construct each side as an ordered FrontLayout/BackLayout JSON token array.
    Use plain text or supported Markdown, and local media or HTTPS URL tokens
    as appropriate. For a Toki Pona deck, use ordinary Toki Pona by default;
@@ -48,11 +103,52 @@ Preferences: [language, learning level, number of cards, media requirements]
 5. Where requested, generate sitelen pona PNGs with the site's actual renderer
    and fonts, and pronunciation WAVs with its reference-audio libraries. Check
    output for missing glyphs, incomplete pronunciation and media limits.
-   For YouTube, use individual video URLs and verified clip times; do not
-   download videos simply to embed them. Include only permitted media and
-   preserve licence/credit information. Never invent or mislabel media files.
-   If your environment cannot generate or verify a requested asset, explain
-   the limitation rather than passing off a substitute as generated output.
+
+   For YouTube learning sources, use verified individual video URLs with
+   displayAs: "youtube". Use the entire video when accurate clip boundaries
+   are unavailable. Omit optional timing properties when no verified timestamps
+   are available; remove timing parameters from the URL as well for whole
+   videos. Use shorter clips when their start and end times can be reliably
+   established.
+
+   Do not download videos merely to embed them. Do not make transcript
+   extraction, local video downloads or verified clip timestamps mandatory
+   prerequisites for deck construction. Position external media on the front
+   or back according to its pedagogical purpose.
+
+   REQUIRED PLAYABLE MEDIA RULE: Every source video/audio reference that
+   learners are expected to watch, listen to, replay or rewatch must be a
+   dedicated URL content token in FrontLayout or BackLayout on the side where
+   that activity is offered. Use kind: "url" and explicit displayAs: "youtube"
+   for YouTube, "video" for verified direct video and "audio" for verified
+   direct audio. Use "image" for external images intended to be displayed.
+   Do not use displayAs: "link", plain-text URLs or Markdown hyperlinks as a
+   substitute for playable media, even on answer sides or review cards.
+   The label alone does not determine playback type. A token labelled
+   "Watch" or "Rewatch" with displayAs: "link" is incorrect.
+
+   For example, inside a layout array (replace the placeholder video ID):
+   {"kind":"url","url":"https://www.youtube.com/watch?v=EXAMPLE0000",
+    "displayAs":"youtube","label":"Watch the lesson"}
+
+   Unless the user requests links only or no external media, provide at least
+   one playable in-card reference for each represented video/audio learning
+   unit with a verified supported URL. Include the player on every card side
+   whose activity requires watching, listening or replaying that resource.
+   Do not require a separate browser tab for these activities. Reuse the
+   same verified URL as needed; do not download or duplicate video files.
+   Do not add a player to unrelated recall cards merely to increase counts.
+   Reserve ordinary hyperlinks for navigation or clearly identified
+   attribution-only references, not instructional playback. A playable URL
+   token already supplies a fallback link in the application, so avoid
+   duplicating it as a separate hyperlink on the same side.
+
+   If embedded playback cannot be tested, disclose this limitation without
+   treating it as a failure to construct the deck. Include only permitted
+   media and preserve licence/credit information. Never invent or mislabel
+   media files. If your environment cannot generate or verify a requested
+   asset, explain the limitation rather than passing off a substitute as
+   generated output.
 6. Use persistent ProjectId, NoteId, CardType and CardId values as described
    in the specification. Reuse identifiers for the same cards in revisions;
    assign new identifiers to genuinely new cards or independent decks.
@@ -63,11 +159,80 @@ Preferences: [language, learning level, number of cards, media requirements]
 8. Validate layout tokens and media; inspect and prepare the completed ZIP
    with the application's actual import validators when execution is possible.
    Check card count/order, identities, missing media, both sides, attribution
-   and warnings. Review sample cards and media. If full validation cannot be
-   run, state exactly what was checked and what remains unverified.
-9. Return the downloadable ZIP, card and media counts, lesson coverage,
-   source/attribution summary and validation report. Explain how to import it
-   via My decks in Anki Study & Deck Builder. Do not claim unperformed tests.
+   and warnings. Review sample cards and media.
+
+   Before delivery, re-open the actual generated ZIP and parse every TSV row
+   and both layout arrays. Audit every expected instructional media reference
+   against its actual token, including on backs: verify kind, explicit
+   displayAs, individual source URL, intended side and optional timing.
+   Check every represented video/audio unit has the required playable
+   reference, unless the user opted out or a disclosed limitation prevents it.
+   A URL found only in text/Markdown or with displayAs: "link" does not pass
+   this audit. Correct such mismatches and revalidate the ZIP before delivery.
+   If possible, confirm the imported tokens retain their type and that the
+   application renders the Play YouTube video / Play video / Play audio
+   control on the intended sides. Control presence and actual playback are
+   separate tests; playback restrictions do not justify silently changing
+   playable tokens to hyperlinks. If full validation cannot be run, state
+   exactly what was checked and what remains unverified.
+9. Return the downloadable ZIP, source/attribution summary and validation
+   report. Explain how to import it via My decks in Anki Study & Deck Builder.
+   Report separately:
+   - Total source learning units identified.
+   - Learning units represented in the deck.
+   - Learning units covered using verified source content.
+   - Learning units covered using independently authored companion exercises.
+   - Missing learning units.
+   - Total card count.
+   - Playable external YouTube, direct video and audio token counts, separately
+     for fronts and backs, plus the number of cards and learning units with
+     at least one playable token (count distinct cards/units once).
+   - Ordinary hyperlink counts, separately from playable media tokens.
+   - Intended media references missing a playable token or on the wrong side,
+     and any uncovered video/audio learning units; identify the reason.
+   - Playback-control rendering verification, if performed (distinct from
+     actual playback).
+   - Local media counts.
+   - Structural validation results.
+   - Actual application importer validation results, if performed.
+   - External media playback verification, if performed.
+   - Outstanding limitations.
+
+   Count hybrid units in both applicable coverage categories and disclose
+   that overlap. Count each represented unit only once in the overall total.
+   If the total source size is unknown, report it as unknown rather than
+   claiming complete coverage. Distinguish source accessibility, source
+   coverage, educational content verification, ZIP compatibility and external
+   media playback. A limitation in one category does not automatically
+   invalidate the others. Do not claim unperformed tests.
+
+Graceful degradation and completion policy:
+
+Complete the requested deck using the best available verified source
+information and supported media capabilities.
+
+If preferred capabilities or source details are unavailable, fall back to
+another pedagogically useful approach without compromising factual accuracy
+or the interchange specification.
+
+Do not unnecessarily require the user to install software, run command-line
+utilities, extract transcripts, obtain API credentials or assemble intermediate
+files.
+
+Do not substitute a pilot deck or a small sample for a requested complete deck
+merely because some source details are unavailable. Lack of transcripts,
+verified clip times or a live playback test is not a reason to downgrade a
+verified supported media URL to a non-playable hyperlink.
+
+If complete coverage is genuinely impossible, produce the most useful result
+supported by the available material and explicitly identify the missing
+learning units. If a capability is a strict user requirement, do not silently
+relax it or claim that a fallback satisfies it. Clearly identify any unmet
+requirements in the delivery report.
+
+The default objective is a useful, complete deliverable with transparent
+limitations, rather than perfect source extraction at the expense of
+completing the task.
 ```
 
 ## Native portable ZIP contract
@@ -143,6 +308,25 @@ Tokens remain ordered as listed. The importer may normalise token properties; do
 ## External media and YouTube clips
 
 **Conditional:** [safeExternalUrl, youtubeId, inferUrlKind, normalizeUrlToken](https://www.nanpa-linja-n.com/js/anki-external-media.js?v=100). Use HTTPS without embedded credentials or whitespace; max URL length 2048 characters. Supported displayAs values: `auto`, `link`, `image`, `audio`, `video`, `youtube`. For direct media whose URL lacks an extension, explicitly select the correct verified type. `auto` infers from known YouTube URL forms or filename extensions; it does not fetch or establish actual content type. Labels are limited to 512 characters. External media remains remote and may require connectivity or be blocked by its host.
+
+**Playable media is not the same as a hyperlink.** The application uses the URL token's `displayAs` property (or inferred type for `auto`), not its label, to decide whether to create a playback control. A YouTube token with `displayAs: "link"` displays only a hyperlink, even if its label says “Watch” or “Rewatch”. A URL inside a plain text or Markdown token does not create a media player either. For generated decks, explicitly use `displayAs: "youtube"`, `"video"` or `"audio"` for the corresponding verified playable resource, and `"image"` for an external image intended to be displayed. Place the dedicated `kind: "url"` token inside the ordered `FrontLayout` or `BackLayout` array on the side where the learner needs the media. Do not put remote URLs in local-media filename fields.
+
+A correctly typed YouTube token produces a fallback hyperlink **and** a **Play YouTube video** button before contacting YouTube; direct audio and video tokens provide the corresponding Play audio or Play video control. Selecting the button loads the player on demand. A visible hyperlink alone is not evidence that a player exists. Do not downgrade playable tokens to `link` because transcripts, clip boundaries or live playback testing are unavailable. Preserve playable references on answer sides when the learner is asked to replay or rewatch. Ordinary links are appropriate for navigation, attribution-only references or an explicitly requested links-only deck. Unless the user opts out, each represented video/audio learning unit with a verified supported URL should have at least one playable in-card reference, and every card side that calls for playback must contain its own appropriate token. Avoid redundant hyperlinks alongside the fallback link already supplied by the playable token.
+
+Whole-video example (schematic; replace the placeholder ID with a verified individual video ID):
+
+```json
+{
+  "kind": "url",
+  "url": "https://www.youtube.com/watch?v=EXAMPLE0000",
+  "displayAs": "youtube",
+  "label": "Watch the lesson"
+}
+```
+
+Complete videos are supported learning resources. Clip timing is optional. With no timing properties or timing parameters in the URL, the validator normalises this token to `startSeconds: 0` and `endSeconds: null` (play from the beginning with no specified end). For whole-video use, omit `startSeconds` and `endSeconds` and remove any `t`, `start`, `end` or time fragment from the URL; otherwise YouTube URL timing can be inferred automatically. The example ID is syntactically valid but is a placeholder, not a verified video or a claim of playback availability. Use actual verified source URLs in generated decks.
+
+Clip example (schematic):
 
 ```json
 {
@@ -255,7 +439,7 @@ const wav = new Blob([result.wavBytes], {type: "audio/wav"});
 
 This minimal call does not handle renderer syntax, mixed cartouches, or special numeric pronunciation. For those use `buildSitelenAudioPlan` with the actual renderer, rendererConfig, pageMap, CartoucheApi and NanpaParser. Follow `tpBuildLegacyAudio` or `renderAudioBlob` for `playSitelenAudioPlan({audioPlan,voice,renderOptions,playSamples:false})`, then `wavBytesFromSamples(result.samples,result.sampleRate)`. For the default sentence-paced audio follow `tpBuildAudio`, `buildSitelenSentenceAudioBuffersFromRawText`, `tpConcatAudioEntries` and `tpTranscriptWav` in the builder. Check skipped segments, diagnostics and all voice warnings; validate the WAV as binary and listen to samples. Record attribution from `REFERENCE_AUDIO_MANIFEST.license_note` and the manifest version. Do not use ordinary speech preprocessing for typed numeric cartouches if it changes their pronunciation.
 
-If an LLM environment cannot execute browser modules or access the fonts/audio assets, it should still produce correctly structured cards when the user permits a text/URL-only result, or supply an explicitly incomplete result and identify missing assets. Do not pretend that a screenshot of text, generic TTS or placeholder binary is the site's generated media. Browser cross-origin policy may require executing from the site origin or serving a local mirror of the exact resources.
+If an LLM environment cannot execute browser modules or access the fonts/audio assets, it should still construct the requested deck with supported text and URL tokens wherever pedagogically useful, preserving source coverage and identifying any missing requested assets. Respect strict user requirements and clearly report unmet requirements rather than treating an unavailable preferred capability as a reason to abandon the deck. Do not pretend that a screenshot of text, generic TTS or placeholder binary is the site's generated media. Browser cross-origin policy may require executing from the site origin or serving a local mirror of the exact resources.
 
 ## Worked construction example (Python, no browser required)
 
@@ -308,7 +492,13 @@ const {prepared, report} = await prepareImport(inspected, manifest);
 console.log(prepared.cards, prepared.assets, report);
 ```
 
-Compare `prepared.cards` with intended cards: count, order, persistent ID, meaningful content on both sides, layouts, modules, tags and metadata. Compare `prepared.assets` with the actual referenced media. Require zero missing media, excluded cards, unsupported media and unexplained warnings; inspect any discarded markup/ignored files. Compare normalised tokens using `validTokens`, not raw JSON formatting. Check actual media bytes and sample image/audio playback; external links and time ranges need separate verification. The import validator does not independently fact-check learning content or guarantee external URL availability. If your environment cannot run this exact importer, report that full import validation was not performed, and list structural checks you did run.
+Compare `prepared.cards` with intended cards: count, order, persistent ID, meaningful content on both sides, layouts, modules, tags and metadata. Compare `prepared.assets` with the actual referenced media. Require zero missing media, excluded cards, unsupported media and unexplained warnings; inspect any discarded markup/ignored files. Compare normalised tokens using `validTokens`, not raw JSON formatting. Check actual media bytes and sample image/audio playback; external links, optional time ranges and actual external playback need separate verification. Report untested playback as unverified, not as a failed structural import. Independently authored companion exercises should be reviewed for educational accuracy without representing them as verified source content. The import validator does not independently fact-check learning content or guarantee external URL availability. If your environment cannot run this exact importer, report that full import validation was not performed, and list structural checks you did run.
+
+### Mandatory playable-media audit
+
+Inspect the delivered `cards.tsv` inside the ZIP, not just the intermediate card objects. Parse both layouts on every row and compare the intended instructional media references (including answer-side replay) with the actual `kind: "url"` tokens, explicit `displayAs` values, verified individual URLs and timing. Use the actual `normalizeUrlToken` and `urlKind` functions when available. A valid hyperlink is not a valid substitute for an intended player: `displayAs: "link"`, plain text and Markdown links fail the playable-media requirement even when the URL is correct. Correct mismatches before delivering the archive. Check represented video/audio units for at least one playable token unless the user has opted out or a documented limitation prevents it. If the importer can be run, repeat the comparison on imported tokens. If browser testing is possible, verify the expected play controls on the relevant fronts and backs, then test actual playback separately. Do not report a live playback test that was not performed.
+
+Report playable YouTube, direct video and audio token counts by side; distinct cards and learning units with playable tokens; ordinary hyperlink counts separately; missing or incorrectly positioned intended players; uncovered video/audio units and reasons; whether play-control rendering, importer validation and actual playback were each tested. A structurally valid ZIP can still fail the instructional media audit. A correct player token can pass the audit even if a remote host prevents playback; disclose the latter limitation independently.
 
 ## Import and use
 
