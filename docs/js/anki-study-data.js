@@ -1,5 +1,5 @@
 import {validateMarkdown,markdownHtml} from './anki-card-markdown.js?v=97';
-import {normalizeUrlToken,urlHtml} from './anki-external-media.js?v=99';
+import {normalizeUrlToken,urlHtml} from './anki-external-media.js?v=100';
 /* Data-only card token vocabulary; all DOM nodes are constructed by trusted code. */
 const classes=new Set(['','prompt','customAnswer','answerNumber','properName','properName answer','cartouche','nnp','extra','context','sourceNumber','pronunciation']);
 const ck=(c,m)=>{if(!c)throw Error('Card data: '+m);};

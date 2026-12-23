@@ -1,10 +1,10 @@
 import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
 import {renderCardText} from './anki-card-text-view.js?v=97';
-import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=99';
-import {APPLICATION_URL} from './anki-provenance.js?v=99';
-import {validateBlockMetadata} from './anki-card-blocks.js?v=99';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=99';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=100';
+import {APPLICATION_URL} from './anki-provenance.js?v=100';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=100';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=100';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -22,8 +22,8 @@ import {
 } from "./simple-zip.js";
 
 import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=95';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=99';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=99';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=100';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=100';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -2300,7 +2300,7 @@ async function generateExportZip(format = "zip") {
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=99');
+    studyModule=await import('./anki-study.js?v=100');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2359,7 +2359,7 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=99')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=100')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
       if(localLibrary){if(format==='library-new'){generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);const saved=await saveBuiltDeck(prepared);setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return saved;}throw Error('The previous note editor is retired. Edit cards in My decks.');}
@@ -2369,7 +2369,7 @@ async function generateExportZip(format = "zip") {
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=99');
+      const interchange=await import('./anki-interchange.js?v=100');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
@@ -2391,7 +2391,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=99');
+      const interchange=await import('./anki-interchange.js?v=100');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2674,7 +2674,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=99')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=100')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {

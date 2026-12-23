@@ -1,13 +1,13 @@
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=99';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=99';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=100';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=100';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=99';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=99';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=100';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=100';
 import {validateMedia} from './anki-interchange-media.js?v=95';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;

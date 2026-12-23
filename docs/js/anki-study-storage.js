@@ -1,10 +1,10 @@
 import {assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=99';
-import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=99';
+import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=100';
+import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=100';
 /* Builder-only study repository. No third-party package or HTML import. */
-import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=99';
+import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=100';
 import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=95';
-import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=99';
+import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=100';
 import {newProgress,reviewCard,selectQueue,localDay,MODEL,moduleForCurriculumId,moduleForTags,normalizeNewOrder} from './anki-study-fsrs.js?v=5';
 export const DB_NAME='tp-nln-anki-study-v1';
 const CACHE_META=''; // Reserved key; portable filenames cannot be empty.
@@ -157,7 +157,7 @@ async function fetchCachedMedia(deck,name){assertBundleActive(deck.id);
   const key=JSON.stringify([deck.id,deck.revision,name]);if(inFlightMedia.has(key))return inFlightMedia.get(key);
   const task=mediaSlot(async()=>{
     const cached=await transaction(['media'],'readonly',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');return req(ms.get([deck.id,name]));});if(cached?.blob)return cached.blob;
-    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=99');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
+    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=100');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
     // The small cache accounting record lives in the existing media store.
     // Do not rewrite the entire multi-megabyte deck for each downloaded asset.
     return transaction(['media'],'readwrite',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');const existing=await req(ms.get([deck.id,name]));if(existing?.blob)return existing.blob;const total=meta.bytes+v.blob.size,decoded=meta.decoded+v.decoded;if(meta.definitionBytes+total>MAX_DECK_BYTES||decoded>2*1024*1024*1024)throw Error('Bundled media exceeds storage budget.');ms.put({deckId:deck.id,filename:name,blob:v.blob,decoded:v.decoded,...(v.sha256?{sha256:v.sha256}:{})});ms.put({...meta,bytes:total,decoded,count:meta.count+1});return v.blob;});

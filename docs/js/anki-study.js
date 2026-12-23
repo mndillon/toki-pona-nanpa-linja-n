@@ -1,12 +1,12 @@
 import {appendLinkedText,deckInfoDetails,showDeckInfoDialog} from './anki-deck-info.js?v=98';
 import {renderCardText} from './anki-card-text-view.js?v=97';
 import {isBundleInactive} from './anki-bundle-availability.js?v=96';
-import {renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback,externalImagesEnabled} from './anki-external-media.js?v=99';
+import {renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback,externalImagesEnabled} from './anki-external-media.js?v=100';
 /* Study tab: only builder-generated, restricted card markup and local media. */
-import {validTokens} from './anki-study-data.js?v=99';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=99';
-import {listDecks,prepareBuiltDeck,saveBuiltDeck,saveImportedDecks,deckSnapshot,mediaForCard,prefetchCardMedia,recordReview,recordPracticeReview,historyForDeck,exportHistory} from './anki-study-storage.js?v=99';
-import {discoverBundledDecks,listAvailableDecks,ensureBundledDeck} from './anki-study-bundles.js?v=99';
+import {validTokens} from './anki-study-data.js?v=100';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=100';
+import {listDecks,prepareBuiltDeck,saveBuiltDeck,saveImportedDecks,deckSnapshot,mediaForCard,prefetchCardMedia,recordReview,recordPracticeReview,historyForDeck,exportHistory} from './anki-study-storage.js?v=100';
+import {discoverBundledDecks,listAvailableDecks,ensureBundledDeck} from './anki-study-bundles.js?v=100';
 import {reviewCard,MODEL,DAY,MINUTE,localDay,normalizeNewOrder,moduleForCard,newProgress} from './anki-study-fsrs.js?v=5';
 import {practiceCards,practicePreferences} from './anki-study-practice.js?v=1';
 export {listDecks as getStudyDecks, prepareBuiltDeck as prepareStudyDeck, saveBuiltDeck as commitStudyDeck};
@@ -58,8 +58,8 @@ export function setView(name,{remember=true}={}){
   if(!isStudy)stopSession();if(name==='library'&&remember)rememberWorkspace(null,null);window.scrollTo(0,0);
 }
 export {renderSide};
-export async function showLibrary(){const lib=await import('./anki-deck-library.js?v=99');await lib.showLibrary();}
-export async function openLibraryImport(){if(busy)throw Error('Please finish the current operation first.');setView('study');const ui=await import('./anki-study-import-ui.js?v=99');ui.wireImportControls(renderSide);ui.openStudyImport();}
+export async function showLibrary(){const lib=await import('./anki-deck-library.js?v=100');await lib.showLibrary();}
+export async function openLibraryImport(){if(busy)throw Error('Please finish the current operation first.');setView('study');const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);ui.openStudyImport();}
 function dateText(value){return new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});}
 function delayText(ms){if(ms>=DAY){const d=ms/DAY;return `${Math.round(d*10)/10} ${d===1?'day':'days'}`;}const minutes=Math.max(1,Math.round(ms/MINUTE*10)/10);return `${minutes} min`;}
 function replaceOptions(select,decks,first,desired){
@@ -223,10 +223,10 @@ async function downloadHistory(){
 export async function initStudy(){
   if(initialized||!$('studyPanel'))return;initialized=true;
   $('studyNewOrder').value=storedOrder();const images=$('studyExternalImages');images.checked=externalImagesEnabled();images.addEventListener('change',()=>{try{localStorage.setItem('tp_nln_external_images',String(images.checked));}catch{}});
-  $('studyImportOpen')?.addEventListener('click',safe(async()=>{if(busy||active)return;const ui=await import('./anki-study-import-ui.js?v=99');ui.wireImportControls(renderSide);ui.openStudyImport();}));
-  $('studyImportFile')?.addEventListener('change',safe(async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||active)return;const ui=await import('./anki-study-import-ui.js?v=99');ui.wireImportControls(renderSide);await ui.beginStudyImport(file,async (prepared,target)=>{const saved=Array.isArray(prepared)?await saveImportedDecks(prepared):await saveBuiltDeck(prepared,target,{retainLogicalIdentity:false});const lib=await import('./anki-deck-library.js?v=99');await lib.importCompleted(saved);},(await listDecks()).filter(d=>!d.editableProject));}));
+  $('studyImportOpen')?.addEventListener('click',safe(async()=>{if(busy||active)return;const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);ui.openStudyImport();}));
+  $('studyImportFile')?.addEventListener('change',safe(async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy||active)return;const ui=await import('./anki-study-import-ui.js?v=100');ui.wireImportControls(renderSide);await ui.beginStudyImport(file,async (prepared,target)=>{const saved=Array.isArray(prepared)?await saveImportedDecks(prepared):await saveBuiltDeck(prepared,target,{retainLogicalIdentity:false});const lib=await import('./anki-deck-library.js?v=100');await lib.importCompleted(saved);},(await listDecks()).filter(d=>!d.editableProject));}));
   $('studyNewOrder').addEventListener('change',safe(async()=>{if(busy)return;try{localStorage.setItem(ORDER_KEY,selectedOrder());}catch{}stopSession();rememberStudy();await refreshStudy({present:false});}));
-  $('tabStudy').addEventListener('click',safe(async()=>{if(busy)return;const lib=await import('./anki-deck-library.js?v=99');await lib.leaveWorkspace();setView('study');await refreshDecks();rememberStudy();if(!practice)await refreshStudy({present:active});}));
+  $('tabStudy').addEventListener('click',safe(async()=>{if(busy)return;const lib=await import('./anki-deck-library.js?v=100');await lib.leaveWorkspace();setView('study');await refreshDecks();rememberStudy();if(!practice)await refreshStudy({present:active});}));
   for(const id of ['tabStudy','tabLibrary'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const other=e.key==='Home'?'tabLibrary':e.key==='End'?'tabStudy':id==='tabStudy'?'tabLibrary':'tabStudy';$(other).click();$(other).focus();}});
   $('studyGoBuilder').addEventListener('click',safe(showLibrary));$('studySessionLibrary').addEventListener('click',safe(showLibrary));
   $('studyDeckSelect').addEventListener('change',safe(async()=>{rememberSelection($('studyDeckSelect').value);stopSession();rememberStudy();await refreshStudy({present:false});}));
@@ -255,6 +255,6 @@ export async function initStudy(){
   });
   // The due queue advances only with time, never by prematurely displaying a future card.
   setInterval(()=>{if(document.body.dataset.view==='study'&&!document.hidden&&!current&&!practice&&!$('studyPracticeDialog').open&&!$('deckInfoDialog').open&&!busy&&$('studyDeckSelect').value)void safe(()=>refreshStudy({present:active,update:false}))();},30000);
-  const previousWorkspace=readWorkspace();setView('library',{remember:false});const lib=await import('./anki-deck-library.js?v=99');const discovery=refreshBundles();const libraryReady=lib.initLibrary(null);void discovery.then(async()=>{await lib.refreshAvailableDecks();if(document.body.dataset.view==='library'||document.body.dataset.view==='study'&&!active)await refreshDecks();}).catch(e=>status(e.message));await libraryReady;if(previousWorkspace){if(previousWorkspace.id.startsWith('bundled:')){await discovery;await lib.refreshAvailableDecks();}if(document.body.dataset.view==='library')await lib.resumeLibraryWorkspace(previousWorkspace);}
+  const previousWorkspace=readWorkspace();setView('library',{remember:false});const lib=await import('./anki-deck-library.js?v=100');const discovery=refreshBundles();const libraryReady=lib.initLibrary(null);void discovery.then(async()=>{await lib.refreshAvailableDecks();if(document.body.dataset.view==='library'||document.body.dataset.view==='study'&&!active)await refreshDecks();}).catch(e=>status(e.message));await libraryReady;if(previousWorkspace){if(previousWorkspace.id.startsWith('bundled:')){await discovery;await lib.refreshAvailableDecks();}if(document.body.dataset.view==='library')await lib.resumeLibraryWorkspace(previousWorkspace);}
 }
 if(typeof document!=='undefined'&&$('studyPanel'))void initStudy().catch(e=>status(`Cannot open local study storage: ${e.message}. The Deck Builder remains available.`));

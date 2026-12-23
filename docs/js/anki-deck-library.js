@@ -1,25 +1,25 @@
 import {appendLinkedText,deckInfoDetails,showDeckInfoDialog} from './anki-deck-info.js?v=98';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
 import {isBundleInactive,assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {urlEditor,stopMediaPlayback} from './anki-external-media.js?v=99';
-import {convertedCardId} from './anki-identity.js?v=99';
-import {APPLICATION_URL,storedProvenance} from './anki-provenance.js?v=99';
-import {MAX_BLOCKS,rawBlock,tpBlock,inflateCardBlocks,appendBlock,attachmentCount,replaceBlockMedia,removeBlockToken,serializeCardBlocks,visibleBlocks,moveCardBlock,removeCardBlock,groupableBlock,groupCardBlocks,addBlockText} from './anki-card-blocks.js?v=99';
+import {urlEditor,stopMediaPlayback} from './anki-external-media.js?v=100';
+import {convertedCardId} from './anki-identity.js?v=100';
+import {APPLICATION_URL,storedProvenance} from './anki-provenance.js?v=100';
+import {MAX_BLOCKS,rawBlock,tpBlock,inflateCardBlocks,appendBlock,attachmentCount,replaceBlockMedia,removeBlockToken,serializeCardBlocks,visibleBlocks,moveCardBlock,removeCardBlock,groupableBlock,groupCardBlocks,addBlockText} from './anki-card-blocks.js?v=100';
 /* Deck library: persistent identity and restricted-card editing. */
-import {listDecks,saveBuiltDeck,readLibraryDeck,renameLibraryDeck,deleteLibraryDeck,duplicateLibraryDeck,saveLibraryCards,reorderLibraryCards,deckSnapshot,exportHistory,readLibraryBackup,saveRestoredBackup,mediaForCard,completeBundledMedia} from './anki-study-storage.js?v=99';
-import {validTokens,tokenText,tokensHtml,tokenMedia,contentful} from './anki-study-data.js?v=99';
-import {parseGeneratedCardHtml,buildAnkiPackage} from './anki-package-exporter.js?v=99';
+import {listDecks,saveBuiltDeck,readLibraryDeck,renameLibraryDeck,deleteLibraryDeck,duplicateLibraryDeck,saveLibraryCards,reorderLibraryCards,deckSnapshot,exportHistory,readLibraryBackup,saveRestoredBackup,mediaForCard,completeBundledMedia} from './anki-study-storage.js?v=100';
+import {validTokens,tokenText,tokensHtml,tokenMedia,contentful} from './anki-study-data.js?v=100';
+import {parseGeneratedCardHtml,buildAnkiPackage} from './anki-package-exporter.js?v=100';
 import {validateMedia} from './anki-interchange-media.js?v=95';
-import {buildStudyZip,loadInterchangeManifest,validateExportedApkg} from './anki-interchange.js?v=99';
-import {buildEditableBackup,prepareEditableBackup} from './anki-deck-backup.js?v=99';
+import {buildStudyZip,loadInterchangeManifest,validateExportedApkg} from './anki-interchange.js?v=100';
+import {buildEditableBackup,prepareEditableBackup} from './anki-deck-backup.js?v=100';
 import {downloadBlob} from './simple-zip.js';
-import {setView,showStudyDeck,openLibraryImport,renderSide,rememberWorkspace} from './anki-study.js?v=99';
-import {listAvailableDecks,ensureBundledDeck,discoverBundledDecks} from './anki-study-bundles.js?v=99';
-const $=id=>document.getElementById(id), builder=()=>import('./anki-deck-builder.js?v=99');
+import {setView,showStudyDeck,openLibraryImport,renderSide,rememberWorkspace} from './anki-study.js?v=100';
+import {listAvailableDecks,ensureBundledDeck,discoverBundledDecks} from './anki-study-bundles.js?v=100';
+const $=id=>document.getElementById(id), builder=()=>import('./anki-deck-builder.js?v=100');
 let decks=[],wired=false,working=false,browsed=null,index=0,draft=null,draftAssets=null,adding=false,urls=new Set(),exportTarget=null,importFromLibrary=false;
 let previewEpoch=0;let listPage=0; const LIST_PAGE=80;
 let tpDraft=null, tpPanels=null,tpEditing=null, tpBusy=false;
-function showEditSide(side,{scroll=true}={}){const host=$('libraryCardFields');host.dataset.editSide=side;for(const k of ['front','back'])$('libraryEditSide'+(k==='front'?'Front':'Back')).setAttribute('aria-pressed',String(k===side));if(scroll)host.scrollTop=0;}
+function showEditSide(side,{scroll=true}={}){const host=$('libraryCardFields');if(host.dataset.editSide!==side)stopMediaPlayback();host.dataset.editSide=side;for(const k of ['front','back'])$('libraryEditSide'+(k==='front'?'Front':'Back')).setAttribute('aria-pressed',String(k===side));if(scroll)host.scrollTop=0;}
 const make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const report=m=>{$('libraryStatus').textContent=m;};
 function button(label,fn,primary=false){const b=make('button',label);b.type='button';if(primary)b.className='primary';b.addEventListener('click',()=>void run(fn));return b;}
@@ -115,7 +115,8 @@ async function editCard(isNew){
   if(browsed.deck.bundle)return;
   const mod=await builder(),c=browsed.deck.cards[index];adding=isNew;
   $('libraryCardStatus').textContent=isNew?'Adding a new card.':'Editing card '+(index+1)+'.';
-  draft={front:isNew?[]:cardTokens(c,'front'),back:isNew?[]:cardTokens(c,'back')};$('libraryCreateReverse').checked=false;$('libraryReverseOption').hidden=!isNew;$('librarySiblingNotice').hidden=true;if(!isNew&&c.ankiIdentity?.recipe){const others=browsed.deck.cards.filter(x=>x.id!==c.id&&x.ankiIdentity?.guid===c.ankiIdentity.guid);if(others.length){$('librarySiblingNotice').hidden=false;$('librarySiblingNotice').textContent='This card shares content with '+others.length+' other card(s). Changes to shared fields also update those cards. Some complex template edits cannot be exported with original Anki identities.';}}
+  // Seed only a newly created draft, never an existing card or a re-render.
+  draft={front:isNew?[{kind:'text',text:''}]:cardTokens(c,'front'),back:isNew?[{kind:'text',text:''}]:cardTokens(c,'back')};$('libraryCreateReverse').checked=false;$('libraryReverseOption').hidden=!isNew;$('librarySiblingNotice').hidden=true;if(!isNew&&c.ankiIdentity?.recipe){const others=browsed.deck.cards.filter(x=>x.id!==c.id&&x.ankiIdentity?.guid===c.ankiIdentity.guid);if(others.length){$('librarySiblingNotice').hidden=false;$('librarySiblingNotice').textContent='This card shares content with '+others.length+' other card(s). Changes to shared fields also update those cards. Some complex template edits cannot be exported with original Anki identities.';}}
   draftAssets=new Map(browsed.assets.map(a=>[a.filename,a.blob]));
   tpDraft=Object.fromEntries(['front','back'].map(side=>[side,inflateCardBlocks(draft[side],isNew?null:c?.tpEditor?.[side])]));
   tpPanels={mod,serial:0,grouping:{front:null,back:null}};tpEditing=null;showEditSide('front');renderDraft(mod);$('libraryCardEditArea').scrollIntoView({block:'start'});
@@ -235,7 +236,7 @@ function renderDraft(mod=tpPanels?.mod){
       else if(t.kind==='url'){if(!b.urlPanel)b.urlPanel=urlEditor(t,v=>{b.tokens[0]=v;b.urlPanel=null;renderDraft();});item.append(b.urlPanel);}
       else{const mediaSection=make('div');mediaSection.className='sideMedia';mountBlockMedia(mediaSection,b,t,()=>{removeCardBlock(blocks,b);renderDraft();});item.append(mediaSection);}
     });
-    const makeAddMenu=()=>{const menu=make('details');menu.className='libraryAddMenu';const summary=make('summary','+ Add block');summary.setAttribute('aria-label','Add block to '+side);menu.append(summary);summary.addEventListener('click',()=>{if(!menu.open)for(const other of sec.querySelectorAll('.libraryAddMenu'))if(other!==menu)other.open=false;});const controls=make('div');controls.className='libraryActions libraryBlockAdd';menu.append(controls);
+    const makeAddMenu=()=>{const menu=make('details');menu.className='libraryAddMenu';const summary=make('summary','+ Add block');summary.setAttribute('aria-label','Add block to '+side);menu.append(summary);menu.addEventListener('toggle',()=>{if(!menu.open)for(const editor of menu.querySelectorAll('.urlBlockEditor'))editor.stopPreview?.();});summary.addEventListener('click',()=>{if(!menu.open)for(const other of sec.querySelectorAll('.libraryAddMenu'))if(other!==menu)other.open=false;});const controls=make('div');controls.className='libraryActions libraryBlockAdd';menu.append(controls);
     controls.append(button('Add text',()=>{appendBlock(blocks,rawBlock({kind:'text',text:''}));renderDraft();}),button('Add Toki Pona',()=>{appendBlock(blocks,tpBlock());renderDraft();}),button('Add line break',()=>{if(blocks.length>=MAX_BLOCKS)throw Error('Block limit reached.');blocks.push(rawBlock({kind:'br'}));renderDraft();}));
     controls.append(button('Add URL',()=>{if(tpPanels.pendingUrl?.[side])return;const editor=urlEditor(null,v=>{appendBlock(blocks,rawBlock(v));delete tpPanels.pendingUrl[side];renderDraft();});const cancel=button('Cancel URL',()=>{delete tpPanels.pendingUrl[side];renderDraft();});tpPanels.pendingUrl??={};tpPanels.pendingUrl[side]={editor,cancel};controls.after(editor,cancel);}));
     for(const kind of ['image','audio','video']){
