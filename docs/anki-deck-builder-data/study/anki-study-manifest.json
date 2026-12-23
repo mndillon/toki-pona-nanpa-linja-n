@@ -21,7 +21,8 @@
     },
     {
       "id": "learn-toki-pona",
-      "version": 10,
+      "active": false,
+      "version": 11,
       "format": "tsv",
       "file": "learn-toki-pona/cards.tsv",
       "mediaBase": "learn-toki-pona/media/",
