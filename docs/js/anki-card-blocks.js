@@ -1,6 +1,7 @@
+import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';
 /* Data-only adapter for the ordered saved-card editor. Existing study tokens
- * remain the interchange/rendering format. Source metadata is backup-only. */
-import {validTokens} from './anki-study-data.js?v=106';
+ * remain the interchange/rendering format. Source metadata is preserved by native CardEditor ZIP and backups. */
+import {validTokens} from './anki-study-data.js?v=114';
 export const MAX_BLOCKS=512;
 const media=t=>t?.kind==='image'||t?.kind==='sound';
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -62,7 +63,7 @@ export function groupCardBlocks(blocks,selected,{validateSource=()=>{}}={}){
   const existing=range.filter(e=>e.block.kind==='tp').map(e=>e.block),text=range.filter(e=>e.block.kind==='raw'&&e.block.tokens[0]?.kind==='text').map(e=>e.block.tokens[0]);
   check(existing.length<=1&&text.length<=1&&!(existing.length&&text.length),'choose only one Latin text or existing Toki Pona block per group');
   check(range.some(e=>groupableBlock(e.block)),'no Toki Pona components selected');
-  if(text.length){check(text[0].text.length<=512,'Latin source exceeds 512 characters');validateSource(text[0].text);}
+  if(text.length){check(text[0].text.length<=TP_SOURCE_LIMIT,`Latin source exceeds ${TP_SOURCE_LIMIT} characters`);validateSource(text[0].text);}
   const original=existing[0],b=original||tpBlock(text[0]?.text||'',null,!!text.length);
   const context=range.map(e=>e.context).reduce(sharedContext),tokens=flattenBlocks(packEntries(range,context));
   const staged={...b,tokens,latin:original?original.latin:text[0]||null};
@@ -81,7 +82,7 @@ export function groupCardBlocks(blocks,selected,{validateSource=()=>{}}={}){
 // word inventory is the existing Builder picker, not an OCR/audio guess.
 const LEGACY_TP_WORDS=new Set(["a","akesi","ala","alasa","ale","ali","anpa","ante","anu","apeja","awen","e","en","epiku","esun","ijo","ike","ilo","insa","jaki","jan","jasima","jelo","jo","kala","kalama","kama","kasi","ken","kepeken","kijetesantakalu","kili","kin","kipisi","kiwen","ko","kokosila","kon","ku","kule","kulupu","kute","la","lanpan","lape","laso","lawa","leko","len","lete","li","lili","linja","linluwi","lipu","loje","lon","luka","lukin","lupa","ma","majuna","mama","mani","meli","meso","mi","mije","misikeke","moku","moli","monsi","monsuta","mu","mun","musi","mute","n","namako","nanpa","nasa","nasin","nena","ni","ni<","ni>","ni^","nimi","noka","o","oko","olin","ona","open","pakala","pake","pali","palisa","pan","pana","pi","pilin","pimeja","pini","pipi","poka","poki","pona","powe","pu","sama","seli","selo","seme","sewi","sewi^","sijelo","sike","sin","sina","sinpin","sitelen","soko","sona","soweli","su","suli","suno","supa","suwi","tan","taso","tawa","te","telo","tenpo","to","toki","tomo","tonsi","tu","unpa","uta","utala","walo","wan","waso","wawa","weka","wile"]);
 function isLegacyLatin(text){
-  if(typeof text!=='string'||!text.trim()||text.length>512)return false;
+  if(typeof text!=='string'||!text.trim()||text.length>TP_SOURCE_LIMIT)return false;
   const words=text.trim().replace(/[.,!?;:]+/g,' ').split(/\s+/).filter(Boolean);
   return words.length>0&&words.every(w=>LEGACY_TP_WORDS.has(w));
 }
@@ -235,7 +236,7 @@ export function serializeCardBlocks(blocks,read=b=>b.panel?b.panel.read():b){
   for(const b of blocks){
     if(b.kind==='tp'){
       synchronizeLatin(b,read(b));
-      if(b.tokens.length||b.source.trim())meta.push({start:tokens.length,length:b.tokens.length,source:b.source,settings:b.settings,showLatin:b.showLatin,latinIndex:b.tokens.indexOf(b.latin),generated:[...b.generated].filter(([t])=>b.tokens.includes(t)).map(([t,g])=>({index:b.tokens.indexOf(t),filename:t.filename,source:g.source,settings:g.settings})).sort((a,b)=>a.index-b.index)});
+      meta.push({start:tokens.length,length:b.tokens.length,source:b.source,settings:b.settings,showLatin:b.showLatin,latinIndex:b.tokens.indexOf(b.latin),generated:[...b.generated].filter(([t])=>b.tokens.includes(t)).map(([t,g])=>({index:b.tokens.indexOf(t),filename:t.filename,source:g.source,settings:g.settings})).sort((a,b)=>a.index-b.index)});
     }
     tokens.push(...b.tokens);
   }

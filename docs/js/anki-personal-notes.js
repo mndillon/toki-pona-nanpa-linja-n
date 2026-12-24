@@ -1,9 +1,9 @@
 /* One annotation dialog for Study and Builder. All authoring and capture are local. */
-import {readPersonalNotes,savePersonalNotes,listDecks,personalCardList,personalCardPreview} from './anki-study-storage.js?v=106';
-import {validatePersonalBlocks,MAX_NOTE_BLOCKS,MAX_NOTE_FILE} from './anki-personal-notes-data.js?v=106';
-import {urlEditor,renderExternalReference,stopMediaPlayback} from './anki-external-media.js?v=106';
+import {readPersonalNotes,savePersonalNotes,listDecks,personalCardList,personalCardPreview} from './anki-study-storage.js?v=114';
+import {validatePersonalBlocks,MAX_NOTE_BLOCKS,MAX_NOTE_FILE} from './anki-personal-notes-data.js?v=114';
+import {urlEditor,renderExternalReference,stopMediaPlayback} from './anki-external-media.js?v=114';
 import {validateMedia} from './anki-interchange-media.js?v=95';
-import {openSketch,isPersonalSketch,newSketchFilename} from './anki-personal-sketch.js?v=106';
+import {openSketch,isPersonalSketch,newSketchFilename} from './anki-personal-sketch.js?v=114';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(text,action,cls)=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',action);return b;};

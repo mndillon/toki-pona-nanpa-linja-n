@@ -30,6 +30,15 @@
       "name": "Learn Toki Pona — jan Kekan San (Unofficial Study Companion)",
       "cardCount": 10,
       "description": "An independent, unofficial study companion to jan Kekan San’s Learn Toki Pona! video course. Ten lessons in the creator’s listed order, with links to the original videos and written notes. Vocabulary and grammar summaries are concise study aids based on the written course, not verified video transcripts. Internet access required for linked content."
+    },
+    {
+      "id": "sitelen-pona-image-reader-example",
+      "version": 13,
+      "format": "tsv",
+      "file": "sitelen-pona-image-reader-example/cards.tsv",
+      "mediaBase": "sitelen-pona-image-reader-example/media/",
+      "name": "Sitelen Pona OCR Reader Example",
+      "cardCount": 6
     }
   ]
 }

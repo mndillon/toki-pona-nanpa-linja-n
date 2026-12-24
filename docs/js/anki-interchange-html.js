@@ -1,5 +1,5 @@
 import {readMarkdownHtml} from './anki-card-markdown.js?v=97';
-import {normalizeUrlToken,youtubeId,fallbackUrl,safeExternalUrl} from './anki-external-media.js?v=106';
+import {normalizeUrlToken,youtubeId,fallbackUrl,safeExternalUrl} from './anki-external-media.js?v=114';
 import {ENTITIES} from './anki-html-entities.js';
 /* Never constructs a DOM. Restricted extraction, not an HTML renderer. */
 export function entities(s){return s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,8}|[A-Za-z][A-Za-z0-9]{0,31});/gi,(all,k)=>{if(k[0]==='#'){const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1));return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):'\ufffd';}return Object.hasOwn(ENTITIES,k)?ENTITIES[k]:all;});}

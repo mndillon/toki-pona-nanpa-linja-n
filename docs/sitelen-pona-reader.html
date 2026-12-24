@@ -26,17 +26,34 @@ svg.ov g.cut path{fill:none;stroke:#1c4f8a;stroke-width:3px;vector-effect:non-sc
 .pageHeadingRow{display:flex;align-items:flex-start;gap:7px}.pageHomeLink{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:28px;height:28px;color:#111;opacity:.58;text-decoration:none;border-radius:5px;transition:opacity .15s ease,background-color .15s ease}.pageHomeLink:hover{opacity:.9;background:rgba(17,17,17,.06)}.pageHomeLink:focus-visible{opacity:1;outline:2px solid rgba(17,17,17,.65);outline-offset:2px}.pageHomeIcon{display:block;width:16px;height:16px}
 .help{font-size:12px;color:#3f4750;margin-top:18px;line-height:1.35}.tpLine{display:block;margin-top:2px;font-size:10pt;color:#3f4750;line-height:1.25}
 #edtop{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#edtop #pick{margin:0;flex:1 1 260px}#cx{display:inline-flex}#cx label{display:inline-flex;gap:6px;align-items:center}
+
+/* Anki decks: a strip of the deck's images above the work area; editing gets the whole screen and nothing moves */
+#dk .dkrow{margin:6px 0}
+.dkdirty{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:2px 8px;font-size:.85rem;font-weight:600}
+#dkstrip{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;overflow-y:hidden;height:110px;padding:2px 2px 6px;margin:0 0 6px}
+#dkstrip .dkt{flex:0 0 auto;width:76px;min-height:0;padding:4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:400}
+#dkstrip .dkt img{width:62px;height:66px;object-fit:contain;background:#fff;border-radius:4px}
+#dkstrip .dkt.cur{border:2px solid var(--acc)}
+#dkstrip .dkt.ignored img{opacity:.35}
+.dkb{font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:68px;text-align:center}
+.dkb.done{color:var(--ok)}.dkb.open{color:var(--warn)}.dkb.ignored,.dkb.unread{color:var(--mut)}
+.dkh{flex:0 0 auto;max-width:120px;font-size:.75rem;color:var(--mut);align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid var(--line);padding-left:6px}
+#dknote{margin:0 0 6px;flex:0 0 auto}
+#dkctl:not([hidden]){display:contents}
+body.deck{overflow-anchor:none}
+body.deck .cols>section{height:calc(100vh - 20px);max-height:none}
 </style></head><body><main>
 <div class="pageHeadingRow"><a class="pageHomeLink" href="./index.html" aria-label="Home" title="Home"><svg class="pageHomeIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 10.5 12 3.75l8.5 6.75M5.75 9.25V20h12.5V9.25M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1>sitelen pona page reader</h1></div><div class="sub">ilo li lukin e lipu pi sitelen pona, li pana e sitelen Lasina</div>
 <p>Give it a photo, scan or screenshot of sitelen pona. It writes out the glyphs in Latin letters and highlights the ones it isn’t sure of, so you can settle those yourself.</p>
-<div id="drop"><label class="btn pri" for="file">Choose an image</label> <button id="demo">Try the example</button><p>or drop an image here, or paste one (PNG, JPEG or SVG)</p><p class="note">The image stays on your device.</p><input id="file" type="file" accept="image/*,.svg,image/svg+xml" style="position:absolute;opacity:0;width:1px;height:1px"></div>
+<div id="drop"><label class="btn pri" for="file">Choose an image or deck</label> <button id="demo">Try the example</button><p>or drop an image or deck here, or paste an image (PNG, JPEG or SVG)</p><p class="note">The image stays on your device.</p><p class="note">To read several images together, make a deck in the <a href="./anki-deck-builder.html">Anki deck builder</a> and open it here.</p><div id="linkedEmpty" hidden><p id="linkedEmptyText" class="note"></p><button id="linkedEmptyOpen">Open Anki Deck</button> <button id="linkedEmptyRefresh">Refresh deck</button> <button id="linkedEmptyClose">Close deck</button></div><button id="linkedResumePrevious" hidden>Resume previous Reader work</button><p id="dkerr0" class="note" role="alert" hidden></p><input id="file" type="file" accept="image/*,.svg,image/svg+xml,.zip,application/zip" style="position:absolute;opacity:0;width:1px;height:1px"></div>
 <div id="work" hidden>
-<div class="bar"><label class="btn" for="file">New image</label><button id="rl">Turn left</button><button id="rr">Turn right</button><button id="cr">Crop and straighten</button><button id="cok" class="pri" hidden>Use this area</button><button id="cno" hidden>Cancel</button></div>
-<progress id="pg" max="1" value="0" hidden></progress><div class="bar"><div id="stat" role="status" aria-live="polite"></div><button id="nx" class="pri" hidden>Check next word</button></div><div id="same" role="status"></div><p id="rs" class="note" hidden></p><p id="fx" class="note" hidden></p><p id="acct" class="note" style="margin:0 0 10px"></p><p id="rb" class="note" hidden style="margin:0 0 10px">Back to the image you were working on. Use New image to open another.</p>
+<div id="dk" hidden><div class="bar dkrow"><strong id="dkname"></strong><span id="dkdirty" class="dkdirty" hidden>Not exported</span><span style="flex:1"></span><button id="dkx">Download deck ZIP</button><button id="dka" hidden>Open Anki Deck</button><button id="dkr" hidden>Refresh deck</button><button id="dkresolve" hidden>Review changed back</button><button id="dkc">Close deck</button></div><div class="bar dkrow"><button id="dkp" title="Previous image (key [)" aria-label="Previous image">◀</button><button id="dkf" title="Next image (key ])" aria-label="Next image">▶</button><span id="dkprog" class="note" role="status"></span><label id="dkfl" class="note" hidden>First image card: <input type="checkbox" id="dkfirst"> Process this image</label></div><div id="dkstrip" role="list" aria-label="Images in this deck"></div></div><p id="dkerr" class="note" role="alert" hidden></p>
+<div class="bar"><label class="btn" for="file">New image or deck</label><button id="rl">Turn left</button><button id="rr">Turn right</button><button id="cr">Crop and straighten</button><button id="cok" class="pri" hidden>Use this area</button><button id="cno" hidden>Cancel</button></div>
+<progress id="pg" max="1" value="0" hidden></progress><div class="bar"><div id="stat" role="status" aria-live="polite"></div><button id="nx" class="pri" hidden>Check next word</button></div><div id="same" role="status"></div><p id="rs" class="note" hidden></p><p id="fx" class="note" hidden></p><p id="acct" class="note" style="margin:0 0 10px"></p><p id="rb" class="note" hidden style="margin:0 0 10px">Back to the image you were working on. Use New image or deck to open another.</p>
 <div class="cols"><section class="pane" aria-label="Image"><div class="bar" id="zb"><button id="zo" title="Zoom out (key −)" aria-label="Zoom out">−</button><span id="zv" aria-live="polite">100%</span><button id="zi" title="Zoom in (key +)" aria-label="Zoom in">+</button><button id="zf" title="Back to the whole width (key 0)">Fit</button><span class="note" id="zh">Drag to move · scroll or pinch to zoom · arrow keys to nudge</span></div><div id="lay" hidden><button id="lon" aria-pressed="false" title="Show or hide the redrawn glyphs (key O)">Show overlay</button><span id="lc" hidden><label>Font <select id="lf"></select></label><label title="Size of the redrawn glyphs, in pixels of your image">Size <button id="ls1" aria-label="Smaller">−</button><input id="lz" type="number" min="4" max="400" step="0.5" inputmode="decimal"><button id="ls2" aria-label="Larger">+</button></label><label>Colour <select id="lk"><option value="#d0021b">red</option><option value="#0b57d0">blue</option><option value="#0a7a3d">green</option><option value="#111111">black</option></select></label><label>Strength <input id="lo" type="range" min="10" max="100" step="5"></label><label title="Place every line on its own line in the image, or keep the redrawn page in one piece">Place <select id="lm"><option value="lines">line by line</option><option value="page">as one page</option></select></label><label title="Show or hide the boxes on words to check and words you fixed (key M). Hold H to hide every mark for a moment."><input type="checkbox" id="lmk" checked> Show marked words</label><label title="Fade everything but one line, in your image and in the overlay (key L)"><input type="checkbox" id="l1"> One line at a time</label><span id="lnav" hidden><button id="lp" aria-label="Previous line" title="Previous line (key P)">◀</button><span id="lnum" role="status"></span><button id="ln" aria-label="Next line" title="Next line (key N)">▶</button></span><span class="rowbrk" aria-hidden="true"></span><span class="seg" role="group" aria-label="Drag moves"><span>Drag moves</span><button id="dv" aria-pressed="true" title="Drag to move your image and the overlay together, scroll or pinch to zoom, arrow keys to nudge">Image</button><button id="lv" aria-pressed="false" title="Drag to move the overlay, scroll or pinch to scale it, arrow keys to nudge it. Hold Space to move the image instead; Escape goes back to Image.">Overlay</button></span><button id="lr" title="Put the overlay back where it started, at its fitted size">Reset overlay position</button><span id="lg"></span></span><span id="lt" class="note" role="status"></span></div>
 <div class="wrap" id="wrap"><div style="position:relative"><canvas id="cv"></canvas><img id="svgv" alt="" hidden><div id="ct" hidden></div><svg id="veil" aria-hidden="true" hidden><path class="v"/><rect class="f"/></svg><canvas id="cl2" aria-hidden="true" hidden></canvas><svg class="ov" id="ov" aria-hidden="true"></svg></div></div></section>
-<section class="pane" aria-label="Words found"><div id="spb" hidden><p id="spt"></p><p class="note">The <b class="k1">blue</b> part becomes one line and the <b class="k2">orange</b> part the next. Drag the line up or down, or drag the dot at either end to tilt it. You can also click where the gap is. Nothing changes until you press Split here.</p><div class="bar" style="margin:0"><button id="spg" class="pri">Split here</button><button id="spc">Cancel</button></div><p id="spm" class="note" role="alert"></p></div><div id="hb" class="bar"><button id="un" disabled>Undo</button><button id="re" disabled>Redo</button><button id="okall" disabled title="Tick the lines that are right (the box after + at the end of a line), then press this to clear all their flags at once. Undo puts them back, ticks included.">Fix ticked lines</button><button id="gol" hidden title="Bring the line you are editing back into view in your image (and in this list)">Show edited line</button><span id="hm" class="note" role="status"></span></div><div id="ed" hidden><div id="edtop"><canvas id="crop" height="84"></canvas><div id="pick"><label id="fz" title="Vulgar fraction: the size of this glyph"><span aria-hidden="true">frac</span><select id="zz" aria-label="Vulgar fraction"><option value="">full</option><option>¾</option><option>⅔</option><option>½</option><option>⅓</option><option>¼</option></select></label><div id="alts"></div></div></div><div class="bar" style="margin:8px 0 0"><input id="inp" list="wl" aria-label="Correct word or expression" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><datalist id="wl"></datalist><button id="sv" class="pri">Save</button></div><div id="tools" aria-label="Insert"><button data-i='""' title="Latin text">"text"</button><button data-i="&amp;" title="Compound">&amp;</button><button data-i="+" title="One glyph inside another">+</button><button data-i="-" title="One glyph above another">-</button><button data-i="pi()" title="Long pi">pi( )</button><button data-i="te" title="Control glyph te: opens a quotation">te</button><button data-i="to" title="Control glyph to: closes a quotation">to</button><button data-i="zz" title="Control glyph zz">zz</button><select id="ent" aria-label="Insert a special letter"><option value="">Special letter</option></select></div><div id="pv" class="note" role="status"></div><div class="bar" style="margin:8px 0 0"><span id="cx"><label>Tally marks <select id="tl"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></span><button id="inb">Add before</button><button id="ins">Add after</button><button id="nl" title="Put an empty line under this one">Blank line after</button><button id="del">Remove</button><button id="spl" title="Two lines of writing were read as one">Split line</button><button id="spu" title="Join the two halves of this line again" hidden>Undo split</button><button id="cl">Close</button><button id="nxe" hidden title="Go to the next word that needs checking">Next</button></div><div id="okr"><label class="lck" id="okl2" title="Mark whole line as OK. Tick the lines that are right, then press “Fix ticked lines” next to Undo and Redo. Any change to the line clears its tick."><input type="checkbox" id="okc"> <span id="okn"></span></label><label class="lck" title="After you save a change, go straight to the next word that needs checking. Untick to stay on the same line."><input type="checkbox" id="an"> Automatically move to next change</label></div><div id="em" class="note" role="alert"></div></div><ol class="lines" id="ls"></ol></section></div>
-<section class="pane" style="margin-top:18px"><h2>Latin text</h2><div class="bar"><label><input type="checkbox" id="szs" checked> Include small-glyph sizes (toki½)</label><label><input type="checkbox" id="mk"> Mark unchecked words with (?)</label> <label><input type="checkbox" id="vl" checked> Turn cartouches into names and numbers (Sonja, 125kg)</label></div><p id="vn" class="note" role="status" hidden></p><textarea id="out" readonly aria-label="Latin text"></textarea><div class="bar"><button id="cp" class="pri">Copy text</button><button id="dl">Download .txt</button><a id="tts" class="btn" href="./text-to-sitelen.html" target="_blank" rel="noopener">Open in text-to-sitelen</a><span id="cpm" class="note" role="status"></span></div></section>
+<section class="pane" aria-label="Words found"><div id="spb" hidden><p id="spt"></p><p class="note">The <b class="k1">blue</b> part becomes one line and the <b class="k2">orange</b> part the next. Drag the line up or down, or drag the dot at either end to tilt it. You can also click where the gap is. Nothing changes until you press Split here.</p><div class="bar" style="margin:0"><button id="spg" class="pri">Split here</button><button id="spc">Cancel</button></div><p id="spm" class="note" role="alert"></p></div><div id="hb" class="bar"><button id="un" disabled>Undo</button><button id="re" disabled>Redo</button><button id="okall" disabled title="Tick the lines that are right (the box after + at the end of a line), then press this to clear all their flags at once. Undo puts them back, ticks included.">Fix ticked lines</button><button id="gol" hidden title="Bring the line you are editing back into view in your image (and in this list)">Show edited line</button><span id="hm" class="note" role="status"></span><span id="dkctl" hidden><button id="dkig">Ignore image</button><button id="dkdn">Mark image done</button><button id="dknw" class="pri" hidden>Next word</button><button id="dkgo" class="pri" hidden>Mark done &amp; next image</button></span></div><p id="dknote" class="note" hidden></p><div id="ed" hidden><div id="edtop"><canvas id="crop" height="84"></canvas><div id="pick"><label id="fz" title="Vulgar fraction: the size of this glyph"><span aria-hidden="true">frac</span><select id="zz" aria-label="Vulgar fraction"><option value="">full</option><option>¾</option><option>⅔</option><option>½</option><option>⅓</option><option>¼</option></select></label><div id="alts"></div></div></div><div class="bar" style="margin:8px 0 0"><input id="inp" list="wl" aria-label="Correct word or expression" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><datalist id="wl"></datalist><button id="sv" class="pri">Save</button></div><div id="tools" aria-label="Insert"><button data-i='""' title="Latin text">"text"</button><button data-i="&amp;" title="Compound">&amp;</button><button data-i="+" title="One glyph inside another">+</button><button data-i="-" title="One glyph above another">-</button><button data-i="pi()" title="Long pi">pi( )</button><button data-i="te" title="Control glyph te: opens a quotation">te</button><button data-i="to" title="Control glyph to: closes a quotation">to</button><button data-i="zz" title="Control glyph zz">zz</button><select id="ent" aria-label="Insert a special letter"><option value="">Special letter</option></select></div><div id="pv" class="note" role="status"></div><div class="bar" style="margin:8px 0 0"><span id="cx"><label>Tally marks <select id="tl"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label></span><button id="inb">Add before</button><button id="ins">Add after</button><button id="nl" title="Put an empty line under this one">Blank line after</button><button id="del">Remove</button><button id="spl" title="Two lines of writing were read as one">Split line</button><button id="spu" title="Join the two halves of this line again" hidden>Undo split</button><button id="cl">Close</button><button id="nxe" hidden title="Go to the next word that needs checking">Next</button></div><div id="okr"><label class="lck" id="okl2" title="Mark whole line as OK. Tick the lines that are right, then press “Fix ticked lines” next to Undo and Redo. Any change to the line clears its tick."><input type="checkbox" id="okc"> <span id="okn"></span></label><label class="lck" title="After you save a change, go straight to the next word that needs checking. Untick to stay on the same line."><input type="checkbox" id="an"> Automatically move to next change</label></div><div id="em" class="note" role="alert"></div></div><ol class="lines" id="ls"></ol></section></div>
+<section class="pane" style="margin-top:18px"><h2>Latin text</h2><div class="bar"><label><input type="checkbox" id="szs" checked> Include small-glyph sizes (toki½)</label><label><input type="checkbox" id="mk"> Mark unchecked words with (?)</label> <label><input type="checkbox" id="vl" checked> Turn cartouches into names and numbers (Sonja, 125kg)</label> <label id="dkwl" hidden><input type="checkbox" id="dkw"> Show the whole deck transcript</label></div><p id="vn" class="note" role="status" hidden></p><textarea id="out" readonly aria-label="Latin text"></textarea><div class="bar"><button id="cp" class="pri">Copy text</button><button id="dl">Download .txt</button><a id="tts" class="btn" href="./text-to-sitelen.html" target="_blank" rel="noopener">Open in text-to-sitelen</a><span id="cpm" class="note" role="status"></span></div></section>
 <section class="pane" id="bk" style="margin-top:18px"><h2>Draw it back</h2><p>Draw the text again in one of this site’s fonts and compare it with your image.</p><div class="bar"><label>Font <select id="ff"></select></label><button id="db">Draw</button><span id="bs" class="note" role="status"></span></div><div id="bw" style="overflow:auto;max-height:70vh;background:#fff;border-radius:6px" hidden><canvas id="bc" style="display:block;max-width:none" role="img" aria-label="The text drawn in sitelen pona"></canvas></div></section></div>
 <details id="kn" hidden><summary>Remembered signs</summary><p class="note">When you correct a sign, this browser remembers what it looks like and suggests your answer wherever the same shape turns up, on this page and the next ones.</p><ul></ul><button id="fa">Forget all</button></details>
 <details style="margin-top:18px"><summary>How far to trust it</summary>
@@ -481,7 +498,7 @@ function db(){return dbp=dbp||new Promise((ok,no)=>{const q=indexedDB.open(DBN,5
 async function store(mode,f){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('pages',mode),q=f(t.objectStore('pages'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error);});}
 async function hash(u){if(globalThis.crypto&&crypto.subtle)return [...new Uint8Array(await crypto.subtle.digest('SHA-256',u))].map(b=>b.toString(16).padStart(2,'0')).join('');let a=0x811c9dc5,b=0x1b873593;for(let i=0;i<u.length;i++){a=Math.imul(a^u[i],0x01000193);b=Math.imul(b^u[i],0x5bd1e995);b^=b>>>13;}return 'x'+(a>>>0).toString(16)+(b>>>0).toString(16)+u.length.toString(16);}
 // the file's own bytes first; the pixels as well, so the same picture is found again when it is pasted or saved anew
-async function identify(b,c){try{const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;imgId={bytes:await hash(new Uint8Array(await b.arrayBuffer())),pixels:c.width+'x'+c.height+':'+await hash(new Uint8Array(px.buffer))};}catch(e){console.error(e);imgId=null;}}
+async function identify(b,c){try{const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const scope=b.readerScope?'linked:'+b.readerScope+'|':'';imgId={bytes:scope+await hash(new Uint8Array(await b.arrayBuffer())),pixels:scope+c.width+'x'+c.height+':'+await hash(new Uint8Array(px.buffer))};}catch(e){console.error(e);imgId=null;}}
 const pageKey=()=>imgId?imgId.bytes+'|'+JSON.stringify(ops):null;
 async function recall(k){if(!k)return null;try{const r=await store('readonly',s=>s.get(k));return r&&r.lines?r:null;}catch(e){console.error(e);return null;}}
 // the view this image was last worked on in
@@ -491,8 +508,10 @@ const sign=r=>JSON.stringify(r.lines.map(l=>l.tokens.filter(real).map(t=>[t.w,t.
 const clean=l=>({...l,tokens:l.tokens.filter(real).map(t=>{const {b,cand,vw,vx,...o}=t;if(cand){o.q=cand.q0;o.why=cand.why0;o.alts=(o.alts||[]).filter(w=>w!==cand.text);}return o;})});
 function record(){const lines=res.lines.map(clean);const e=edited();return {key:pageKey(),...imgId,sc:SC,edited:e,plain:e?0:1,ops:structuredClone(ops),saved:Date.now(),angle:res.angle,em:res.em,w:res.w,h:res.h,cuts:res.cuts||[],lines};}
 function later(){if(!res||!imgId||sign(res)===base)return;clearTimeout(timer);timer=setTimeout(flush,0);}
-function flush(){clearTimeout(timer);if(!res||!imgId)return;const s=sign(res);if(s===base)return;const r=record();base=s;
- store('readwrite',o=>{const c=o.count();c.onsuccess=()=>{let n=c.result-KEEP;if(n>0)o.index('saved').openCursor().onsuccess=e=>{const q=e.target.result;if(q&&n-->0){q.delete();q.continue();}};};const R=IDBKeyRange.bound([1,0],[1,Infinity]),u=o.index('plain').count(R);u.onsuccess=()=>{let m=u.result+(r.plain?1:0)-KEEP_PLAIN;if(m>0)o.index('plain').openCursor(R).onsuccess=e=>{const q=e.target.result;if(q&&m-->0){if(q.primaryKey!==r.key)q.delete();q.continue();}};};return o.put(r);}).then(()=>{saveBad=0;savedNote();},e=>{console.error(e);saveBad=1;base='';savedNote();});}
+let pageSave=Promise.resolve(),pageSaveError=null;
+function flush(){clearTimeout(timer);if(!res||!imgId)return pageSave;const s=sign(res);if(s===base)return pageSave;const r=record();base=s;
+ if(r.bytes.startsWith('linked:')){pageSave=store('readwrite',o=>o.put(r)).then(()=>{pageSaveError=null;saveBad=0;savedNote();},e=>{pageSaveError=e;saveBad=1;base='';savedNote();});return pageSave;}
+ store('readwrite',o=>{const c=o.getAllKeys();c.onsuccess=()=>{let n=c.result.filter(k=>!String(k).startsWith('linked:')).length-KEEP;if(n>0)o.index('saved').openCursor().onsuccess=e=>{const q=e.target.result;if(q&&n>0){if(!String(q.primaryKey).startsWith('linked:')){q.delete();n--;}q.continue();}};};const R=IDBKeyRange.bound([1,0],[1,Infinity]),u=o.index('plain').getAllKeys(R);u.onsuccess=()=>{let m=u.result.filter(k=>!String(k).startsWith('linked:')).length+(r.plain?1:0)-KEEP_PLAIN;if(m>0)o.index('plain').openCursor(R).onsuccess=e=>{const q=e.target.result;if(q&&m>0){if(q.primaryKey!==r.key&&!String(q.primaryKey).startsWith('linked:')){q.delete();m--;}q.continue();}};};return o.put(r);}).then(()=>{saveBad=0;savedNote();},e=>{console.error(e);saveBad=1;base='';savedNote();});}
 addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
 function restore(r){res={lines:r.lines,angle:r.angle,em:r.em,w:r.w,h:r.h,cuts:r.cuts||[]};restored=r.saved;show(src,res.angle,res.w,res.h);needNP();autoScale();base=sign(res);suggest();fresh();paint();savedNote();}
 // has the user changed anything in this reading?
@@ -516,8 +535,8 @@ function lineHeight(im,w,h){const s=Math.min(1,Math.sqrt(2e6/(w*h))),c=document.
 // ---- the image being worked on is kept in IndexedDB (store 'image', one record), so coming back reopens it ----
 // The file itself, as you gave it; the example image is not kept. New image replaces it.
 async function imgStore(mode,f){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('image',mode),q=f(t.objectStore('image'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error);});}
-function keepImage(b){if(!b||b.demo||b.resumed)return;const file=b instanceof File?b:new File([b],'image',{type:b.type||''});imgStore('readwrite',s=>s.put({id:'current',file,saved:Date.now()})).catch(e=>console.error('The image couldn’t be kept for next time:',e));}
-async function resumeImage(){let r=null;try{r=await imgStore('readonly',s=>s.get('current'));}catch(e){console.error(e);}if(!r||!r.file||!$('work').hidden)return;
+function keepImage(b){if(!b||b.demo||b.resumed||b.deck)return;const file=b instanceof File?b:new File([b],'image',{type:b.type||''});imgStore('readwrite',s=>s.put({id:'current',file,saved:Date.now()})).catch(e=>console.error('The image couldn’t be kept for next time:',e));}
+async function resumeImage(){if(window.readerDeckResume){let k=false;try{k=await window.readerDeckResume();}catch(e){console.error(e);}if(k)return;}let r=null;try{r=await imgStore('readonly',s=>s.get('current'));}catch(e){console.error(e);}if(!r||!r.file||!$('work').hidden)return;
   $('drop').querySelector('p').textContent='Opening the image you were working on…';const f=r.file;f.resumed=true;await load(f);if(!$('work').hidden)$('rb').hidden=false;}
 async function load(b){spFont();if(!b.resumed)$('rb').hidden=true;if(!$('work').hidden){clearView('Opening the image…');const c=$('cv');c.getContext('2d').clearRect(0,0,c.width,c.height);}
  if(vsrc){URL.revokeObjectURL(vsrc.u);vsrc=null;}
@@ -800,7 +819,7 @@ function valued(l){const O=[];for(const g of groups(l)){const T=g.t.slice(1,-1);
   let s=null;const bad=T.some(t=>t.w==='?');if(!bad){if(numeric(T))s=NP?valueFrom(T)??(T.every(t=>/^[a-z]+(0\d)?$/.test(t.w))?nameFrom(T):null):null;else if(T.length===1&&isLit(T[0].w))s=plainText(T[0].w);else if(T.every(t=>/^[a-z]+(0\d)?$/.test(t.w)))s=nameFrom(T);}
   if(s==null){if(NP||!numeric(T))left++;O.push(...g.t);}else O.push({w:'',as:s,q:g.t.some(t=>t.q)});}return O;}
 function valueNote(v){const n=$('vn');n.hidden=!v||!(left||npWait||npBad);n.textContent=npWait?'Loading the number parser…':[npBad?'Numbers can only be converted when this page runs on the site, next to its js folder.':'',left?`${left===1?'1 cartouche isn’t':left+' cartouches aren’t'} a valid name or number, so ${left===1?'it stays':'they stay'} in brackets.`:''].filter(Boolean).join(' ');}
-const show1=(t,z=true)=>isLit(t.w)?t.w+'"':t.w+(z&&t.sz||'')+','.repeat(t.tal||0);
+const show1=(t,z=true)=>t.as??(isLit(t.w)?t.w+'"':t.w+(z&&t.sz||'')+','.repeat(t.tal||0));
 function lineText(l,mark,val,raw){const z=raw||$('szs').checked;let o='',glue=true,inC=false;for(const t of val?valued(l):l.tokens){const q=mark&&t.q?'(?)':'',w=t.w;
   if(t.as!=null){o+=(glue?'':' ')+t.as+q;glue=false;continue;}
   if(w==='?'){if(mark){o+=(glue?'':' ')+'(?)';glue=false;}continue;}
@@ -825,6 +844,34 @@ function commas(l){let inC=false;const out=[];const T=l.tokens;for(let i=0;i<T.l
 function paint(){for(const l of res?res.lines:[])commas(l);const A=all(),n=A.filter(a=>a.t.q).length;if(!A.length)stat('No sitelen pona found. Try cropping to the writing, or turning the image.','w');else if(n)stat(`${n} of ${A.length} signs need checking`+(res.em<22&&!vsrc?'. The writing is small in this image, so a closer photo would read better.':''),'w');else stat(`${A.length} signs read, none left to check`,'g');$('nx').hidden=!n;sameBar();{const e=A.filter(a=>a.t.ed&&!a.t.q).length,f=$('fx');f.hidden=!e;f.innerHTML=`<span>${e} fixed by you</span> Select ${e===1?'it':'one'} to change it again.`;}{const late=A.filter(a=>a.t.late||a.t.w==='?'&&!a.t.fresh),un=A.filter(a=>a.t.w==='?'&&!a.t.fresh).length;$('acct').textContent=!A.length?'':late.length?`Line check: ${late.length===1?'1 mark was':late.length+' marks were'} missed on the first reading and added back`+(un?`. ${un===1?'1 still couldn’t be read and is':un+' still couldn’t be read and are'} shown as ?.`:'.'):`Line check: nothing was left over in ${res.lines.length===1?'this line':`any of the ${res.lines.length} lines`}.`;}
  ticks();const ls=$('ls'),at=ls.scrollTop;ls.innerHTML='';const ov=$('ov');ov.innerHTML='';res.lines.forEach((l,i)=>{const li=document.createElement('li');li.innerHTML=`<button class="ln" title="Go to line ${i+1}" aria-label="Go to line ${i+1}">${i+1}</button>`+(l.okd&&!flagsOn(l).length?`<span class="lok" title="You confirmed this whole line" aria-label="confirmed">✓</span>`:'');li.firstChild.onclick=()=>goTo(i);const d=document.createElement('div');li.append(d);for(const g of groups(l)){for(const t of g.t){const b=document.createElement('button');b.className='t'+(isLit(t.w)?' lt':'')+(t.q?' q':'')+(t.ed?' ed':'')+(t===sel?' sel':'')+(/^[^a-z"?]/.test(t.w)?' br':'');lbl(b,t.w,show1(t));b.title=t.q?'Not sure. Select to check.':t.ed?`Fixed by you${t.orig?` (it was read as ${show1(t.orig)})`:''}. Select to change it again.`:'Select to change';b.onclick=()=>open(t);t.b=b;d.append(b);}}const add=(at,lab)=>{const b=document.createElement('button');b.className='t add';b.textContent='+';b.title=lab;b.setAttribute('aria-label',`${lab}, line ${i+1}`);b.onclick=()=>addAt(l,at());return b;};if(!l.tokens.length){const z=document.createElement('button');z.className='t rl';z.textContent='Remove line';z.title='Remove this blank line';z.onclick=()=>{const k=res.lines.indexOf(l);if(k>=0){close();res.lines.splice(k,1);paint();}};d.append(z);d.prepend(Object.assign(document.createElement('span'),{className:'note',textContent:'blank line'}));}d.append(add(()=>l.tokens.length,'Add a word at the end'));if(flagsOn(l).length){const c=document.createElement('label');c.className='lck';c.title='Mark whole line as OK. Tick the lines that are right, then press “Fix ticked lines” next to Undo and Redo. Any change to this line clears its tick.';const x=document.createElement('input');x.type='checkbox';x.checked=CHK.has(l);x.setAttribute('aria-label',`Mark line ${i+1} as OK`);x.onchange=()=>{if(x.checked)CHK.set(l,lsig(l));else CHK.delete(l);ticks();};c.append(x);d.append(c);}ls.append(li);
   l.tokens.forEach((t,j)=>{if(t.x==null)return;const p=l.tokens[j-1],q=l.tokens[j+1],e=res.em*(t.xa!=null?.4:.62),A0=t.xa??t.x,Z0=t.xb??t.x,a=Math.max(A0-e,p&&p.x!=null?((p.xb??p.x)+A0)/2:-1e9),z=Math.min(Z0+e,q&&q.x!=null?((q.xa??q.x)+Z0)/2:1e9);t.bx=[a,l.box.y0,Math.max(4,z-a),l.box.y1-l.box.y0];const r=document.createElementNS('http://www.w3.org/2000/svg','rect');['x','y','width','height'].forEach((k,u)=>r.setAttribute(k,t.bx[u]));r.setAttribute('class',(t.q?'q':t.ed?'ed':'')+(t===sel?' sel':''));r.onclick=()=>open(t);ov.append(r)});});ls.scrollTop=at;if(sp)drawSplit();text();}
+// Live Anki integration only: compare actual transcription tokens, not flags,
+// overlay settings, confidence, or display options. Ordinary Reader mode is unchanged.
+function linkedContentSignature(){return res?JSON.stringify(res.lines.map(l=>l.tokens.filter(real).map(t=>[t.w,t.sz||'',t.tal||0,t.as??null]))):null;}
+function linkedApplySource(source,align){
+ if(!res)return false;const before=res.lines.map(clean),parts=source.replace(/\r\n?/g,'\n').split('\n');
+ const parseLine=line=>{if(!line)return [];const p=parseExpr(line,false);if(p.t){const tokens=p.t.map(t=>({...t}));let inC=false;const T=[];for(const t of tokens){if(t.w==='[')inC=true;if(t.w===']')inC=false;if(inC&&t.w===','&&T.length&&/^[a-z]/.test(T.at(-1).w)){T.at(-1).tal=(T.at(-1).tal||0)+1;continue;}T.push(t);}if(lineText({tokens:T},false,false,true)===line)return T;}
+  // Preserve source exactly even when it is not valid Reader glyph grammar.
+  // This is an editable literal, not interpreted markup or a fabricated glyph.
+  return [{w:'"'+line,as:line}];};
+ const incoming=parts.map(parseLine),aligned=align(before.map(l=>l.tokens),incoming);
+ const next=aligned.map((row,i)=>{
+  const counts=new Map();for(const x of row)if(x.old)counts.set(x.old.line,(counts.get(x.old.line)||0)+1);
+  const chosen=[...counts].sort((a,b)=>b[1]-a[1]||Math.abs(a[0]-i)-Math.abs(b[0]-i))[0]?.[0]??(before[i]?i:null);
+  const old=chosen===null?null:before[chosen];
+  const em=Math.max(4,res.em||12),prior=before[Math.min(i,before.length-1)]?.box;
+  const box=old?.box??{x0:prior?.x0??0,x1:prior?.x1??Math.max(em,res.w||em),y0:Math.min(Math.max(0,(res.h||em)-em),i*em),y1:Math.min(res.h||em,(i+1)*em)};
+  const tokens=row.map(({token,old:match,exact})=>{
+   if(exact&&match.line===chosen)return structuredClone(match.t);
+   const geometry=match&&match.line===chosen?Object.fromEntries(['x','xa','xb','xs','in'].filter(k=>Object.hasOwn(match.t,k)).map(k=>[k,structuredClone(match.t[k])])):{x:null,in:0};
+   return {...geometry,tal:0,sz:'',...token,szU:1,ed:1,ok:1,q:0,conf:1,alts:[]};});
+  const unchanged=old&&row.length===old.tokens.length&&row.every((x,j)=>x.exact&&x.old.line===chosen&&x.old.t===old.tokens[j]);
+  if(unchanged)return {...structuredClone(old),tokens};
+  // Keep the original line geometry and ink pieces when possible, but remove
+  // stale grammar/gap suggestions and line-confirmation flags after an edit.
+  return {...(old?structuredClone(old):{}),box:structuredClone(box),tokens,gaps:[],miss:[],pieces:old?.pieces?structuredClone(old.pieces):[],okd:0,blank:tokens.length?0:1};
+ });
+ close();CHK.clear();res.lines=next;if(!cur)fresh();paint();return true;
+}
 function text(){autoScale();hist();btns();later();if(res){const v=$('vl').checked;left=0;$('out').value=res.lines.map(l=>lineText(l,$('mk').checked,v)).join('\n');valueNote(v);}const c=plain();$('tts').href='./text-to-sitelen.html?text='+encodeURIComponent(c);dispatchEvent(new CustomEvent('reader-text'));}
 function plain(){return res?res.lines.map(l=>lineText(l,false)).join('\n'):'';}
 window.readerPlainText=plain;
@@ -853,7 +900,7 @@ function closeNew(){for(const l of res?res.lines:[])l.tokens=l.tokens.filter(t=>
 function fail2(r){const em=$('em');em.textContent=r.e;if(r.txt){const b=document.createElement('button');b.textContent=`Use as Latin text: "${r.txt}"`;b.style.marginLeft='8px';b.onclick=()=>set('"'+r.txt.replace(/"/g,'')+'"');em.append(b);}}
 function set(s){if(sel.cand&&s===show0(sel.cand.text)){const t=sel;accept(t,1);sel=t;after();return;}const r=parseExpr(s,inCart(sel));if(r.e){fail2(r);return;}const c=inCart(sel),T=r.t,l=res.lines.find(l=>l.tokens.includes(sel)),was={w:sel.w,xs:sel.xs};let t=sel,gone=[];first(sel);
  if(c&&!sel.in)sel.in=1;
- if(T.length===1){const n=T[0],plain=!n.sz&&!n.tal,lt=isLit(n.w),tal=c&&!lt?(plain?+$('tl').value:n.tal||0):0,sz=c&&!lt?(n.sz||(plain||n.tal?$('zz').value:'')):'';if(n.w!==sel.w||tal!==(sel.tal||0)||sz!==(sel.sz||''))sel.ed=1;if(lt&&n.w!==was.w)gone=absorb(l,sel,n.w);Object.assign(sel,{w:n.w,tal,sz,q:0,ok:1,conf:1});if(n.sz)sel.szU=1;delete sel.fresh;delete sel.late;back(sel);}
+ if(T.length===1){const n=T[0],plain=!n.sz&&!n.tal,lt=isLit(n.w),tal=c&&!lt?(plain?+$('tl').value:n.tal||0):0,sz=c&&!lt?(n.sz||(plain||n.tal?$('zz').value:'')):'';if(n.w!==sel.w||tal!==(sel.tal||0)||sz!==(sel.sz||''))sel.ed=1;if(lt&&n.w!==was.w)gone=absorb(l,sel,n.w);Object.assign(sel,{w:n.w,tal,sz,q:0,ok:1,conf:1});if(n.sz)sel.szU=1;delete sel.fresh;delete sel.late;delete sel.as;back(sel);}
  remember(T.length===1||T.every(t=>/^[a-z]/.test(t.w)||JOIN.test(t.w))?O.learn(l,res.em,t,T.length===1?T[0].w:T.map((t,j)=>(j&&!JOIN.test(t.w)&&!JOIN.test(T[j-1].w)?' ':'')+t.w).join(''),was).filter(k=>!gone.includes(k.t.slice(1))):[]);
  if(T.length===1){place(l,t);sel=mergeLits(l,t);}else sel=splice(l,t,T);
  suggest();after();}
@@ -926,9 +973,9 @@ $('cr').onclick=()=>{dispatchEvent(new CustomEvent('reader-clear'));close();cons
 $('cno').onclick=()=>read();$('cok').onclick=()=>warp(corners);function warp(p,quiet){const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),w=Math.round(Math.max(D(p[0],p[1]),D(p[3],p[2]))),h=Math.round(Math.max(D(p[0],p[3]),D(p[1],p[2])));if(w<20||h<20)return;
  const [a,b,c,d]=p,dx1=b[0]-c[0],dx2=d[0]-c[0],sx=a[0]-b[0]+c[0]-d[0],dy1=b[1]-c[1],dy2=d[1]-c[1],sy=a[1]-b[1]+c[1]-d[1],den=dx1*dy2-dx2*dy1,g=(sx*dy2-dx2*sy)/den,k=(dx1*sy-sx*dy1)/den,A=b[0]-a[0]+g*b[0],B=d[0]-a[0]+k*d[0],E=b[1]-a[1]+g*b[1],F=d[1]-a[1]+k*d[1];
  const sd=src.getContext('2d').getImageData(0,0,src.width,src.height),q=document.createElement('canvas');q.width=w;q.height=h;const x=q.getContext('2d'),o=x.createImageData(w,h),S=sd.data,sw=src.width,sh=src.height;for(let y=0;y<h;y++)for(let i=0;i<w;i++){const u=(i+.5)/w,v=(y+.5)/h,z=g*u+k*v+1,X=Math.min(sw-2,Math.max(0,(A*u+B*v+a[0])/z-.5)),Y=Math.min(sh-2,Math.max(0,(E*u+F*v+a[1])/z-.5)),x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,n=(y0*sw+x0)*4,t=(y*w+i)*4;for(let j=0;j<3;j++)o.data[t+j]=(S[n+j]*(1-fx)+S[n+4+j]*fx)*(1-fy)+(S[n+sw*4+j]*(1-fx)+S[n+sw*4+4+j]*fx)*fy;o.data[t+3]=255;}x.putImageData(o,0,0);src=q;ops.push({c:p.map(c=>[...c])});if(!quiet)read();}
-$('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value='';};if(document.readyState==='complete')setTimeout(resumeImage,0);else addEventListener('load',()=>setTimeout(resumeImage,0),{once:true});
-$('demo').onclick=()=>{const b=atob(DEMO),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);load(Object.assign(new Blob([u],{type:'image/jpeg'}),{demo:true}));};
-addEventListener('paste',e=>{const f=[...e.clipboardData.items].find(i=>i.type.startsWith('image/')||(i.kind==='file'&&/\.svg$/i.test(i.getAsFile()?.name||'')));if(f)load(f.getAsFile());});for(const n of['dragover','dragleave','drop'])addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('on',n==='dragover');if(n==='drop'){const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')||/\.svg$/i.test(f.name));if(f)load(f);}});
+$('file').onchange=e=>{const f=e.target.files[0];if(f)(window.readerOpenFile||load)(f);e.target.value='';};if(document.readyState==='complete')setTimeout(resumeImage,0);else addEventListener('load',()=>setTimeout(resumeImage,0),{once:true});
+$('demo').onclick=()=>{if(window.readerOpeningLinked)return;const b=atob(DEMO),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);(window.readerOpenFile||load)(Object.assign(new Blob([u],{type:'image/jpeg'}),{demo:true}));};
+addEventListener('paste',e=>{const f=[...e.clipboardData.items].find(i=>i.type.startsWith('image/')||(i.kind==='file'&&/\.svg$/i.test(i.getAsFile()?.name||'')));if(f)(window.readerOpenFile||load)(f.getAsFile());});for(const n of['dragover','dragleave','drop'])addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('on',n==='dragover');if(n==='drop'){const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')||/\.svg$/i.test(f.name)||/\.zip$/i.test(f.name)||/zip/.test(f.type));if(f)(window.readerOpenFile||load)(f);}});
 </script><script type="module">
 // Uses the site's own font setup: ./fonts/preloaded-font-pairs.manifest.json through the font-pair controller, and the shared renderer.
 // Nothing here is needed to read an image, so it loads only when "Draw" is pressed.
@@ -1071,6 +1118,306 @@ addEventListener('reader-text',()=>{if(drawn){clearTimeout(timer);timer=setTimeo
   }
 </script>
 
+<script type="module">
+// ---- Anki decks: several images read together, each reading saved back into its own card ----
+// The deck format belongs to the Anki deck builder. Its own modules are loaded from this site's js folder,
+// so the two tools can never disagree about it. Nothing here runs until a deck is opened.
+// Each card image is opened through the same load() as a single image, so its reading and corrections are
+// kept per image exactly as they are now.
+const BV=114,$=id=>document.getElementById(id);
+const isPlaceholder=t=>typeof t==='string'&&['Transcription pending','Transcription pending.'].includes(t.trim());
+const SOURCE_TAG=/(^|\s)sp_source_image(\s|$)/,KEEPID='deck';
+const NEEDS_BUILDER='Open it in the Anki deck builder, export it from there, and try again.';
+let K=null;
+const mods=()=>K||(K=Promise.all([
+  import(`./js/anki-interchange.js?v=${BV}`),import(`./js/anki-card-blocks.js?v=${BV}`),
+  import(`./js/anki-card-editor-data.js?v=${BV}`),import(`./js/anki-study-data.js?v=${BV}`),
+  import('./js/anki-interchange-zip.js'),import('./js/anki-interchange-fields.js?v=92'),import(`./js/anki-reader-transcription.js?v=${BV}`)
+]).then(([ix,bl,ed,sd,zp,fd,tr])=>({ix,bl,ed,sd,zp,fd,tr})).catch(e=>{K=null;throw e;}));
+
+// D: the open deck. st is what is kept between visits: one entry per image, which one is open, unexported changes.
+const RB0=$('rb').textContent;let D=null,st=null,H=new Map(),pendingHist=null,saveTimer=0,busy=false;
+let linkedApi=null,linkedSession=null,linkedUnsub=null,linkedQueued=false,linkedLoading=false,linkedSaveError=null,linkedWrite=Promise.resolve(),linkedCaptureBaseline=null,linkedApplying=false;
+const LINKACTIVE='linked-active';
+async function linkedModules(){linkedApi??=await import('./js/anki-reader-bridge.js?v=114');linkedSession??=await import('./js/anki-reader-session.js?v=114');}
+const isZip=f=>/\.zip$/i.test(f.name||'')||/zip/.test(f.type||'');
+const dec=b=>new TextDecoder().decode(b);
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+async function entries(m,bytes){const z=m.zp.inspectZip(bytes),o=new Map();for(const n of z.entries.keys())o.set(n,await z.extract(n,64*1024*1024));return o;}
+
+// ---- messages ----
+function say(msg,link){for(const id of['dkerr0','dkerr']){const n=$(id);n.hidden=true;n.textContent='';}
+  if(!msg)return;const n=$($('work').hidden?'dkerr0':'dkerr');n.append(msg+' ');if(link){const a=document.createElement('a');a.href='./anki-deck-builder.html';a.textContent='Anki deck builder';n.append('(',a,')');}n.hidden=false;}
+function note(msg){const n=$('dknote');n.textContent=msg||'';n.hidden=!msg;}
+
+// ---- opening a deck: the two checks, done with the builder's own code ----
+async function openDeck(file,kept=null){
+  if(busy)return false;busy=true;say('');
+  try{
+    let m;try{m=await mods();}catch(e){console.error(e);say('The Anki deck builder’s files couldn’t be loaded from this site, so decks can’t be opened here.');return false;}
+    let manifest,bytes,prepared;
+    try{manifest=await m.ix.loadInterchangeManifest();bytes=new Uint8Array(await file.arrayBuffer());
+      prepared=(await m.ix.prepareImport(await m.ix.inspectImport(bytes,file.name||'deck.zip',manifest),manifest)).prepared;}
+    catch(e){console.error(e);say('That file couldn’t be opened as an Anki deck ('+(e&&e.message||e)+'). '+NEEDS_BUILDER,true);return false;}
+    // 1. exported by the deck builder: exporting it unchanged gives back the same card table, byte for byte
+    let ok=false,t0;
+    try{const again=new Uint8Array(await (await m.ix.buildStoredStudyZip({deck:prepared,assets:prepared.assets,manifest})).blob.arrayBuffer());
+      t0=(await entries(m,bytes)).get('cards.tsv');const t1=(await entries(m,again)).get('cards.tsv');ok=!!t0&&!!t1&&same(t0,t1);}catch(e){console.error(e);}
+    if(!ok){say('This deck wasn’t exported by the Anki deck builder, so saving into it could change other cards. '+NEEDS_BUILDER,true);return false;}
+    // 2. it has editable blocks (the CardEditor column), so adding a transcription changes only that card
+    const cols=dec(t0.subarray(0,8192)).split('\n').find(l=>l.startsWith('#columns:'));
+    if(!cols||!cols.slice(9).replace(/\r$/,'').split('\t').includes('CardEditor')){say('This deck has no editable blocks (no CardEditor column), so transcriptions can’t be saved into it. Export it from Anki deck builder version 107 or later.',true);return false;}
+    // the images (first ordinary image on each front), and the page headers (first text-only card after an image)
+    const items=[],imgs=[];
+    prepared.cards.forEach((c,idx)=>{
+      const fb=c.tpEditor?m.bl.inflateCardBlocks(c.frontTokens,c.tpEditor.front):c.frontTokens.map(t=>({kind:'raw',tokens:[t]}));
+      const im=fb.find(b=>b.kind==='raw'&&b.tokens.length&&b.tokens[0].kind==='image')?.tokens[0];
+      const a=im&&prepared.assets.find(x=>x.filename===im.filename);
+      if(a){let deckText='';if(c.tpEditor){const tp=m.bl.inflateCardBlocks(c.backTokens,c.tpEditor.back).find(b=>b.kind==='tp');if(tp)deckText=tp.source;}
+        const it={kind:'img',idx,filename:im.filename,blob:a.blob,label:c.label||im.filename,deckText,canSave:!!c.tpEditor,source:SOURCE_TAG.test(c.tags||''),url:URL.createObjectURL(a.blob)};items.push(it);imgs.push(it);return;}
+      if(im)return;const text=m.sd.tokenText(c.frontTokens).trim();
+      if(text&&(!items.length||items[items.length-1].kind==='img'))items.push({kind:'head',idx,text});
+    });
+    if(!imgs.length){for(const it of items)if(it.url)URL.revokeObjectURL(it.url);say('This deck has no cards with an image on the front, so there is nothing to read.');return false;}
+    if(D)closeDeck(true);
+    D={file,fileName:file.name||'deck.zip',bytes,prepared,manifest,items,imgs,name:prepared.name||'Deck'};
+    const fresh={cur:0,dirty:false,first:!imgs[0].source,imgs:imgs.map((it,i)=>({state:i===0&&it.source?'ignored':'open',read:false,flags:null,text:null,doneText:null}))};
+    st=kept&&kept.imgs&&kept.imgs.length===imgs.length?kept:fresh;H=new Map();
+    document.body.classList.add('deck');$('dk').hidden=false;$('dkctl').hidden=false;$('dkwl').hidden=false;$('dkw').checked=!!st.whole;
+    $('dkname').textContent=D.name;$('dkfl').hidden=false;$('dkfirst').checked=st.imgs[0].state!=='ignored';
+    keep(true);render();
+    const start=kept?st.cur:(st.imgs.findIndex(s=>s.state!=='ignored')+1||1)-1;
+    await go(start,true);
+    if(kept){const d=st.imgs.filter(s=>s.state==='done').length;$('rb').textContent=`Back to the deck you were working on: ${D.name}, ${d} of ${imgs.length} images done${st.dirty?', not exported':''}.`;$('rb').hidden=false;}
+    return true;
+  }finally{busy=false;}
+}
+function closeDeck(quiet){if(!D)return;const linked=D.linked;if(linked){linkedUrlClear();$('linkedEmpty').hidden=true;$('linkedResumePrevious').hidden=false;}for(const it of D.imgs)if(it.url)URL.revokeObjectURL(it.url);D=null;st=null;H=new Map();pendingHist=null;clearTimeout(saveTimer);linkedUnsub?.();linkedUnsub=null;linkedQueued=false;job++;$('dka').hidden=$('dkr').hidden=$('dkresolve').hidden=true;$('dkx').textContent='Download deck ZIP';$('dkx').title='Download the updated deck as a ZIP file';$('dkdirty').textContent='Not exported';for(const id of ['dkx','dkdn','dkig','dkgo'])$(id).disabled=false;
+  $('rb').textContent=RB0;document.body.classList.remove('deck');$('dk').hidden=true;$('dkctl').hidden=true;$('dkwl').hidden=true;$('dkw').checked=false;note('');say('');
+  imgStore('readwrite',s=>s.delete(linked?LINKACTIVE:KEEPID)).catch(e=>console.error(e));
+  if(!quiet){clearView();$('work').hidden=true;$('drop').hidden=false;$('drop').querySelector('p').textContent='or drop an image or deck here, or paste an image (PNG, JPEG or SVG)';$('rb').hidden=true;}}
+
+// ---- kept between visits, one deck at a time, next to the current image ----
+function keep(now){if(!D)return;if(D.linked)return keepLinked();clearTimeout(saveTimer);const put=()=>{if(!D)return;imgStore('readwrite',s=>s.put({id:KEEPID,file:D.file,fileName:D.fileName,saved:Date.now(),st:structuredClone(st)})).catch(e=>console.error('The deck couldn’t be kept for next time:',e));};if(now)put();else saveTimer=setTimeout(put,300);}
+window.readerDeckResume=async()=>{const q=new URLSearchParams(location.search),requested=q.get('deckId');if(requested){if(!await openLinked(requested,q.get('cardId')))$('linkedResumePrevious').hidden=false;return true;}let active;try{active=await imgStore('readonly',s=>s.get(LINKACTIVE));}catch(e){console.error(e);}if(active?.deckId){if(!await openLinked(active.deckId))$('linkedResumePrevious').hidden=false;return true;}let r=null;try{r=await imgStore('readonly',s=>s.get(KEEPID));}catch(e){console.error(e);}if(!r||!r.file||!$('work').hidden)return false;
+  $('drop').querySelector('p').textContent='Opening the deck you were working on…';const f=r.file instanceof File?r.file:new File([r.file],r.fileName||'deck.zip');
+  const ok=await openDeck(f,r.st);if(!ok)$('drop').querySelector('p').textContent='or drop an image or deck here, or paste an image (PNG, JPEG or SVG)';return ok;};
+addEventListener('beforeunload',e=>{if(D&&st&&(D.linked?!!(linkedSaveError||pageSaveError||busy):st.dirty)){e.preventDefault();e.returnValue='';}});
+addEventListener('pagehide',()=>{if(D)keep(true);});
+
+// files: a zip is a deck; an image while a deck is open closes the deck first (after asking, if it has unexported changes)
+const lose=()=>!D||D.linked||!st.dirty||confirm('This deck has changes that haven’t been exported, and they will be lost. Continue?');
+window.readerOpenFile=async f=>{if(!f||busy||linkedLoading)return;if(!D){linkedUrlClear();$('linkedResumePrevious').hidden=true;await imgStore('readwrite',s=>s.delete(LINKACTIVE)).catch(e=>console.error(e));}if(D?.linked){try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(true);await imgStore('readwrite',s=>s.delete(LINKACTIVE));}if(isZip(f)){if(!lose())return;await openDeck(f);return;}if(D){if(!lose())return;closeDeck(true);}load(f);};
+
+// ---- live Anki decks: the library owns the cards; this page owns only OCR drafts ----
+function linkedUrlClear(){const u=new URL(location.href);u.searchParams.delete('deckId');u.searchParams.delete('cardId');history.replaceState(null,'',u.href);}
+function snapshotLinked(){return {id:linkedSession.draftId(D.id),saved:Date.now(),cardId:D.imgs[st.cur]?.card.id,pos:D.imgs[st.cur]?.pos??0,whole:!!st.whole,records:structuredClone(st.records),archived:structuredClone(st.archived||[])};}
+function keepLinked(){if(!D?.linked)return linkedWrite;const r=snapshotLinked(),deckId=D.id;linkedWrite=linkedWrite.catch(()=>{}).then(()=>imgStore('readwrite',s=>{s.put(r);s.put({id:LINKACTIVE,deckId});})).then(()=>{linkedSaveError=null;},e=>{linkedSaveError=e;console.error(e);say('Reader draft could not be saved: '+e.message);});return linkedWrite;}
+async function preserveLinked(){if(!D?.linked)return;await flush();if(pageSaveError)throw pageSaveError;await keepLinked();if(linkedSaveError)throw linkedSaveError;}
+function setupLinked(deck,records,archived,selection,whole){
+ const prev=D?.linked?D.imgs:[],imgs=[],byId=new Map(records.map(r=>[r.cardId,r])),byImage=new Map(prev.map(it=>[JSON.stringify([it.card.id,it.pos]),it]));
+ for(const c of deck.cards){const r=byId.get(c.id);c.images.forEach((t,pos)=>{const old=byImage.get(JSON.stringify([c.id,pos])),prior=old?.record.source===r.source&&old?.filename===t.filename?old:null;imgs.push({kind:'img',idx:c.index,card:c,record:r,pos,filename:t.filename,label:`Card ${c.index+1}${c.images.length>1?' · image '+(pos+1):''}`,canSave:true,deckText:pos===0?(linkedSession.transcriptionText(c)??''):'',url:prior?.url||null,blob:prior?.blob||null});});}
+ const retained=new Set(imgs.map(x=>x.url));for(const it of prev)if(it.url&&!retained.has(it.url))URL.revokeObjectURL(it.url);
+ D={...deck,linked:true,imgs,items:imgs};let i=imgs.findIndex(x=>x.card.id===selection?.cardId&&x.pos===(selection?.pos??0));if(i<0)i=imgs.findIndex(x=>x.card.id===selection?.cardId);if(i<0)i=Math.max(0,Math.min(selection?.index??0,imgs.length-1));
+ st={cur:i,records,archived,whole:!!whole,imgs:imgs.map(x=>x.record.states[x.pos]),dirty:false};H=new Map();pendingHist=null;
+ document.body.classList.add('deck');$('dk').hidden=false;$('dkctl').hidden=false;$('dkwl').hidden=false;$('dkw').checked=st.whole;$('dkname').textContent=D.name;$('dkfl').hidden=true;$('dka').hidden=$('dkr').hidden=false;$('dkx').textContent='Export to Anki deck';$('dkx').title='Export completed transcriptions and open this deck in Anki';$('dkdirty').textContent='Drafts not committed';
+ $('linkedEmpty').hidden=!!imgs.length;$('linkedResumePrevious').hidden=true;
+ if(!imgs.length){job++;clearView();$('work').hidden=true;$('drop').hidden=false;$('linkedEmptyText').textContent='This deck has no eligible PNG cards. Add an image card in Anki or open another file.';return;}
+ $('linkedEmpty').hidden=true;render();
+}
+function selectionLinked(){const it=D?.imgs[st?.cur];return {cardId:it?.card.id,pos:it?.pos,index:st?.cur??0,source:it?.record.source};}
+async function verifyLinked(deck,records){const map=new Map(),byId=new Map(records.map(r=>[r.cardId,r]));for(const c of deck.cards){const r=byId.get(c.id);if(r?.source&&JSON.stringify(r.names)===JSON.stringify(linkedSession.imageNames(c)))map.set(c.id,await linkedSession.sourceKey(linkedApi,deck,c,hash));}return map;}
+async function openLinked(id,cardId){if(busy||linkedLoading)return false;linkedLoading=true;window.readerOpeningLinked=true;say('');try{
+ await linkedModules();const deck=await linkedApi.readReaderDeck(id),kept=await imgStore('readonly',s=>s.get(linkedSession.draftId(id))),prior=kept?.records||[],verified=await verifyLinked(deck,prior),{records,archived}=linkedSession.reconcileRecords(deck,prior,verified);
+ if(D?.linked){await preserveLinked();closeDeck(true);} // normally only called at startup
+ setupLinked(deck,records,[...(kept?.archived||[]),...archived],{cardId:cardId||kept?.cardId,pos:cardId?0:kept?.pos},kept?.whole);
+ linkedUnsub=linkedApi.subscribeDeckChanges(queueLinkedRefresh);await keepLinked();if(linkedSaveError)throw linkedSaveError;
+ if(D.imgs.length)await loadLinked(st.cur);return true;
+ }catch(e){console.error(e);say('Could not open Anki deck: '+e.message,true);return false;}finally{linkedLoading=false;window.readerOpeningLinked=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
+async function loadLinked(i){const it=D.imgs[i];if(!it)return;job++;clearView();st.cur=i;linkedCaptureBaseline=null;const r=it.record;
+ // A previously untouched record is bound to the exact ordered image bytes before OCR starts.
+ if(!r.source)r.source=await linkedSession.sourceKey(linkedApi,D,it.card,hash);
+ const blob=it.blob||await linkedApi.readReaderImage(D.id,D.revision,it.card.id,it.filename);it.blob=blob;if(!it.url)it.url=URL.createObjectURL(blob);
+ const b=blob.slice(0,blob.size,blob.type);b.deck=true;b.name=it.filename;b.readerScope=linkedSession.scopeKey(D.id,r,it.pos);await keepLinked();if(linkedSaveError)throw linkedSaveError;await load(b);if($('work').hidden)throw Error('Image could not be decoded.');if(res)captureLinked();
+}
+async function goLinked(i,first){if(!D?.linked||busy||linkedLoading||i<0||i>=D.imgs.length||(!first&&i===st.cur&&res))return;linkedLoading=true;try{await preserveLinked();await loadLinked(i);}catch(e){say('Could not open image: '+e.message);if(/Deck changed/.test(e.message))linkedQueued=true;}finally{linkedLoading=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
+function queueLinkedRefresh(){if(!D?.linked)return;linkedQueued=true;drainLinked();}
+function drainLinked(){if(linkedQueued&&D?.linked&&!busy&&!linkedLoading&&!document.hidden){linkedQueued=false;void refreshLinked();}}
+async function refreshLinked(force=false){if(!D?.linked||busy||linkedLoading){if(D?.linked)linkedQueued=true;return;}linkedLoading=true;try{
+ await preserveLinked();const selection=selectionLinked(),deck=await linkedApi.readReaderDeck(D.id);if(!force&&deck.revision===D.revision)return;
+ const verified=await verifyLinked(deck,st.records),{records,archived}=linkedSession.reconcileRecords(deck,st.records,verified),whole=st.whole,oldArchive=st.archived;
+ setupLinked(deck,records,[...oldArchive,...archived],selection,whole);const it=D.imgs[st.cur];
+ if(it&&(it.card.id!==selection.cardId||it.pos!==selection.pos||it.record.source!==selection.source||!it.blob||$('work').hidden))await loadLinked(st.cur);
+ else {if(it&&res)captureLinked();await keepLinked();}if(archived.length)say('Deck changed. Superseded drafts were retained separately.');
+ }catch(e){console.error(e);say('Deck refresh stopped: '+e.message,true);if(/Editable deck no longer available/.test(e.message)){// keep saved drafts, remove unavailable live view
+   closeDeck(false);linkedUrlClear();say('This Anki deck is no longer available. Your Reader drafts were retained.',true);
+ }}finally{linkedLoading=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
+async function saveLinked(currentOnly=false,openAfter=false){if(!D?.linked||busy||linkedLoading)return false;busy=true;say('');let count=0,navigated=false;
+ if(openAfter){$('dkx').textContent='Exporting…';if(D.imgs.length)controls();else $('dkx').disabled=true;}
+ try{
+ await preserveLinked();const current=selectionLinked(),ids=currentOnly?[current.cardId]:st.records.map(r=>r.cardId);
+ for(const id of ids){let record=st.records.find(x=>x.cardId===id);if(!record||linkedSession.pendingText(record)===null)continue;
+  for(let attempt=0;attempt<3;attempt++){
+   const latest=await linkedApi.readReaderDeck(D.id),card=latest.cards.find(c=>c.id===id);if(!card)throw Error('Card was deleted or has no eligible PNG. Draft retained.');
+   const source=await linkedSession.sourceKey(linkedApi,latest,card,hash);if(source!==record.source)throw Error('Source image changed. Draft retained; refresh the deck.');
+   const result=linkedSession.reconcileTarget(record,card);
+   if(result.archived)st.archived.push(result.archived);
+   // Keep the same record/state references used by the current UI.
+   const states=record.states;for(let i=0;i<states.length;i++){for(const k of Object.keys(states[i]))delete states[i][k];Object.assign(states[i],result.record.states[i]);}Object.assign(record,result.record,{states});
+   if(!result.record.resolution){delete record.resolution;delete record.resolutionBack;}
+   for(const it of D.imgs.filter(x=>x.card.id===id)){it.card=card;it.deckText=it.pos===0?(linkedSession.transcriptionText(card)??''):'';}
+   if(result.winner==='anki'){if(D.imgs[st.cur]?.card.id===id&&res)captureLinked();await keepLinked();if(linkedSaveError)throw linkedSaveError;break;}
+   linkedSession.assertTarget(record,card);if(record.resolution&&record.resolutionBack!==(linkedSession.firstTpKey(card)??JSON.stringify(card.backTokens)))throw Error('Card back changed again; review before saving.');
+   const value=linkedSession.pendingText(record);if(value===null)break;
+   try{await linkedApi.saveReaderTranscription({deckId:D.id,revision:latest.revision,cardId:id,text:value,resolution:record.resolution||null,editedAt:record.editedAt||null});}
+   catch(e){if(attempt<2&&/Deck changed|newer Anki transcription/.test(e.message))continue;throw e;}
+   const after=await linkedApi.readReaderDeck(D.id),updated=after.cards.find(c=>c.id===id);
+   if(!updated||linkedSession.transcriptionText(updated)!==value)throw Error('Card changed immediately after saving. Refresh before continuing.');
+   record.committed=value;record.target=linkedSession.targetKey(updated);record.ankiEditedAt=linkedSession.transcriptionClock(updated);delete record.resolution;delete record.resolutionBack;count++;await keepLinked();if(linkedSaveError)throw linkedSaveError;break;
+  }
+ }
+ const message=count?`${count} ${count===1?'card':'cards'} exported to Anki.`:'No new completed card transcriptions to export.';
+ tsay(message);
+ if(openAfter){
+  // Preserve all drafts, including incomplete ones. Do not navigate if saving fails.
+  await preserveLinked();
+  const destination=linkedApi.builderDeckUrl(D.id,D.imgs[st.cur]?.card.id);
+  $('dkx').textContent='Opening Anki deck…';
+  // The beforeunload guard must see a finished save, not an in-progress export.
+  busy=false;location.assign(destination);navigated=true;
+ }
+ return true;
+ }catch(e){console.error(e);say((count?`${count} cards saved. `:'')+'Export stopped: '+e.message);return false;}finally{busy=false;if(D?.linked){$('dkx').textContent='Export to Anki deck';$('dkx').disabled=false;if(D.imgs.length)render();}
+  // On navigation, the destination loads the latest deck. If the Reader is restored
+  // from history, its existing pageshow/focus listener refreshes it normally.
+  if(!navigated){linkedQueued=false;await refreshLinked();}
+ }}
+async function openAnki(){if(!D?.linked||busy||linkedLoading)return;try{await preserveLinked();location.assign(linkedApi.builderDeckUrl(D.id,D.imgs[st.cur]?.card.id));}catch(e){say('Draft could not be saved: '+e.message);}}
+async function resolveLinked(){if(D?.linked&&!busy&&!linkedLoading)await refreshLinked(true);}
+
+$('linkedEmptyClose').onclick=async()=>{if(busy||linkedLoading)return;try{await preserveLinked();closeDeck(false);}catch(e){say('Draft could not be saved: '+e.message);}};
+$('linkedResumePrevious').onclick=async()=>{if(busy||linkedLoading)return;linkedUrlClear();await imgStore('readwrite',s=>s.delete(LINKACTIVE));$('linkedResumePrevious').hidden=true;await resumeImage();};
+$('dka').onclick=openAnki;$('dkr').onclick=()=>refreshLinked(true);$('dkresolve').onclick=resolveLinked;$('linkedEmptyOpen').onclick=openAnki;$('linkedEmptyRefresh').onclick=()=>refreshLinked(true);
+addEventListener('focus',queueLinkedRefresh);addEventListener('pageshow',queueLinkedRefresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueLinkedRefresh();});
+
+// ---- moving between images ----
+function saveHist(){if(D&&res&&st.cur!=null&&cur)H.set(st.cur,{U,Z,cur,curSig});}
+async function go(i,first){if(D?.linked)return goLinked(i,first);if(!D||i<0||i>=D.imgs.length)return;if(!first&&i===st.cur&&res)return;saveHist();st.cur=i;keep();render();note('');
+  pendingHist=i;const it=D.imgs[i],b=it.blob.slice(0,it.blob.size,it.blob.type);b.deck=true;b.name=it.filename;await load(b);}
+function nextOpen(){if(!D)return -1;const n=D.imgs.length;for(let k=1;k<=n;k++){const j=(st.cur+k)%n;if(st.imgs[j].state==='open')return j;}return -1;}
+function complete(){return !!D&&st.imgs.every(s=>s.state!=='open');}
+function dirty(){if(!st.dirty){st.dirty=true;}keep();}
+function markDone(){const s=st.imgs[st.cur];if(!res)return false;const t=D.linked&&s.text!==null&&s.signature!==null&&s.signature===linkedContentSignature()?s.text:plain();if(D.linked&&!t.trim()){say('No transcription text to save.');return false;}if(D.linked){const r=D.imgs[st.cur].record;if(t!==s.text||(t!==s.doneText&&t!==r.committed&&!(s.editedAt>0)))linkedSession.noteTextEdit(r,s);}s.state='done';s.doneText=t;s.text=s.doneText;dirty();render();return true;}
+async function doneAndNext(){if(D?.linked){if(busy||linkedLoading||!res)return;if(complete()){await saveLinked(false,true);return;}if(st.imgs[st.cur].state==='open'&&!markDone())return;if(!await saveLinked(!complete()))return;const j=nextOpen();if(j>=0)await go(j);return;}if(complete()){exportDeck();return;}const s=st.imgs[st.cur];if(s.state==='open')markDone();const j=nextOpen();if(j<0){render();return;}await go(j);}
+
+// after every reading or change of the open image: its flags, its text, and done going back to open if it changed
+function captureLinked(){if(!D||!res||$('work').hidden||!st.imgs[st.cur]||linkedApplying)return;const i=st.cur,s=st.imgs[i];
+  if(pendingHist===i){pendingHist=null;const h=H.get(i);if(h&&h.curSig===fullSig()){U=h.U;Z=h.Z;cur=h.cur;curSig=h.curSig;btns();}}
+  if(D.linked){const r=D.imgs[i].record;
+   if(Object.hasOwn(s,'incoming')){
+    const source=s.incoming;
+    if(plain()!==source){
+     // A copy of the complete old OCR workspace remains locally recoverable.
+     if(typeof record==='function'&&imgId)st.archived.push({cardId:r.cardId,source:r.source,pos:D.imgs[i].pos,reason:'superseded-transcription',page:record()});
+     linkedApplying=true;try{linkedApplySource(source,linkedSession.alignTokens);}finally{linkedApplying=false;}
+    }
+    delete s.incoming;s.signature=linkedContentSignature();linkedCaptureBaseline=s.signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;s.text=source;
+    keep();render();return;
+   }
+   if(linkedCaptureBaseline===null&&s.signature&&s.editedAt>0&&s.text!==null&&s.signature!==linkedContentSignature()&&s.text!==plain()){
+    s.incoming=s.text;captureLinked();return;
+   }
+   const signature=linkedContentSignature(),t=plain(),was=s.text;
+   // Initial recognition/restoration does not outrank a saved Anki edit.
+   // Only a subsequent actual change of token contents advances the clock.
+   const changed=linkedCaptureBaseline!==null&&signature!==linkedCaptureBaseline;
+   linkedCaptureBaseline=signature;s.signature=signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;
+   if(changed){linkedSession.noteTextEdit(r,s);s.text=t;flush();if(s.state==='done'&&t!==s.doneText){s.state='open';st.dirty=true;}if(was!==t)st.dirty=true;}
+   else if(was===null)s.text=t;
+   keep();render();return;
+  }
+  const t=plain(),was=s.text;s.read=true;s.flags=all().filter(a=>a.t.q).length;s.text=t;
+  if(was!==null&&was!==t)st.dirty=true;
+  if(s.state==='done'&&t!==s.doneText){s.state='open';st.dirty=true;}
+  keep();render();}
+addEventListener('reader-text',captureLinked);
+
+// ---- what is shown ----
+function badge(s,it){if(s.state==='ignored')return['⊘ ignored','ignored'];if(s.state==='done')return['✓ done','done'];if(!s.read)return[it.deckText?'in deck':'not read','unread'];return[`${s.flags} to check`,'open'];}
+function render(){if(!D||!D.imgs.length)return;const box=$('dkstrip');box.replaceChildren();
+  for(const it of D.items){if(it.kind==='head'){const h=document.createElement('span');h.className='dkh';h.textContent=it.text;h.title=it.text;box.append(h);continue;}
+    const i=D.linked?D.items.indexOf(it):D.imgs.indexOf(it),s=st.imgs[i],[txt,cls]=badge(s,it),b=document.createElement('button');b.type='button';b.className='dkt '+s.state+(i===st.cur?' cur':'');b.setAttribute('role','listitem');
+    b.title=`${it.label}: ${txt}`;b.setAttribute('aria-label',`Image ${i+1}, ${it.label}: ${txt}`);if(i===st.cur)b.setAttribute('aria-current','true');
+    const im=it.url?new Image():document.createElement('span');if(it.url){im.src=it.url;im.alt='';}else{im.textContent=String(it.idx+1)+(it.record.states.length>1?'.'+(it.pos+1):'');im.className='dkb';}const l=document.createElement('span');l.className='dkb '+cls;l.textContent=txt;b.append(im,l);b.onclick=()=>go(i);box.append(b);}
+  const S=st.imgs,done=S.filter(s=>s.state==='done').length,ign=S.filter(s=>s.state==='ignored').length,chk=S.reduce((n,s)=>n+(s.state==='open'&&s.read?s.flags||0:0),0),unread=S.filter(s=>s.state==='open'&&!s.read).length;
+  $('dkprog').textContent=D.linked?`${D.cards.length} of ${D.totalCards} cards · ${done} of ${S.length} images done · ${ign} ignored`+(chk?` · ${chk} to check`:'')+(unread?` · ${unread} not read`:''):complete()?`All ${S.length} images done or ignored · export the deck to save`:`${done} of ${S.length} done · ${ign} ignored · ${chk} ${chk===1?'word':'words'} to check`+(unread?` · ${unread} not read yet`:'');
+  $('dkdirty').hidden=D.linked?!st.records.some(r=>r.states.some(s=>s.state==='open'&&s.read)||r.states.some(s=>s.state==='done')&&r.states.filter(s=>s.state==='done').map(s=>s.doneText).join('\n\n')!==r.committed):!st.dirty;$('dkx').classList.toggle('pri',complete());$('dkfirst').checked=S[0].state!=='ignored';
+  if(st.whole)showWhole();controls();}
+function controls(){if(!D||!D.imgs.length)return;const s=st.imgs[st.cur],it=D.imgs[st.cur],ready=!!res&&!$('work').hidden,fl=ready?all().filter(a=>a.t.q).length:0;
+  $('dkig').textContent=s.state==='ignored'?'Use this image':'Ignore image';$('dkdn').textContent=s.state==='done'?'Mark as not done':'Mark image done';$('dkdn').hidden=s.state==='ignored';
+  $('dknw').hidden=!ready||!fl;
+  const g=$('dkgo');g.hidden=!ready||(s.state==='open'&&fl>0&&!complete());g.textContent=D.linked?(s.state==='open'?'Mark done & next image':complete()?'Export to Anki deck':'Next image'):complete()?'All done · Download deck ZIP':s.state==='open'?'Mark done & next image':'Next image';
+  if(D.linked){$('dkx').disabled=busy||linkedLoading;$('dka').disabled=busy||linkedLoading;$('dkr').disabled=busy||linkedLoading;$('dkresolve').hidden=!linkedSession.hasAmbiguousTarget(it.card);$('dkresolve').disabled=busy||linkedLoading;$('dkdn').disabled=!ready||busy||linkedLoading;$('dkig').disabled=busy||linkedLoading;g.disabled=busy||linkedLoading;}
+  if(s.state==='ignored')note('This image is ignored: it won’t be saved into the deck or put in the transcript.');
+  else if(!it.canSave)note('This card has no editable blocks in the deck, so its reading can’t be saved into it.');
+  else if(D.linked&&linkedSession.hasAmbiguousTarget(it.card)&&!it.record.resolution)note('The transcription block cannot be identified safely. Your draft is retained; review the block before exporting.');
+  else if(it.deckText&&!isPlaceholder(it.deckText)&&s.state!=='done')note(`This card already has a transcription in the deck: “${it.deckText.length>140?it.deckText.slice(0,140)+'…':it.deckText}”. It stays as it is unless you mark this image done.`);
+  else note('');}
+
+// ---- the controls ----
+$('dkp').onclick=()=>D&&go(st.cur-1);$('dkf').onclick=()=>D&&go(st.cur+1);
+$('dkgo').onclick=()=>doneAndNext();$('dknw').onclick=()=>next();
+$('dkdn').onclick=()=>{if(!D||!res||D.linked&&(busy||linkedLoading))return;const s=st.imgs[st.cur];if(s.state==='done'){s.state='open';dirty();render();}else markDone();};
+$('dkig').onclick=()=>{if(!D||D.linked&&(busy||linkedLoading))return;const s=st.imgs[st.cur];s.state=s.state==='ignored'?'open':'ignored';dirty();render();};
+$('dkfirst').onchange=e=>{if(!D||D.linked&&(busy||linkedLoading))return;const s=st.imgs[0];s.state=e.target.checked?(s.state==='ignored'?'open':s.state):'ignored';dirty();render();if(!e.target.checked&&st.cur===0){const j=nextOpen();if(j>=0)go(j);}else if(e.target.checked&&st.cur!==0)go(0);};
+$('dkc').onclick=async()=>{if(busy||linkedLoading||!lose())return;if(D?.linked)try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(false);};
+$('dkx').onclick=()=>D?.linked?saveLinked(false,true):exportDeck();
+addEventListener('keydown',e=>{if(!D||!D.imgs.length||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.key==='['){e.preventDefault();go(st.cur-1);}else if(e.key===']'){e.preventDefault();go(st.cur+1);}});
+
+// ---- the whole-deck transcript: page headers in quotes, then each image's text, in deck order ----
+function transcript(){const out=[];let missing=0;for(const it of D.items){if(it.kind==='head'){out.push('"'+it.text.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"');continue;}
+  const s=st.imgs[D.imgs.indexOf(it)];if(s.state==='ignored')continue;const t=s.text!=null?s.text:(it.deckText||'');if(!t.trim()){missing++;continue;}out.push(t);}return {text:out.join('\n\n'),missing};}
+function tsay(t){$('cpm').textContent=t;}
+// ticked: the text box shows the whole deck, so Copy text and Download .txt copy the whole transcript
+function showWhole(){if(!D||!st.whole)return;const r=transcript();$('out').value=r.text;$('tts').href='./text-to-sitelen.html?text='+encodeURIComponent(r.text);tsay(r.missing?`${r.missing} ${r.missing===1?'image':'images'} not read yet, left out of the transcript.`:'');}
+$('dkw').onchange=e=>{if(!D)return;st.whole=e.target.checked;keep();if(st.whole)showWhole();else{tsay('');if(res)text();else $('out').value='';}};
+{const cp0=$('cp').onclick;$('cp').onclick=async e=>{await cp0(e);if(!D||!st.whole)return;const r=transcript(),n=st.imgs.reduce((k,s)=>k+(s.state==='open'&&s.read?s.flags||0:0),0);tsay('Copied the whole deck transcript'+(n?`, with ${n} signs still unchecked`:'')+(r.missing?`; ${r.missing} ${r.missing===1?'image':'images'} not read yet, left out.`:'.'));};}
+function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
+
+// ---- export: only the first toki pona block on the back of each image marked done; everything else as imported ----
+async function exportDeck(){if(!D||busy)return;busy=true;say('');
+  try{const m=await mods(),P=D.prepared,done=[],bad=[];
+    D.imgs.forEach((it,i)=>{const s=st.imgs[i];if(s.state!=='done')return;const t=s.doneText??s.text??'';
+      if(!it.canSave)bad.push(`image ${i+1} has no editable blocks in the deck`);else if(!t.trim())bad.push(`image ${i+1} has no text`);else if(t.length>m.ed.TP_SOURCE_LIMIT)bad.push(`image ${i+1} is ${t.length} characters long; a deck block holds at most ${m.ed.TP_SOURCE_LIMIT}`);else done.push({it,t});});
+    if(bad.length){say('The deck wasn’t exported: '+bad.join('; ')+'.');return;}
+    const open=st.imgs.filter(s=>s.state==='open'&&s.read).length;
+    if(open&&!confirm(`${open} ${open===1?'image isn’t':'images aren’t'} marked done, so ${open===1?'its reading':'their readings'} won’t be saved into the deck. Export anyway?`))return;
+    const cards=P.cards.slice(),edited=new Set();
+    for(const {it,t} of done){const c=cards[it.idx],updated=m.tr.patchPortableReaderTranscription(c,t);
+      if(JSON.stringify(updated.backTokens)===JSON.stringify(c.backTokens)&&JSON.stringify(updated.tpEditor)===JSON.stringify(c.tpEditor))continue;
+      cards[it.idx]={...c,backTokens:updated.backTokens,back:m.sd.tokenText(updated.backTokens),tpEditor:updated.tpEditor};edited.add(it.idx);}
+
+    const out=new Uint8Array(await (await m.ix.buildStoredStudyZip({deck:{...P,cards},assets:P.assets,manifest:D.manifest})).blob.arrayBuffer());
+    // last check before anything is downloaded: only those cards' back columns differ, every other byte is as imported
+    const A=await entries(m,D.bytes),B=await entries(m,out),why=[];
+    const ta=dec(A.get('cards.tsv')),tb=dec(B.get('cards.tsv'));
+    if(ta.split('\n').slice(0,3).join('\n')!==tb.split('\n').slice(0,3).join('\n'))why.push('the header lines');
+    const RA=m.fd.parseTsv(ta),RB=m.fd.parseTsv(tb),allowed=new Set(['Back','BackLayout','BackImages','BackAudio','CardEditor']);
+    if(RA.rows.length!==RB.rows.length||RA.headers.join('\t')!==RB.headers.join('\t'))why.push('the rows or columns');
+    else RA.rows.forEach((r,k)=>{const q=RB.rows[k];r.forEach((v,j)=>{if(v!==q[j]&&!(edited.has(k)&&allowed.has(RA.headers[j])))why.push(`card ${k+1} ${RA.headers[j]}`);});});
+    for(const [n,b] of B)if(n!=='cards.tsv'&&!(A.has(n)&&same(A.get(n),b)))why.push(n);
+    if(why.length){say('Export stopped, because it would have changed more than the transcriptions: '+why.slice(0,5).join(', ')+'. Nothing was saved.');return;}
+    download(new Blob([out],{type:'application/zip'}),D.fileName);
+    st.dirty=false;keep(true);render();tsay(`Deck exported: ${edited.size} ${edited.size===1?'card':'cards'} updated.`);
+  }catch(e){console.error(e);say('The deck couldn’t be exported: '+(e&&e.message||e));}
+  finally{busy=false;}}
+
+// editing gets the whole screen: if anything above the panels changes height, the panels stay where they are on screen
+{const cols=document.querySelector('#work .cols');let top=null;const at=()=>cols.getBoundingClientRect().top;
+  const ro=new ResizeObserver(()=>{if(!D){top=null;return;}const t=at();if(top!==null&&top<=40&&Math.abs(t-top)>.5)scrollBy(0,t-top);top=at();});
+  for(let n=cols.previousElementSibling;n;n=n.previousElementSibling)ro.observe(n);
+  addEventListener('scroll',()=>{if(D)top=at();},{passive:true});}
+</script>
 <script
   data-goatcounter="https://nanpalinjan.goatcounter.com/count"
   async

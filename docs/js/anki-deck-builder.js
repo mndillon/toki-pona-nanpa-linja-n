@@ -1,10 +1,10 @@
 import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
 import {renderCardText} from './anki-card-text-view.js?v=97';
-import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=106';
-import {APPLICATION_URL} from './anki-provenance.js?v=106';
-import {validateBlockMetadata} from './anki-card-blocks.js?v=106';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=106';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=114';
+import {APPLICATION_URL} from './anki-provenance.js?v=114';
+import {validateCardEditor as validateLibraryBackupEditor,TP_DEFAULTS,validateTpSettings,assertTpGeneration,assertRenderSource,assertTpBlockSource,TP_BLOCK_SOURCE_LIMIT} from './anki-card-editor-data.js?v=114';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=114';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -22,8 +22,8 @@ import {
 } from "./simple-zip.js";
 
 import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=95';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=106';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=106';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=114';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=114';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -71,19 +71,12 @@ export async function migrateLegacyProject(){return false;} // development-only 
 // Backup restoration validates the exact same source-project and attachment
 // constraints as legacy JSON restore, without generating or committing cards.
 export async function validateLibraryBackupProject(raw,newProjectId=null,deckName=null){await builderReady;const p=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(p);if(deckName!==null&&p.deck.name!==deckName)throw Error('Backup source project and deck name differ.');if(newProjectId!==null)p.projectId=newProjectId;return assertProjectSize(p);}
-export function validateLibraryBackupEditor(value,layouts){
-  assertRecord(value,new Set(['front','back']),'Card editor metadata');const out={};
-  for(const side of ['front','back']){const e=value[side];if(e&&Object.hasOwn(e,'blocks')){out[side]=validateBlockMetadata(e,layouts[side],{record:assertRecord,source:assertRenderSource,settings:validateTpSettings,generation:assertTpGeneration,bool:assertBoolean});continue;}assertRecord(e,new Set(['source','settings','showLatin','latinIndex','generated']),'Card editor side');assertRenderSource(e.source);assertBoolean(e.showLatin,'Show Latin');const settings=validateTpSettings(e.settings),tokens=layouts[side];
-    if(!Number.isInteger(e.latinIndex)||e.latinIndex< -1||e.latinIndex>=tokens.length||e.latinIndex>=0&&tokens[e.latinIndex]?.kind!=='text')throw Error('Invalid Latin text position.');
-    if(!Array.isArray(e.generated)||e.generated.length>512)throw Error('Invalid generated attachment metadata.');const indices=new Set(),generated=[];
-    for(const g of e.generated){assertRecord(g,new Set(['index','filename','source','settings']),'Generated attachment metadata');assertTpGeneration({source:g.source,settings:g.settings});const t=tokens[g.index];if(!Number.isInteger(g.index)||g.index<0||indices.has(g.index)||!t||!['image','sound'].includes(t.kind)||t.filename!==g.filename)throw Error('Invalid generated attachment position.');indices.add(g.index);generated.push({index:g.index,filename:g.filename,source:g.source,settings:validateTpSettings(g.settings)});}
-    out[side]={source:e.source,settings,showLatin:e.showLatin,latinIndex:e.latinIndex,generated};
-  }return out;
-}
+export {validateCardEditor as validateLibraryBackupEditor} from './anki-card-editor-data.js?v=114';
+
 export async function exportLibraryProject(id,format){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot)throw Error('This deck has no editable source project.');downloadBlob(new Blob([deck.projectSnapshot],{type:'application/json'}),`${deck.name.replace(/[^A-Za-z0-9_-]+/g,'-')}-project.json`);}
 
 // Bounds apply to untrusted project data, not the shared renderer's general API.
-const PROJECT_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, notes: 2000, text: 8192, source: 512, identifier: 160, csvColumns: 64, featureIds: 128});
+const PROJECT_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, notes: 2000, text: 8192, source: TP_BLOCK_SOURCE_LIMIT, identifier: 160, csvColumns: 64, featureIds: 128});
 const ATTACHMENT_LIMITS = Object.freeze({rawBytes:32*1024*1024, jsonBytes:48*1024*1024, perSide:8});
 const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|wav|mp3|mp4|m4a)$/;
 const ATTACHMENT_MARKER='anki-builder-media-project-v1';
@@ -156,11 +149,7 @@ function assertCardText(value, label) {
   if (ANKI_DIRECTIVE.test(text)) throw new Error(`${label}: raw Anki audio, command or LaTeX markup is not supported. Use plain text and the media attachment controls.`);
   return text;
 }
-function assertRenderSource(value) {
-  const source=assertString(value,'Sitelen/numeric source',PROJECT_LIMITS.source);
-  if (IMAGE_DIRECTIVE.test(source)) throw new Error('Image-loading instructions (img) are not supported in Anki note sources.');
-  return source;
-}
+
 function assertBoolean(value,label) { if(typeof value !== 'boolean')throw new Error(`${label} must be true or false.`); }
 function assertNoteShape(note) {
   assertRecord(note,NOTE_KEYS,'Note');
@@ -1235,23 +1224,7 @@ async function addEditorAttachments(side,files,expectedKind=null,replacing=null,
 // Generated from the canonical renderer WORD_TO_UCSUR_CP map (not a tier list).
 const TP_PICKER_WORDS=Object.freeze(["a", "akesi", "ala", "alasa", "ale", "ali", "anpa", "ante", "anu", "apeja", "awen", "e", "en", "epiku", "esun", "ijo", "ike", "ilo", "insa", "jaki", "jan", "jasima", "jelo", "jo", "kala", "kalama", "kama", "kasi", "ken", "kepeken", "kijetesantakalu", "kili", "kin", "kipisi", "kiwen", "ko", "kokosila", "kon", "ku", "kule", "kulupu", "kute", "la", "lanpan", "lape", "laso", "lawa", "leko", "len", "lete", "li", "lili", "linja", "linluwi", "lipu", "loje", "lon", "luka", "lukin", "lupa", "ma", "majuna", "mama", "mani", "meli", "meso", "mi", "mije", "misikeke", "moku", "moli", "monsi", "monsuta", "mu", "mun", "musi", "mute", "n", "namako", "nanpa", "nasa", "nasin", "nena", "ni", "ni<", "ni>", "ni^", "nimi", "noka", "o", "oko", "olin", "ona", "open", "pakala", "pake", "pali", "palisa", "pan", "pana", "pi", "pilin", "pimeja", "pini", "pipi", "poka", "poki", "pona", "powe", "pu", "sama", "seli", "selo", "seme", "sewi", "sewi^", "sijelo", "sike", "sin", "sina", "sinpin", "sitelen", "soko", "sona", "soweli", "su", "suli", "suno", "supa", "suwi", "tan", "taso", "tawa", "te", "telo", "tenpo", "to", "toki", "tomo", "tonsi", "tu", "unpa", "uta", "utala", "walo", "wan", "waso", "wawa", "weka", "wile"]);
 const TP_PREF_KEY='tp_nln_anki_media_preferences_v1';
-const TP_DEFAULTS=Object.freeze({fontKey:'nasinNanpa',literalFont:'system-ui',fontPx:64,scale:2,foreground:'#000000',background:true,backgroundColor:'#ffffff',halo:false,haloColor:'#ffffff',haloWidth:0,align:'left',spacing:'default',abbreviated:true,spacers:true,nanpa:true,relaxed:true,parseHeads:false,unknownHighlight:true,nnp:false,teTo:false,silenceTeTo:false,soundUnknown:false,breakStops:false,hex:true,binary:true,audioSpeed:1,audioPace:'normal'});
-function validateTpSettings(v){
-  assertRecord(v,new Set(Object.keys(TP_DEFAULTS)),'Toki Pona rendering options');
-  v={...v,audioPace:Object.hasOwn(v,'audioPace')?v.audioPace:'legacy'};
-  for(const [k,d] of Object.entries(TP_DEFAULTS)){
-    const x=v[k];if(typeof x!==typeof d)throw Error('Invalid render option '+k);
-    if(typeof d==='boolean')continue;
-    if(typeof d==='number'){
-      const limits={fontPx:[24,120],scale:[1,2],haloWidth:[0,999],audioSpeed:[0.5,2]}[k];
-      if(!Number.isFinite(x)||x<limits[0]||x>limits[1]||(k!=='audioSpeed'&&!Number.isInteger(x)))throw Error('Invalid render option '+k);
-    }else if(/Color$|^foreground$/.test(k)){if(!/^#[a-f0-9]{6}$/i.test(x))throw Error('Invalid color');}
-    else if(k==='fontKey'){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(x))throw Error('Invalid font key');}
-    else if(!({literalFont:[...Object.keys(TP_LITERAL_FACES),TEXT_FONT_OPTION_SITELEN,TEXT_FONT_OPTION_NANPA_LINJA_N],audioPace:['fast','normal','slow','verySlow','legacy'],align:['left','center','right'],spacing:['default','compact','comfortable']}[k]||[]).includes(x))throw Error('Invalid render option '+k);
-  }
-  return v;
-}
-function assertTpGeneration(g){assertRecord(g,new Set(['source','settings']),'Generated attachment');assertRenderSource(g.source);if(!g.source.trim())throw Error('Empty generated media source');validateTpSettings(g.settings);}
+
 function tpPrefs(){try{const raw=localStorage.getItem(TP_PREF_KEY);if(!raw)return {...TP_DEFAULTS};return validateTpSettings({...TP_DEFAULTS,audioPace:'legacy',...JSON.parse(raw)});}catch{return {...TP_DEFAULTS};}}
 // Two permanently visible, independent side editors. Only advanced options collapse.
 const tpEl=(side,id)=>$(side.startsWith('library_')?side+'_'+id:side==='back'?'back_'+id:id);
@@ -1284,7 +1257,7 @@ function tpWriteOptions(opts,side=tpSession?.side||'front'){
   tpRefreshLiteralChoices(opts.fontKey,opts.literalFont,side);
   for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);if(typeof d==='boolean')e.checked=opts[k];else e.value=String(opts[k]);}tpRefreshAudioPace(side);
 }
-function tpInsert(text,side){const e=tpEl(side,'tpSource');const a=e.selectionStart,b=e.selectionEnd;const prefix=a>0&&!/\s$/.test(e.value.slice(0,a))?' ':'';const suffix=b<e.value.length&&!/^\s/.test(e.value.slice(b))?' ':'';if(e.value.length-(b-a)+prefix.length+text.length+suffix.length>512)return;e.setRangeText(prefix+text+suffix,a,b,'end');e.dispatchEvent(new Event('input'));e.focus();}
+function tpInsert(text,side){const e=tpEl(side,'tpSource');const a=e.selectionStart,b=e.selectionEnd;const prefix=a>0&&!/\s$/.test(e.value.slice(0,a))?' ':'';const suffix=b<e.value.length&&!/^\s/.test(e.value.slice(b))?' ':'';if(e.value.length-(b-a)+prefix.length+text.length+suffix.length>(e.maxLength>0?e.maxLength:TP_BLOCK_SOURCE_LIMIT))return;e.setRangeText(prefix+text+suffix,a,b,'end');e.dispatchEvent(new Event('input'));e.focus();}
 function tpFilterWords(side){const q=tpEl(side,'tpWordSearch').value.trim().toLowerCase(),list=tpEl(side,'tpWordList');list.replaceChildren();for(const w of TP_PICKER_WORDS.filter(w=>w.includes(q)))list.add(new Option(w,w));}
 function tpInitEditor(note){
   closeTpGenerator();
@@ -1440,17 +1413,17 @@ export function mountLibraryTpGenerator(host,side,{source='',settings=null,showL
   for(const label of panel.querySelectorAll('label[for]'))label.htmlFor=key+'_'+label.htmlFor;
   panel.setAttribute('aria-label',(side.startsWith('front')?'Front':'Back')+' Latin Toki Pona');
   host.append(panel);const e=id=>tpEl(key,id),input=e('tpSource'),status=e('tpStatus');
-  status.textContent='';input.value=typeof source==='string'?source.slice(0,512):'';e('tpShowLatin').checked=showLatin===true;e('tpCancelReplace').hidden=true;
+  status.textContent='';input.maxLength=TP_BLOCK_SOURCE_LIMIT;input.value=typeof source==='string'?source:'';e('tpShowLatin').checked=showLatin===true;e('tpCancelReplace').hidden=true;
   let opts;try{opts=settings?validateTpSettings(settings):tpPrefs();}catch{opts=tpPrefs();}
   tpWriteOptions(opts,key);tpFilterWords(key);for(const d of panel.querySelectorAll('details'))d.open=false;
-  const read=()=>({source:assertRenderSource(input.value),settings:tpReadOptions(key),showLatin:e('tpShowLatin').checked});
+  const read=()=>({source:assertTpBlockSource(input.value),settings:tpReadOptions(key),showLatin:e('tpShowLatin').checked});
   const changed=()=>{status.textContent='Source or options changed. Existing media is kept until you generate again.';};
   let busy=false;const generate=async kind=>{if(busy)return;busy=true;try{await onGenerate(kind,read(),status);}catch(err){status.textContent='Generation failed: '+err.message;}finally{busy=false;}};
   e('frontTpGenerate').onclick=()=>void generate('both');e('tpPreviewPng').onclick=()=>void generate('png');e('tpPreviewWav').onclick=()=>void generate('wav');
-  e('tpUseSideText').onclick=()=>{const text=copyText();if(text.length>512){status.textContent='Main text exceeds 512 characters; copy a shorter selection.';return;}input.value=text;changed();};
+  e('tpUseSideText').onclick=()=>{const text=copyText();if(text.length>TP_BLOCK_SOURCE_LIMIT){status.textContent='Main text exceeds the editable Toki Pona block limit.';return;}input.value=text;changed();};
   e('tpReset').onclick=()=>{tpWriteOptions({...TP_DEFAULTS},key);changed();};
   e('tpWordSearch').oninput=()=>tpFilterWords(key);e('tpInsertWord').onclick=()=>{if(e('tpWordList').value)tpInsert(e('tpWordList').value,key);};
-  for(const b of panel.querySelectorAll('[data-tp-fraction]'))b.onclick=()=>{if(input.value.length-(input.selectionEnd-input.selectionStart)>=512)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');changed();input.focus();};
+  for(const b of panel.querySelectorAll('[data-tp-fraction]'))b.onclick=()=>{if(input.value.length-(input.selectionEnd-input.selectionStart)+b.dataset.tpFraction.length>input.maxLength)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');changed();input.focus();};
   for(const b of panel.querySelectorAll('[data-tp-syntax]'))b.onclick=()=>tpInsert(b.dataset.tpSyntax,key);
   e('tpOpt_fontKey').onchange=()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,key);changed();};
   e('tpOpt_audioPace').onchange=()=>tpRefreshAudioPace(key);
@@ -1476,12 +1449,12 @@ function wireTpGenerator(){
     $(side+'TpGenerate').addEventListener('click',()=>void openTpGenerator(side));
     e('tpReset').addEventListener('click',()=>{tpWriteOptions({...TP_DEFAULTS},side);tpInvalidatePreview(side);});
     e('tpCancelReplace').addEventListener('click',()=>{const session=tpSessions[side];if(!session||editorAttachmentBusy)return;session.replacing=null;session.targets={};tpUpdateButtons(session);e('tpStatus').textContent='Replacement cancelled. Existing media unchanged.';});
-    e('tpUseSideText').addEventListener('click',()=>{const text=tpSideText(side);if(text.length>512){e('tpStatus').textContent='Main text exceeds 512 characters; copy a shorter selection.';return;}e('tpSource').value=text;tpInvalidatePreview(side);});
+    e('tpUseSideText').addEventListener('click',()=>{const text=tpSideText(side);if(text.length>TP_BLOCK_SOURCE_LIMIT){e('tpStatus').textContent=`Main text exceeds ${TP_BLOCK_SOURCE_LIMIT} characters; copy a shorter selection.`;return;}e('tpSource').value=text;tpInvalidatePreview(side);});
     e('tpWordSearch').addEventListener('input',()=>tpFilterWords(side));e('tpInsertWord').addEventListener('click',()=>{if(e('tpWordList').value)tpInsert(e('tpWordList').value,side);});
     e('tpOpt_fontKey').addEventListener('change',()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,side);tpInvalidatePreview(side);});
     e('tpOpt_audioPace').addEventListener('change',()=>tpRefreshAudioPace(side));
     e('tpRenderOptions').addEventListener('toggle',()=>{const session=tpSessions[side];if(e('tpRenderOptions').open&&session&&!session.ready&&!editorAttachmentBusy)void tpLoadFonts(session);});
-    for(const b of e('tpGenerator').querySelectorAll('[data-tp-fraction]'))b.addEventListener('click',()=>{const input=e('tpSource');if(input.value.length-(input.selectionEnd-input.selectionStart)>=512)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));input.focus();});
+    for(const b of e('tpGenerator').querySelectorAll('[data-tp-fraction]'))b.addEventListener('click',()=>{const input=e('tpSource');if(input.value.length-(input.selectionEnd-input.selectionStart)>=TP_BLOCK_SOURCE_LIMIT)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));input.focus();});
     for(const b of e('tpGenerator').querySelectorAll('[data-tp-syntax]'))b.addEventListener('click',()=>tpInsert(b.dataset.tpSyntax,side));
     for(const id of ['tpSource',...Object.keys(TP_DEFAULTS).map(k=>'tpOpt_'+k)])e(id).addEventListener('input',()=>tpInvalidatePreview(side));
     for(const [id,kind] of [['tpPreviewPng','png'],['tpPreviewWav','wav']])e(id).addEventListener('click',()=>void openTpGenerator(side,null,kind));
@@ -1759,7 +1732,7 @@ function assertSafeRendererAst(ast) {
 }
 function guardedRenderer(renderer) {
   const checkedParse=async opts=>{
-    const source=assertString(opts.input??'','Prepared renderer input',8192);
+    const source=assertString(opts.input??'','Prepared renderer input',TP_BLOCK_SOURCE_LIMIT);
     if(IMAGE_DIRECTIVE.test(source))throw new Error('Image-loading instructions are not supported in Anki note sources.');
     const parsed=await renderer.parseInput(opts);assertSafeRendererAst(parsed.ast);return parsed;
   };
@@ -2300,7 +2273,7 @@ async function generateExportZip(format = "zip") {
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=106');
+    studyModule=await import('./anki-study.js?v=114');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2359,7 +2332,7 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=106')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=114')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
       if(localLibrary){if(format==='library-new'){generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);const saved=await saveBuiltDeck(prepared);setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return saved;}throw Error('The previous note editor is retired. Edit cards in My decks.');}
@@ -2369,13 +2342,16 @@ async function generateExportZip(format = "zip") {
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=106');
+      const interchange=await import('./anki-interchange.js?v=114');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
-      const result=await interchange.buildStudyZip({project:state.project,cards:exportCards,media:exportMedia,attribution:audioAttribution(),manifest});
+      const prepared=await (await import('./anki-study-storage.js?v=114')).prepareBuiltDeck(state.project,exportCards,exportMedia,audioAttribution());
+      generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);
+      const typedExportCards=exportCards.map((c,i)=>({...c,frontTokens:prepared.cards[i].frontTokens,backTokens:prepared.cards[i].backTokens,tpEditor:prepared.cards[i].tpEditor}));
+      const result=await interchange.buildStudyZip({project:state.project,cards:typedExportCards,media:exportMedia,attribution:audioAttribution(),manifest});
       if(state.cancelRequested)throw Error('Export cancelled.');
       const name=(state.project.deck.name||'nanpa-linja-n').replace(/[^A-Za-z0-9_-]+/g,'-');
       downloadBlob(result.blob,`${name}-study-${timestampFile()}.zip`);
@@ -2391,7 +2367,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=106');
+      const interchange=await import('./anki-interchange.js?v=114');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2674,7 +2650,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=106')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=114')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {

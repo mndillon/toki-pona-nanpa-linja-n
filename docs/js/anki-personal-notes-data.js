@@ -1,5 +1,5 @@
 /* Private, data-only annotations. Not part of card tokens, identity or shared deck interchange. */
-import {validTokens,portableName} from './anki-study-data.js?v=106';
+import {validTokens,portableName} from './anki-study-data.js?v=114';
 import {validateMedia} from './anki-interchange-media.js?v=95';
 const MiB=1024*1024;
 export const MAX_NOTE_BLOCKS=32, MAX_NOTE_BYTES=32*MiB, MAX_DECK_NOTE_BYTES=64*MiB, MAX_NOTE_FILE=10*MiB;

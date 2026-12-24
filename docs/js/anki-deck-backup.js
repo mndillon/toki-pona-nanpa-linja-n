@@ -1,15 +1,15 @@
-import {validateCardPreferences} from './anki-card-preferences.js?v=106';
-import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=106';
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=106';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=106';
+import {validateCardPreferences} from './anki-card-preferences.js?v=114';
+import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=114';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=114';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=114';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=106';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=106';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=114';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=114';
 import {validateMedia} from './anki-interchange-media.js?v=95';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;
@@ -20,12 +20,13 @@ const str=(v,max,label,empty=true)=>{ck(typeof v==='string'&&v.length<=max&&(emp
 const id=v=>{ck(typeof v==='string'&&/^[a-f0-9]{64}$/.test(v),'invalid card ID');return v;};
 const integer=(v,min,max,label)=>{ck(Number.isSafeInteger(v)&&v>=min&&v<=max,'invalid '+label);return v;};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const cardKeys=['id','logicalId','siblingId','moduleId','type','label','front','back','frontTokens','backTokens','tags','sourceDeck','sourceNoteId','sourceCardId','packageDeck','packageTemplate','packageTemplateName','tpEditor','provenance','ankiIdentity','modifiedAt','legacyAnkiIdentity'];
+const cardKeys=['id','logicalId','siblingId','moduleId','type','label','front','back','frontTokens','backTokens','tags','sourceDeck','sourceNoteId','sourceCardId','packageDeck','packageTemplate','packageTemplateName','tpEditor','provenance','ankiIdentity','modifiedAt','legacyAnkiIdentity','readerTranscription','transcriptionEditedAt'];
 function validatedCard(c,validateEditor){
  obj(c,cardKeys,'card');const result={id:id(c.id),logicalId:str(c.logicalId,4096,'logical ID',false),siblingId:str(c.siblingId,4096,'sibling ID',false),type:str(c.type,256,'card type',false),label:str(c.label,256,'card label',false)};
  for(const [key,max] of [['moduleId',240],['tags',8192],['sourceDeck',240],['sourceNoteId',240],['sourceCardId',240],['packageDeck',240],['packageTemplate',256],['packageTemplateName',100]])if(Object.hasOwn(c,key))result[key]=str(c[key],max,key);
  if(Object.hasOwn(c,'legacyAnkiIdentity')){ck(c.legacyAnkiIdentity===true,'invalid legacy identity marker');result.legacyAnkiIdentity=true;}
  if(Object.hasOwn(c,'modifiedAt'))result.modifiedAt=integer(c.modifiedAt,0,Number.MAX_SAFE_INTEGER,'card modification timestamp');
+ if(Object.hasOwn(c,'transcriptionEditedAt'))result.transcriptionEditedAt=integer(c.transcriptionEditedAt,0,Number.MAX_SAFE_INTEGER,'transcription edit timestamp');
  if(Object.hasOwn(c,'ankiIdentity'))result.ankiIdentity=validateAnkiIdentity(c.ankiIdentity);
  if(Object.hasOwn(c,'provenance'))result.provenance=validateProvenance(c.provenance);
  const declarative=Object.hasOwn(c,'frontTokens')||Object.hasOwn(c,'backTokens');
@@ -36,6 +37,7 @@ function validatedCard(c,validateEditor){
   if(declarative){ck(raw===tokenText(t)||raw===tokensHtml(t),'inconsistent card text/layout');result[side+'Tokens']=t;}
   result[side]=raw;layouts[side]=t;
  }
+ if(Object.hasOwn(c,'readerTranscription')){obj(c.readerTranscription,['text'],'Reader transcription');const value=str(c.readerTranscription.text,256*1024,'Reader transcription text',false);validTokens([{kind:'text',text:value}]);result.readerTranscription={text:value};}
  if(Object.hasOwn(c,'tpEditor')){ck(declarative&&typeof validateEditor==='function','missing editor metadata validator');result.tpEditor=validateEditor(c.tpEditor,layouts);}
  return {card:result,refs:[...tokenMedia(layouts.front),...tokenMedia(layouts.back)]};
 }

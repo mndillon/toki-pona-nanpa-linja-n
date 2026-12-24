@@ -1,6 +1,6 @@
-import {compileAnkiTemplate} from './anki-template-import.js?v=106';
-import {extractTextMedia} from './anki-interchange-html.js?v=106';
-import {validTokens,tokensHtml,portableName} from './anki-study-data.js?v=106';
+import {compileAnkiTemplate} from './anki-template-import.js?v=114';
+import {extractTextMedia} from './anki-interchange-html.js?v=114';
+import {validTokens,tokensHtml,portableName} from './anki-study-data.js?v=114';
 /* Anki note identity is independent of internal scheduling identity. Imported
  * model recipes are data only. Only narrowly supported field substitutions
  * can be written back; no original executable template or CSS is emitted. */

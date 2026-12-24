@@ -1,17 +1,22 @@
-import {cardPreference,preferenceMap,isPaused,changeCardPreference,validateCardPreferences,noteMatches} from './anki-card-preferences.js?v=106';
-import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=106';
+import {patchReaderTranscription,stampTranscription,transcriptionClock} from './anki-reader-transcription.js?v=114';
+import {validateCardEditor} from './anki-card-editor-data.js?v=114';
+import {cardPreference,preferenceMap,isPaused,changeCardPreference,validateCardPreferences,noteMatches} from './anki-card-preferences.js?v=114';
+import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=114';
 import {assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=106';
-import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=106';
+import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=114';
+import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=114';
 /* Builder-only study repository. No third-party package or HTML import. */
-import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=106';
+import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=114';
 import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=95';
-import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=106';
+import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=114';
 import {newProgress,reviewCard,selectQueue,localDay,MODEL,moduleForCurriculumId,moduleForTags,normalizeNewOrder} from './anki-study-fsrs.js?v=5';
 export const DB_NAME='tp-nln-anki-study-v1';
 const CACHE_META=''; // Reserved key; portable filenames cannot be empty.
 const MAX_DECK_BYTES=128*1024*1024, MAX_CARDS=22000, MAX_MEDIA=16*1024*1024;
 let dbPromise;
+const changeChannel=(()=>{try{return typeof window!=='undefined'&&typeof BroadcastChannel==='function'?new BroadcastChannel('tp-nln-anki-deck-changes-v1'):null;}catch{return null;}})();
+export function subscribeDeckChanges(callback){if(!changeChannel)return ()=>{};const handler=()=>callback();changeChannel.addEventListener('message',handler);return ()=>changeChannel.removeEventListener('message',handler);}
+
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 function done(tx){return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Study database transaction aborted.'));tx.onerror=()=>reject(tx.error||Error('Study database transaction failed.'));});}
 export function openStudyDb(){
@@ -29,7 +34,7 @@ export function openStudyDb(){
     r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>{db.close();dbPromise=null;};resolve(db);};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Close other study tabs before opening the database.'));
   }).catch(e=>{dbPromise=null;throw e;});return dbPromise;
 }
-async function transaction(stores,mode,fn){const db=await openStudyDb(),tx=db.transaction(stores,mode),completion=done(tx);completion.catch(()=>{});try{const result=await fn(tx);await completion;return result;}catch(e){try{tx.abort();}catch{}await completion.catch(()=>{});throw e;}}
+async function transaction(stores,mode,fn){const db=await openStudyDb(),tx=db.transaction(stores,mode),completion=done(tx);completion.catch(()=>{});try{const result=await fn(tx);await completion;if(mode==='readwrite'&&stores.includes('decks')){try{changeChannel?.postMessage({kind:'deck-changed'});}catch{}}return result;}catch(e){try{tx.abort();}catch{}await completion.catch(()=>{});throw e;}}
 const store=(tx,k)=>tx.objectStore(k);
 export async function listDecks(){return transaction(['decks','media'],'readonly',async tx=>{const out=[];for(const {cards,projectSnapshot,cardPreferences,...meta} of await req(store(tx,'decks').getAll())){const cache=meta.bundle?.lazyMedia?await req(store(tx,'media').get([meta.id,CACHE_META])):null;out.push({...meta,...(cache?{cachedMediaBytes:cache.bytes,cachedMediaCount:cache.count}:{}),editableProject:typeof projectSnapshot==='string',cardCount:cards.length});}return out.sort((a,b)=>a.name.localeCompare(b.name));});}
 const text=(v,label,max)=>{if(typeof v!=='string'||!v.trim()||v.length>max)throw Error(`Invalid ${label}.`);return v;};
@@ -59,7 +64,7 @@ export async function prepareBuiltDeck(project,cards,media,attribution=''){
 // The worker's output is trusted code output, but check its declarative boundary again
 // before any transaction. Stored data is independently revalidated on rendering.
 function assertImportedDeck(prepared,deferred=false){
-  assertIdentityPairs(prepared?.cards||[]);for(const c of prepared?.cards||[]){if(c.provenance!==undefined)validateProvenance(c.provenance);if(c.ankiIdentity!==undefined)validateAnkiIdentity(c.ankiIdentity);if(c.modifiedAt!==undefined&&(!Number.isSafeInteger(c.modifiedAt)||c.modifiedAt<0))throw Error('Invalid card modification timestamp.');}
+  assertIdentityPairs(prepared?.cards||[]);for(const c of prepared?.cards||[]){if(c.tpEditor!==undefined)validateCardEditor(c.tpEditor,{front:validTokens(c.frontTokens),back:validTokens(c.backTokens)});if(c.provenance!==undefined)validateProvenance(c.provenance);if(c.ankiIdentity!==undefined)validateAnkiIdentity(c.ankiIdentity);if(c.modifiedAt!==undefined&&(!Number.isSafeInteger(c.modifiedAt)||c.modifiedAt<0))throw Error('Invalid card modification timestamp.');if(c.transcriptionEditedAt!==undefined&&(!Number.isSafeInteger(c.transcriptionEditedAt)||c.transcriptionEditedAt<0))throw Error('Invalid transcription edit timestamp.');}
   if(!prepared?.cards?.some(c=>c.frontTokens||c.backTokens))return;
   if(!Array.isArray(prepared.cards)||prepared.cards.length>MAX_CARDS||!Array.isArray(prepared.assets)||typeof prepared.name!=='string'||!prepared.name.trim()||prepared.name.length>240||/[\x00-\x1f\x7f]/.test(prepared.name)||!Number.isSafeInteger(prepared.byteSize)||prepared.byteSize>MAX_DECK_BYTES)throw Error('Invalid imported deck record.');
   const ids=new Set(),refs=new Set();for(const c of prepared.cards){if(!/^[a-f0-9]{64}$/.test(c.id)||ids.has(c.id)||typeof c.logicalId!=='string'||typeof c.siblingId!=='string')throw Error('Invalid imported card identity.');ids.add(c.id);for(const t of [validTokens(c.frontTokens),validTokens(c.backTokens)]){if(!contentful(t))throw Error('Empty imported card side.');for(const name of tokenMedia(t))refs.add(name);}}
@@ -128,7 +133,10 @@ async function commitPreparedDeck(prepared,target,bundle,review=null,retainLogic
     const priorById=new Map((old?.cards||[]).map(c=>[c.id,c.logicalId]));
     if(old&&priorByLogical.size!==old.cards.length)throw Error('Existing deck has duplicate logical identities.');
     const oldRows=new Map((old?.cards||[]).map(c=>[c.id,c]));
-    const cards=prepared.cards.map(c=>{const id=(retainLogicalIdentity?priorByLogical.get(c.logicalId):null)||c.id,prior=oldRows.get(id);const content=x=>JSON.stringify([x.frontTokens?tokensHtml(x.frontTokens):x.front,x.backTokens?tokensHtml(x.backTokens):x.back,x.tags||'']);const previousMod=prior?.modifiedAt??prior?.ankiIdentity?.mod??Math.floor((old?.updatedAt||now)/1000);let modifiedAt=c.modifiedAt??c.ankiIdentity?.mod??Math.floor(now/1000);if(prior)modifiedAt=content(prior)===content(c)?previousMod:Math.max(Math.floor(now/1000),previousMod+1,modifiedAt);return {...c,id,modifiedAt};});
+    const cards=prepared.cards.map(c=>{const id=(retainLogicalIdentity?priorByLogical.get(c.logicalId):null)||c.id,prior=oldRows.get(id);const content=x=>JSON.stringify([x.frontTokens?tokensHtml(x.frontTokens):x.front,x.backTokens?tokensHtml(x.backTokens):x.back,x.tags||'']);const previousMod=prior?.modifiedAt??prior?.ankiIdentity?.mod??Math.floor((old?.updatedAt||now)/1000);let modifiedAt=c.modifiedAt??c.ankiIdentity?.mod??Math.floor(now/1000);if(prior)modifiedAt=content(prior)===content(c)?previousMod:Math.max(Math.floor(now/1000),previousMod+1,modifiedAt);return stampTranscription(prior,{...c,id,modifiedAt},prepared.transcriptionEditTime??now);});
+    const syncBytes=c=>new TextEncoder().encode(JSON.stringify({readerTranscription:c.readerTranscription,transcriptionEditedAt:c.transcriptionEditedAt})).length;
+    const byteSize=prepared.byteSize+cards.reduce((n,c,i)=>n+(syncBytes(c)>syncBytes(prepared.cards[i])?syncBytes(c)-syncBytes(prepared.cards[i])+2:0),0);
+    if(byteSize>MAX_DECK_BYTES)throw Error('Deck exceeds storage budget.');
     const newIds=new Set(cards.map(c=>c.id));
     if(newIds.size!==cards.length||cards.some(c=>priorById.has(c.id)&&priorById.get(c.id)!==c.logicalId))throw Error('Card identity collision during deck update.');
     const previous=await req(progress.index('byDeck').getAll(id));const oldIds=new Set(old?.cards.map(c=>c.id)||[]);
@@ -140,7 +148,7 @@ async function commitPreparedDeck(prepared,target,bundle,review=null,retainLogic
     for(const key of await req(media.index('byDeck').getAllKeys(id))){const n=key[1];if(n!==CACHE_META&&hashes&&priorHashes&&Object.hasOwn(hashes,n)&&hashes[n]===priorHashes[n]){const a=await req(media.get(key));if(a?.sha256===hashes[n]&&a.blob instanceof Blob&&Number.isSafeInteger(a.decoded)&&prepared.byteSize+cachedBytes+a.blob.size<=MAX_DECK_BYTES&&cachedDecoded+a.decoded<=2*1024*1024*1024){cachedBytes+=a.blob.size;cachedDecoded+=a.decoded;cachedCount++;continue;}}media.delete(key);}
     for(const asset of prepared.assets)media.put({deckId:id,...asset});
     if(lazy)media.put({deckId:id,filename:CACHE_META,revision,definitionBytes:prepared.byteSize,bytes:cachedBytes,decoded:cachedDecoded,count:cachedCount});
-    decks.put({id,revision,name:prepared.name,projectId:prepared.projectId,description:prepared.description,attribution:prepared.attribution,model:MODEL,createdAt:old?.createdAt||now,updatedAt:now,byteSize:prepared.byteSize,orderSchema:1,cards,...(typeof prepared.projectSnapshot==='string'?{projectSnapshot:prepared.projectSnapshot}:{}),...(bundle?{bundle}:{}),...((old?.cardPreferences||prepared.cardPreferences)?{cardPreferences:(old?.cardPreferences||validateCardPreferences(prepared.cardPreferences)).filter(p=>p.cardId!==prepared.deletePersonalCardId)}:{})});
+    decks.put({id,revision,name:prepared.name,projectId:prepared.projectId,description:prepared.description,attribution:prepared.attribution,model:MODEL,createdAt:old?.createdAt||now,updatedAt:now,byteSize,orderSchema:1,cards,...(typeof prepared.projectSnapshot==='string'?{projectSnapshot:prepared.projectSnapshot}:{}),...(bundle?{bundle}:{}),...((old?.cardPreferences||prepared.cardPreferences)?{cardPreferences:(old?.cardPreferences||validateCardPreferences(prepared.cardPreferences)).filter(p=>p.cardId!==prepared.deletePersonalCardId)}:{})});
     if(review){for(const p of review.progress)progress.put({deckId:id,cardId:p.cardId,state:p.state});const history=store(tx,'history');for(const h of review.history)history.add({...h,deckId:id});}
     if(prepared.deletePersonalCardId)store(tx,'personalNotes').delete([id,prepared.deletePersonalCardId]);
     if(personal.length){const notes=store(tx,'personalNotes');const prior=await req(notes.index('byDeck').getAll(id));const incoming=new Set(personal.map(r=>r.cardId));const size=prior.filter(r=>!incoming.has(r.cardId)).reduce((n,r)=>n+noteBytes(r.blocks),0)+personal.reduce((n,r)=>n+noteBytes(r.blocks),0);if(size>MAX_DECK_NOTE_BYTES)throw Error('Personal notes exceed 64 MiB for this deck.');for(const r of personal)notes.put({deckId:id,...r,revision:crypto.randomUUID()});}
@@ -169,7 +177,7 @@ async function fetchCachedMedia(deck,name){assertBundleActive(deck.id);
   const key=JSON.stringify([deck.id,deck.revision,name]);if(inFlightMedia.has(key))return inFlightMedia.get(key);
   const task=mediaSlot(async()=>{
     const cached=await transaction(['media'],'readonly',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');return req(ms.get([deck.id,name]));});if(cached?.blob)return cached.blob;
-    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=106');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
+    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=114');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
     // The small cache accounting record lives in the existing media store.
     // Do not rewrite the entire multi-megabyte deck for each downloaded asset.
     return transaction(['media'],'readwrite',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');const existing=await req(ms.get([deck.id,name]));if(existing?.blob)return existing.blob;const total=meta.bytes+v.blob.size,decoded=meta.decoded+v.decoded;if(meta.definitionBytes+total>MAX_DECK_BYTES||decoded>2*1024*1024*1024)throw Error('Bundled media exceeds storage budget.');ms.put({deckId:deck.id,filename:name,blob:v.blob,decoded:v.decoded,...(v.sha256?{sha256:v.sha256}:{})});ms.put({...meta,bytes:total,decoded,count:meta.count+1});return v.blob;});
@@ -246,7 +254,7 @@ function synchronizeImportedNotes(previous,cards){
  }
  return cards;
 }
-export async function saveLibraryCards(target,cards,assets,{newPersonalBlocks=null,newPersonalLogicalId=null,deletePersonalCardId=null}={}){const {deck}=await readLibraryDeck(target.id);if(deck.bundle||deck.projectSnapshot||deck.revision!==target.revision)throw Error('Deck changed, is protected or belongs to the retired development editor.');cards=synchronizeImportedNotes(deck.cards,cards);const old=new Map(deck.cards.map(c=>[c.logicalId,c])),seen=new Set(),refs=new Set(),out=[];let byteSize=0,decoded=0;for(const c of cards){if(seen.has(c.logicalId))throw Error('Duplicate card.');seen.add(c.logicalId);const f=validTokens(c.frontTokens),b=validTokens(c.backTokens);if(!contentful(f)||!contentful(b))throw Error('Both sides need text or media.');const previous=old.get(c.logicalId);const id=previous?.id||await studyCardIdForLogicalId(c.logicalId);const row={...c,provenance:storedProvenance(c,deck),id,front:tokensHtml(f),back:tokensHtml(b),frontTokens:f,backTokens:b};out.push(row);byteSize+=new TextEncoder().encode(JSON.stringify(row)).length;for(const n of [...tokenMedia(f),...tokenMedia(b)])refs.add(n);}const map=new Map(assets.map(a=>[a.filename,a.blob])),retained=[];for(const filename of refs){const blob=map.get(filename);if(!(blob instanceof Blob))throw Error('Missing media '+filename);const v=await validateMedia(filename,new Uint8Array(await blob.arrayBuffer()));decoded+=v.decoded;byteSize+=v.blob.size;retained.push({filename,blob:v.blob});}if(byteSize>MAX_DECK_BYTES||decoded>DECODED_MEDIA_LIMIT)throw Error('Deck media budget exceeded.');return saveBuiltDeck({name:deck.name,projectId:deck.projectId,description:deck.description,attribution:deck.attribution,cards:out,assets:retained,byteSize,...(newPersonalBlocks?.length?{personalNotes:[{cardId:out.find(c=>c.logicalId===newPersonalLogicalId).id,blocks:newPersonalBlocks}]}:{}),deletePersonalCardId},target);}
+export async function saveLibraryCards(target,cards,assets,{newPersonalBlocks=null,newPersonalLogicalId=null,deletePersonalCardId=null}={}){const transcriptionEditTime=Date.now();const {deck}=await readLibraryDeck(target.id);if(deck.bundle||deck.projectSnapshot||deck.revision!==target.revision)throw Error('Deck changed, is protected or belongs to the retired development editor.');cards=synchronizeImportedNotes(deck.cards,cards);const old=new Map(deck.cards.map(c=>[c.logicalId,c])),seen=new Set(),refs=new Set(),out=[];let byteSize=0,decoded=0;for(const c of cards){if(seen.has(c.logicalId))throw Error('Duplicate card.');seen.add(c.logicalId);const f=validTokens(c.frontTokens),b=validTokens(c.backTokens);if(!contentful(f)||!contentful(b))throw Error('Both sides need text or media.');const previous=old.get(c.logicalId);const id=previous?.id||await studyCardIdForLogicalId(c.logicalId);const row={...c,provenance:storedProvenance(c,deck),id,front:tokensHtml(f),back:tokensHtml(b),frontTokens:f,backTokens:b,...(c.tpEditor!==undefined?{tpEditor:validateCardEditor(c.tpEditor,{front:f,back:b})}:{})};out.push(row);byteSize+=new TextEncoder().encode(JSON.stringify(row)).length;for(const n of [...tokenMedia(f),...tokenMedia(b)])refs.add(n);}const map=new Map(assets.map(a=>[a.filename,a.blob])),retained=[];for(const filename of refs){const blob=map.get(filename);if(!(blob instanceof Blob))throw Error('Missing media '+filename);const v=await validateMedia(filename,new Uint8Array(await blob.arrayBuffer()));decoded+=v.decoded;byteSize+=v.blob.size;retained.push({filename,blob:v.blob});}if(byteSize>MAX_DECK_BYTES||decoded>DECODED_MEDIA_LIMIT)throw Error('Deck media budget exceeded.');return saveBuiltDeck({name:deck.name,projectId:deck.projectId,description:deck.description,attribution:deck.attribution,cards:out,assets:retained,byteSize,transcriptionEditTime,...(newPersonalBlocks?.length?{personalNotes:[{cardId:out.find(c=>c.logicalId===newPersonalLogicalId).id,blocks:newPersonalBlocks}]}:{}),deletePersonalCardId},target);}
 
 // Reordering changes only the deck record. Media and review stores are untouched.
 // A revision check prevents overwriting an edit made in another tab.
@@ -284,3 +292,61 @@ export async function personalCardPreview(deckId,cardId){assertBundleActive(deck
 export async function readCardPreference(deckId,cardId){assertBundleActive(deckId);return transaction(['decks'],'readonly',async tx=>{const d=await req(store(tx,'decks').get(deckId));if(!d?.cards.some(c=>c.id===cardId))throw Error('Card no longer exists.');return cardPreference(d.cardPreferences,cardId);});}
 export async function updateCardPreference(deckId,cardId,action){assertBundleActive(deckId);return transaction(['decks'],'readwrite',async tx=>{const ds=store(tx,'decks'),d=await req(ds.get(deckId));if(!d?.cards.some(c=>c.id===cardId))throw Error('Card no longer exists.');const {rows,preference}=changeCardPreference(d.cardPreferences,cardId,action,localDay());ds.put({...d,cardPreferences:rows});return preference;});}
 export async function personalNoteFilterIds(deckId,scope){assertBundleActive(deckId);return transaction(['personalNotes'],'readonly',async tx=>new Set((await req(store(tx,'personalNotes').index('byDeck').getAll(deckId))).filter(r=>noteMatches(r.blocks,scope)).map(r=>r.cardId)));}
+
+// Reader snapshot is deliberately metadata-only; load individual PNGs on demand.
+function assertReaderDeck(deck){if(!deck||deck.bundle||deck.projectSnapshot)throw Error('Editable deck no longer available.');}
+function readerPngs(card){return validTokens(card.frontTokens||parseGeneratedCardHtml(card.front)).filter(t=>t.kind==='image'&&/\.png$/i.test(t.filename));}
+export async function readReaderDeck(id){return transaction(['decks'],'readonly',async tx=>{const deck=await req(store(tx,'decks').get(id));assertReaderDeck(deck);const cards=deck.cards.flatMap((c,index)=>{const images=readerPngs(c);return images.length?[{id:c.id,index,images,backTokens:validTokens(c.backTokens||parseGeneratedCardHtml(c.back)),readerTranscription:c.readerTranscription||null,transcriptionEditedAt:transcriptionClock(c),tpEditor:c.tpEditor?{back:c.tpEditor.back}:null}]:[];});return {id:deck.id,name:deck.name,revision:deck.revision,totalCards:deck.cards.length,cards};});}
+export async function readReaderImage(id,revision,cardId,filename){return transaction(['decks','media'],'readonly',async tx=>{const deck=await req(store(tx,'decks').get(id));assertReaderDeck(deck);if(deck.revision!==revision)throw Error('Deck changed. Refresh Reader.');const card=deck.cards.find(c=>c.id===cardId);if(!card||!readerPngs(card).some(t=>t.filename===filename))throw Error('Image no longer available.');const row=await req(store(tx,'media').get([id,filename]));if(!(row?.blob instanceof Blob)||row.blob.type!=='image/png')throw Error('PNG media unavailable.');return row.blob;});}
+// Strict compare-and-swap: no stale draft can overwrite a changed image or
+// card. Reader may refresh and retry only after checking its source and target.
+export async function saveReaderTranscription({deckId,revision,cardId,text,resolution=null,editedAt=null}){
+ return transaction(['decks','media'],'readwrite',async tx=>{
+  const ds=store(tx,'decks'),deck=await req(ds.get(deckId));assertReaderDeck(deck);
+  if(deck.revision!==revision)throw Error('Deck changed. Refresh and verify the source image and transcription before retrying.');
+  const i=deck.cards.findIndex(c=>c.id===cardId);if(i<0||!readerPngs(deck.cards[i]).length)throw Error('Card or PNG no longer available.');
+  const previous=deck.cards[i],cards=deck.cards.slice();
+  if(editedAt!==null&&(!Number.isSafeInteger(editedAt)||editedAt<0||editedAt<transcriptionClock(previous)))throw Error('A newer Anki transcription is available. Refresh and retry.');
+  if(previous.ankiIdentity?.recipe?.cloze)throw Error('Cloze note transcriptions require a field-aware edit in the Builder.');
+  const patched=patchReaderTranscription({...previous,frontTokens:validTokens(previous.frontTokens||parseGeneratedCardHtml(previous.front)),backTokens:validTokens(previous.backTokens||parseGeneratedCardHtml(previous.back))},text,resolution);
+  cards[i]=patched;
+  synchronizeImportedNotes(deck.cards,cards);
+  const refs=c=>new Set(['front','back'].flatMap(side=>tokenMedia(validTokens(c[side+'Tokens']||parseGeneratedCardHtml(c[side])))));
+  const sameRefs=(a,b)=>a.size===b.size&&[...a].every(n=>b.has(n));
+  const patchedRefs=refs(patched),removed=[...refs(previous)].filter(n=>!patchedRefs.has(n));
+  const enc=new TextEncoder();let delta=0;
+  for(let j=0;j<cards.length;j++){
+   const old=deck.cards[j],c=cards[j];if(c===old)continue;
+   if(old.tpEditor!==undefined&&c.tpEditor===undefined)throw Error('This shared-note update would discard editor metadata. Edit it in the Builder instead.');
+   // The direct patch may remove first-block attachments. A shared-note
+   // rewrite must not introduce any additional reference changes.
+   if(!sameRefs(refs(c),j===i?patchedRefs:refs(old)))throw Error('This imported note edit would change media references outside the edited block. Edit it in the Builder instead.');
+   const f=validTokens(c.frontTokens||parseGeneratedCardHtml(c.front)),b=validTokens(c.backTokens||parseGeneratedCardHtml(c.back));
+   if(!contentful(f)||!contentful(b))throw Error('Both sides need content.');
+   if(j===i&&(JSON.stringify(f)!==JSON.stringify(patched.frontTokens)||JSON.stringify(b)!==JSON.stringify(patched.backTokens)))throw Error('Imported note cannot represent this transcription without changing its layout.');
+   // Refuse ambiguous composite note edits rather than diverging from Anki fields.
+   if(j===i&&old.ankiIdentity?.recipe&&!old.ankiIdentity.recipe.cloze&&JSON.stringify(old.ankiIdentity.fields)===JSON.stringify(c.ankiIdentity?.fields)&&tokensHtml(b)!==tokensHtml(validTokens(old.backTokens||parseGeneratedCardHtml(old.back))))throw Error('Imported note layout is ambiguous. Edit it in the Builder instead.');
+   const row={...c,frontTokens:f,backTokens:b,front:tokensHtml(f),back:tokensHtml(b),modifiedAt:Math.max(Math.floor(Date.now()/1000),(old.modifiedAt||old.ankiIdentity?.mod||0)+1)};
+   if(row.front.length>256*1024||row.back.length>256*1024)throw Error('Card exceeds the export text limit.');
+   if(row.tpEditor!==undefined)row.tpEditor=validateCardEditor(row.tpEditor,{front:f,back:b});
+   const stamped=stampTranscription(old,row,j===i?(editedAt??Date.now()):Date.now());
+   cards[j]=stamped;delta+=enc.encode(JSON.stringify(stamped)).length-enc.encode(JSON.stringify(old)).length;
+  }
+  assertIdentityPairs(cards);
+  // Delete only assets actually detached by this patch and no longer used
+  // anywhere in the deck. Preserve any references in original note fields too.
+  // The card, asset deletion and byte accounting commit atomically.
+  if(removed.length){
+   const retained=new Set(cards.flatMap(c=>[...refs(c)]));
+   const fields=cards.flatMap(c=>c.ankiIdentity?.fields||[]);
+   const media=store(tx,'media');
+   for(const filename of removed){
+    if(retained.has(filename)||fields.some(f=>f.includes(filename)))continue;
+    const key=[deckId,filename],asset=await req(media.get(key));
+    if(asset?.blob instanceof Blob){delta-=asset.blob.size;media.delete(key);}
+   }
+  }
+  const byteSize=deck.byteSize+delta;if(!Number.isFinite(byteSize)||byteSize>MAX_DECK_BYTES)throw Error('Deck exceeds storage budget.');
+  const next=crypto.randomUUID();ds.put({...deck,cards,byteSize,revision:next,updatedAt:Date.now()});return {id:deckId,cardId,revision:next};
+ });
+}

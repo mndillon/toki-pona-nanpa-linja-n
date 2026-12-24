@@ -1,17 +1,18 @@
-import {normalizeUrlToken,inferUrlKind} from './anki-external-media.js?v=106';
-import {validateAnkiIdentity,simpleModelRecipe,importedAnkiCardId,validCardId,assertIdentityPairs} from './anki-identity.js?v=106';
-import {entities} from './anki-interchange-html.js?v=106';
-import {provenanceFromImport,exportProvenance,PROVENANCE_LIMIT,recognisedMetadata} from './anki-provenance.js?v=106';
+import {TP_SOURCE_LIMIT,CARD_EDITOR_COLUMN,CARD_EDITOR_MAX_CHARS,parsePortableCardEditor,validatePortableCardEditor} from './anki-card-editor-data.js?v=114';
+import {normalizeUrlToken,inferUrlKind} from './anki-external-media.js?v=114';
+import {validateAnkiIdentity,simpleModelRecipe,importedAnkiCardId,validCardId,assertIdentityPairs} from './anki-identity.js?v=114';
+import {entities} from './anki-interchange-html.js?v=114';
+import {provenanceFromImport,exportProvenance,PROVENANCE_LIMIT,recognisedMetadata,validateProvenance,storedProvenance} from './anki-provenance.js?v=114';
 /* One content pipeline for TSV, ZIP and legacy APKG. No SQLite engine invocation. */
 import {inspectZip,ZIP_LIMIT,safePath} from './anki-interchange-zip.js';
 import {validateMedia,mediaType} from './anki-interchange-media.js?v=95';
 import {readAnkiCollection} from './anki-binary-records.js?v=92';
 import {decodeZstd,modernMediaIndex,packageVersion,checkMediaSha1} from './anki-modern-package.js?v=1';
 import {validateRegistry,autoMap,parseTsv,quoteField} from './anki-interchange-fields.js?v=92';
-import {extractTextMedia} from './anki-interchange-html.js?v=106';
-import {compileAnkiTemplate} from './anki-template-import.js?v=106';
-import {validTokens,tokenText,tokenMedia,contentful,portableName,tokensHtml} from './anki-study-data.js?v=106';
-import {parseGeneratedCardHtml,referencedMedia,resolveExportCardId,ankiGuidForCardId,studyCardIdForLogicalId} from './anki-package-exporter.js?v=106';
+import {extractTextMedia} from './anki-interchange-html.js?v=114';
+import {compileAnkiTemplate} from './anki-template-import.js?v=114';
+import {validTokens,tokenText,tokenMedia,contentful,portableName,tokensHtml} from './anki-study-data.js?v=114';
+import {parseGeneratedCardHtml,referencedMedia,resolveExportCardId,ankiGuidForCardId,studyCardIdForLogicalId} from './anki-package-exporter.js?v=114';
 import {createZipBlob} from './simple-zip.js';
 import {moduleForTags,moduleForCurriculumId} from './anki-study-fsrs.js?v=5';
 const utf8=new TextDecoder('utf-8',{fatal:true}),enc=new TextEncoder(),MiB=1024*1024;
@@ -63,12 +64,30 @@ async function readAnkiPackage(zip,ctx){
  const paths=new Set();for(const {index,path,size,sha1} of entries){ck(/^(0|[1-9][0-9]{0,5})$/.test(index)&&typeof path==='string'&&safePath(path)&&!paths.has(path),'Invalid or duplicate APKG media index entry');paths.add(path);if(!mediaType(path))continue;if(!zip.entries.has(index)){ctx.report.missingMedia++;continue;}if(modern)ck(size>0&&size<=10*MiB,'APKG media size limit');const data=await inner(index,10*MiB,modern?size:null);if(modern)await checkMediaSha1(data,sha1);await addAsset(ctx,path,data);used.add(index);}
  ctx.report.ignoredFiles=[...zip.entries.keys()].filter(k=>!used.has(k)).length;
 }
+function parseNativeTable(text){
+ // Inspect the native directives ourselves: the deployed TSV parser need
+ // not expose a flag indicating that it encountered an explicit header.
+ const t=parseTsv(text);
+ const directives=text.replace(/^\uFEFF/,'').split(/\r?\n/,3);
+ return {...t,nativeEditorHeader:directives[0]==='#separator:Tab'&&directives[1]==='#html:false'&&directives[2]?.startsWith('#columns:')};
+}
+function takeEditorColumn(t){
+ if(t.metadata)return t;
+ const positions=t.headers.map((h,i)=>h===CARD_EDITOR_COLUMN?i:-1).filter(i=>i>=0);
+ if(!positions.length)return t;
+ ck(t.html===false&&t.nativeEditorHeader,'CardEditor requires native TSV directives and an explicit #columns header');
+ ck(positions.length===1,'Duplicate CardEditor column');
+ const j=positions[0];
+ const editorRows=t.rows.map(row=>str(row[j],CARD_EDITOR_MAX_CHARS,CARD_EDITOR_COLUMN));
+ if(editorRows.some(Boolean))ck(t.headers.includes('FrontLayout')&&t.headers.includes('BackLayout'),'CardEditor requires native FrontLayout and BackLayout columns');
+ return {...t,headers:t.headers.filter((_,i)=>i!==j),rows:t.rows.map(row=>row.filter((_,i)=>i!==j)),editorRows};
+}
 export async function inspectImport(bytes,filename,manifest){validateRegistry(manifest);ck(bytes instanceof Uint8Array&&bytes.length>0&&bytes.length<=ZIP_LIMIT,'Import file size limit');const ctx={tables:[],paths:new Map(),leaves:new Map(),assets:new Map(),decoded:0,report:newReport(),name:filename.replace(/\.(?:apkg|colpkg|zip|tsv|txt)$/i,'').slice(0,240)||'Imported deck'};
- if(/\.(tsv|txt)$/i.test(filename)){ck(bytes.length<=32*MiB,'TSV size limit');ctx.tables.push({name:filename,...parseTsv(utf8.decode(bytes))});}
+ if(/\.(tsv|txt)$/i.test(filename)){ck(bytes.length<=32*MiB,'TSV size limit');ctx.tables.push({name:filename,...parseNativeTable(utf8.decode(bytes))});}
  else if(/\.(zip|apkg|colpkg)$/i.test(filename)){const zip=inspectZip(bytes);if(/\.(apkg|colpkg)$/i.test(filename)||['collection.anki2','collection.anki21','collection.anki21b'].some(n=>zip.entries.has(n))){await readAnkiPackage(zip,ctx); }
- else{const entries=[...zip.entries.keys()];const tableNames=entries.filter(n=>/\.tsv$/i.test(n)||/\.txt$/i.test(n)&&!/(?:^|\/)(?:readme[^/]*|attribution|license|licence)\.txt$/i.test(n));ck(tableNames.length>0&&tableNames.length<=100,'No TSV tables or too many tables');for(const name of entries){if(tableNames.includes(name))ctx.tables.push({name,...parseTsv(utf8.decode(await zip.extract(name,32*MiB)))});else if(mediaType(name))await addAsset(ctx,name,await zip.extract(name,10*MiB));else ctx.report.ignoredFiles++;}}}
+ else{const entries=[...zip.entries.keys()];const tableNames=entries.filter(n=>/\.tsv$/i.test(n)||/\.txt$/i.test(n)&&!/(?:^|\/)(?:readme[^/]*|attribution|license|licence)\.txt$/i.test(n));ck(tableNames.length>0&&tableNames.length<=100,'No TSV tables or too many tables');for(const name of entries){if(tableNames.includes(name))ctx.tables.push({name,...parseNativeTable(utf8.decode(await zip.extract(name,32*MiB)))});else if(mediaType(name))await addAsset(ctx,name,await zip.extract(name,10*MiB));else ctx.report.ignoredFiles++;}}}
  else throw Error('Choose a TSV, TXT, ZIP, APKG or COLPKG file.');
- ck(ctx.tables.reduce((n,t)=>n+t.rows.length,0)<=22000,'Card count exceeds 22,000');ctx.tables=ctx.tables.map(t=>{const auto=autoMap(t.headers,manifest);const mapping=t.metadata&&t.templateMap?{}:{...auto.map};if(t.templateMap){for(const [r,i] of Object.entries(mapping))if(Object.values(t.templateMap).includes(i)&&!Object.hasOwn(t.templateMap,r))delete mapping[r];Object.assign(mapping,t.templateMap);}return {...t,mapping,needsMapping:t.forceMapping||!t.templateMap&&auto.needsMapping};});const first=ctx.tables[0];ctx.deckName=first.deck||(Object.hasOwn(first.mapping,'deck')?first.rows[0][first.mapping.deck]:'')||ctx.name;return ctx;}
+ ck(ctx.tables.reduce((n,t)=>n+t.rows.length,0)<=22000,'Card count exceeds 22,000');ctx.tables=ctx.tables.map(input=>{const t=takeEditorColumn(input);const auto=autoMap(t.headers,manifest);const mapping=t.metadata&&t.templateMap?{}:{...auto.map};if(t.templateMap){for(const [r,i] of Object.entries(mapping))if(Object.values(t.templateMap).includes(i)&&!Object.hasOwn(t.templateMap,r))delete mapping[r];Object.assign(mapping,t.templateMap);}return {...t,mapping,needsMapping:t.forceMapping||!t.templateMap&&auto.needsMapping};});const first=ctx.tables[0];ctx.deckName=first.deck||(Object.hasOwn(first.mapping,'deck')?first.rows[0][first.mapping.deck]:'')||ctx.name;return ctx;}
 // Hosted portable exports use only validated layout media names, not arbitrary URLs.
 export async function prepareHostedStudyTsv(bytes,filename,manifest,fetchMedia){return hostedTsv(bytes,filename,manifest,fetchMedia,false);}
 // Only the publisher loader calls this path; ordinary imports still require actual validated assets.
@@ -105,14 +124,27 @@ export async function prepareImport(ctx,manifest,mappings=null,name=null){return
 async function prepareImportInternal(ctx,manifest,mappings,name,hosted,deferred=false){validateRegistry(manifest);const report=structuredClone(ctx.report),cards=[],ids=new Set(),cardIds=new Set();let serial=0,description='',attribution='',projectId='',firstDeck='',metadataBytes=0;
  const omission=()=>{const warning='Some original metadata could not be retained within the safe metadata limits.';if(!report.warnings.includes(warning))report.warnings.push(warning);};
  for(let ti=0;ti<ctx.tables.length;ti++){const t=ctx.tables[ti],map=mappings?.[ti]??t.mapping;ck(map&&obj(map),'Missing field mapping');if(t.needsMapping&&!mappings)throw Error('Field mapping required: '+t.name);const used=new Set();for(const [role,index] of Object.entries(map)){ck(manifest.fields.some(f=>f.role===role)&&Number.isInteger(index)&&index>=0&&index<t.headers.length&&!used.has(index),'Invalid or duplicate field mapping');used.add(index);}ck(['front','back'].every(s=>[s+'Text',s+'Images',s+'Audio',s+'Layout'].some(r=>Object.hasOwn(map,r))),'Map at least one field to each card side');
- for(let i=0;i<t.rows.length;i++){const raw=t.rows[i],r=Object.create(null);for(const f of manifest.fields){const v=Object.hasOwn(map,f.role)?raw[map[f.role]]:f.default;ck(typeof v==='string','Invalid field value');str(v,f.maxLength,f.name);ck(!f.required||v.trim(),'Required field missing: '+f.name);r[f.role]=v;}const meta=t.metadata?.[i],front=side(r,'front',t,ctx,report,!!t.resolvedTemplate&&map.frontText===t.templateMap.frontText),back=side(r,'back',t,ctx,report,!!t.resolvedTemplate&&map.backText===t.templateMap.backText);if(!contentful(front)||!contentful(back)){report.excludedCards++;continue;}
+ for(let i=0;i<t.rows.length;i++){const raw=t.rows[i],r=Object.create(null);for(const f of manifest.fields){const v=Object.hasOwn(map,f.role)?raw[map[f.role]]:f.default;ck(typeof v==='string','Invalid field value');// The native editable format carries both validated layouts and redundant plain-text summaries.
+ // Allow a full-size TP block plus other blocks in those summaries without relaxing ordinary imports.
+ const nativeSummary=t.html===false&&!!t.editorRows?.[i]&&['frontText','backText'].includes(f.role)&&map[f.role==='frontText'?'frontLayout':'backLayout']===t.headers.indexOf(f.role==='frontText'?'FrontLayout':'BackLayout')&&Object.hasOwn(map,f.role==='frontText'?'frontLayout':'backLayout');
+ str(v,f.role==='source'?TP_SOURCE_LIMIT:nativeSummary?Math.max(f.maxLength,256*1024):f.maxLength,f.name);ck(!f.required||v.trim(),'Required field missing: '+f.name);r[f.role]=v;}const meta=t.metadata?.[i],front=side(r,'front',t,ctx,report,!!t.resolvedTemplate&&map.frontText===t.templateMap.frontText),back=side(r,'back',t,ctx,report,!!t.resolvedTemplate&&map.backText===t.templateMap.backText);const editorRaw=t.editorRows?.[i];let tpEditor;
+ if(editorRaw){
+  ck(t.html===false&&r.frontLayout&&r.backLayout&&r.noteId&&r.cardType&&r.projectId&&validCardId(r.cardId),'CardEditor requires native portable card identity and both layouts (row '+(i+1)+')');
+  ck(map.frontLayout===t.headers.indexOf('FrontLayout')&&map.backLayout===t.headers.indexOf('BackLayout'),'CardEditor requires the original native layout mapping (row '+(i+1)+')');
+  // The token ranges refer to the layout as supplied. Never allow missing or
+  // renamed assets, appended Extra/Context, or changed mappings to shift them.
+  ck(JSON.stringify(validTokens(json(r.frontLayout,'front layout')))===JSON.stringify(front)&&JSON.stringify(validTokens(json(r.backLayout,'back layout')))===JSON.stringify(back),'CardEditor layout changed during import (row '+(i+1)+')');
+  ck(contentful(front)&&contentful(back),'CardEditor card has an empty side (row '+(i+1)+')');
+ for(const [role,tokens] of [['frontText',front],['backText',back]]){const f=manifest.fields.find(f=>f.role===role);if(f&&r[role].length>f.maxLength)ck(r[role]===tokenText(tokens),'Expanded native text summary must match canonical layout (row '+(i+1)+')');}
+  try{tpEditor=parsePortableCardEditor(editorRaw,{front,back});}catch(e){throw Error('CardEditor row '+(i+1)+': '+e.message);}
+ }else if(!contentful(front)||!contentful(back)){report.excludedCards++;continue;}
  let ankiIdentity,originalInternalId,originalLogicalId,originalSiblingId,originalType;
  if(meta?.anki){const a=meta.anki,base={guid:a.guid,ord:a.ord,modelId:a.modelId,mod:a.mod};
   if(a.native){ankiIdentity=validateAnkiIdentity({...base,native:true});try{const j=t.originalHeaders.indexOf('Original metadata'),p=JSON.parse(entities(a.values[j]||''));if(validCardId(p.internalCardId)&&(await ankiGuidForCardId(p.internalCardId)===a.guid||p.internalCardId===await importedAnkiCardId(a.guid,a.ord))){originalInternalId=p.internalCardId;if(typeof p.internalLogicalId==='string'&&p.internalLogicalId.length<=4096&&typeof p.internalSiblingId==='string'&&p.internalSiblingId.length<=4096&&typeof p.internalType==='string'&&p.internalType.length>0&&p.internalType.length<=256&&p.internalLogicalId===JSON.stringify([p.internalSiblingId,p.internalType])){const parts=JSON.parse(p.internalSiblingId);if(Array.isArray(parts)&&parts.length===2&&['note','curriculum'].includes(parts[0])&&typeof parts[1]==='string'&&parts[1].length>0&&parts[1].length<=240){originalLogicalId=p.internalLogicalId;originalSiblingId=p.internalSiblingId;originalType=p.internalType;}}}}catch{}}
   else {try{ck(a.recipe&&t.templateMap&&map.frontText===t.templateMap.frontText&&map.backText===t.templateMap.backText&&(!t.cloze||a.recipe.cloze),'unsupported original template');const rr=newReport(),fields=a.values.map(v=>tokensHtml(side({frontText:v},'front',{html:true},ctx,rr)));ck(!rr.missingMedia&&!rr.externalMedia&&!rr.unsupportedMedia,'unsupported original field media');ankiIdentity=validateAnkiIdentity({...base,recipe:a.recipe,fields});if(rr.discardedMarkup&&!report.warnings.includes('Native Anki export preserves supported templates and identities, but original field formatting is sanitized.'))report.warnings.push('Native Anki export preserves supported templates and identities, but original field formatting is sanitized.');}catch{ankiIdentity=validateAnkiIdentity({...base,reason:'Original note type or fields cannot be safely reproduced; use an explicit converted export.'});}}
  }else if(r.ankiIdentity){ankiIdentity=validateAnkiIdentity(json(r.ankiIdentity,'Anki identity'));}
  const noteId=str(r.noteId||meta?.noteId||r.cardId||`row-${ti}-${i}`,240,'note identity'),type=str(originalType||r.cardType||(meta?.anki&&!meta.anki.native?`anki-ordinal-${meta.anki.ord}`:meta?.type)||(r.noteId&&r.cardId?`card:${r.cardId}`:'general'),256,'card direction'),curriculum=str(r.curriculumId||'',240,'curriculum identity'),siblingId=originalSiblingId||JSON.stringify([curriculum?'curriculum':'note',curriculum||noteId]),logicalId=originalLogicalId||JSON.stringify([siblingId,type]);ck(!ids.has(logicalId),'Duplicate card identity');ids.add(logicalId);
- ck(!r.nanpaFormat||['true','false'].includes(r.nanpaFormat),'Invalid NanpaFormat boolean');const source=str(r.source||'',512,'source expression'),nanpa=r.nanpaFormat==='true';const stableId=await studyCardIdForLogicalId(logicalId);let id=stableId;
+ ck(!r.nanpaFormat||['true','false'].includes(r.nanpaFormat),'Invalid NanpaFormat boolean');const source=str(r.source||'',TP_SOURCE_LIMIT,'source expression'),nanpa=r.nanpaFormat==='true';const stableId=await studyCardIdForLogicalId(logicalId);let id=stableId;
  // Publisher TSVs have explicit persistent identities, not content checksums.
  // This path is private to the hosted portable TSV validator.
  if(meta?.anki){id=originalInternalId||await importedAnkiCardId(ankiIdentity.guid,ankiIdentity.ord);}
@@ -133,13 +165,72 @@ async function prepareImportInternal(ctx,manifest,mappings,name,hosted,deferred=
  if(t.cloze)used=new Set([t.cloze.index,t.cloze.extra]);
  else if(t.resolvedTemplate&&map.frontText===t.templateMap.frontText&&map.backText===t.templateMap.backText)used=new Set([...used,...(t.usedTemplateFields||[])]);
  const provenance=provenanceFromImport({headers:metadataHeaders,values,used,html:t.html,base:meta?{sourceDeck:t.deck,description:t.sourceDescription,noteGuid:meta.noteId,noteType:t.sourceNoteType,cardTemplate:t.packageTemplateName,sourceCardId:meta.cardId}:{},tags,onOmission:omission});
+ if(tpEditor&&r.provenance){const original=validateProvenance(json(r.provenance,'Original metadata'));for(const field of original.fields||[])ck((provenance.fields||[]).some(x=>x.name===field.name&&x.value===field.value),'CardEditor original metadata was not preserved (row '+(i+1)+')');}
  metadataBytes+=enc.encode(JSON.stringify(provenance)).length;ck(metadataBytes<=128*MiB,'Imported provenance exceeds storage budget');
- cards.push({id,...(r.legacyAnkiIdentity==='true'?{legacyAnkiIdentity:true}:{}),...(ankiIdentity?{ankiIdentity}:{}),...(r.modifiedAt?{modifiedAt:Number(r.modifiedAt)}:ankiIdentity?{modifiedAt:ankiIdentity.mod}:{}),logicalId,siblingId,moduleId:moduleForCurriculumId(curriculum)||str(r.module||'',240,'module')||moduleForTags(r.tags||meta?.tags),type,label:str(r.label||type,256,'card label'),tags,provenance,sourceDeck:str(r.deck||t.deck||'',240,'source deck'),...(t.metadata&&t.deck?{packageDeck:str(t.deck,240,'package deck'),packageTemplate:t.packageTemplate,packageTemplateName:t.packageTemplateName}:{}),sourceNoteId:noteId,sourceCardId:str(r.cardId||meta?.cardId||'',240,'card identity'),front:tokenText(front),back:tokenText(back),frontTokens:front,backTokens:back,order:meta?.order??serial++});if(!projectId)projectId=r.projectId;if(!firstDeck)firstDeck=r.deck||t.deck;if(!description)description=r.description||provenance.description||'';if(!attribution)attribution=r.attribution||provenance.attribution||'';}}
+ cards.push({id,...(tpEditor?{tpEditor}:{}),...(r.legacyAnkiIdentity==='true'?{legacyAnkiIdentity:true}:{}),...(ankiIdentity?{ankiIdentity}:{}),...(r.modifiedAt?{modifiedAt:Number(r.modifiedAt)}:ankiIdentity?{modifiedAt:ankiIdentity.mod}:{}),logicalId,siblingId,moduleId:moduleForCurriculumId(curriculum)||str(r.module||'',240,'module')||moduleForTags(r.tags||meta?.tags),type,label:str(r.label||type,256,'card label'),tags,provenance,sourceDeck:str(r.deck||t.deck||'',240,'source deck'),...(t.metadata&&t.deck?{packageDeck:str(t.deck,240,'package deck'),packageTemplate:t.packageTemplate,packageTemplateName:t.packageTemplateName}:{}),sourceNoteId:noteId,sourceCardId:str(r.cardId||meta?.cardId||'',240,'card identity'),front:tokenText(front),back:tokenText(back),frontTokens:front,backTokens:back,order:meta?.order??serial++});if(!projectId)projectId=r.projectId;if(!firstDeck)firstDeck=r.deck||t.deck;if(!description)description=r.description||provenance.description||'';if(!attribution)attribution=r.attribution||provenance.attribution||'';}}
  ck(cards.length>0,'No complete cards remain after validation');assertIdentityPairs(cards);if(cards.some(c=>c.ankiIdentity?.reason)&&!report.warnings.includes('Some original note types cannot be safely re-exported natively. Their GUIDs are retained; independent converted export is available.'))report.warnings.push('Some original note types cannot be safely re-exported natively. Their GUIDs are retained; independent converted export is available.');cards.sort((a,b)=>a.order-b.order);for(const c of cards)delete c.order;
  const referenced=new Set(cards.flatMap(c=>[...tokenMedia(c.frontTokens),...tokenMedia(c.backTokens)])),assets=deferred?[]:[...referenced].map(filename=>({filename,blob:ctx.assets.get(filename)}));let byteSize=cards.reduce((n,c)=>n+enc.encode(JSON.stringify(c)).length,0);for(const a of assets){ck(a.blob instanceof Blob,'Missing validated asset');byteSize+=a.blob.size;}ck(byteSize<=128*MiB,'Study deck exceeds storage budget');
  const deckName=str(name||firstDeck||ctx.deckName||ctx.name,240,'deck name');ck(deckName.trim(),'Deck name required');return {prepared:{name:deckName,projectId:projectId||'import-'+(await hex(deckName)).slice(0,20),description,attribution,cards,assets,byteSize},report:{...report,cards:cards.length,assets:deferred?referenced.size:assets.length}};}
+// Export a validated stored or prepared deck without reconstructing the
+// editable blocks through HTML. This is also the Reader's native ZIP API.
+export async function buildStoredStudyZip({deck,assets,manifest}){
+ const media=new Map(assets.map(a=>[a.filename,a.blob])),notes=new Map(),cards=[];
+ for(const c of deck.cards){
+  let noteId=c.siblingId,curriculumId='';
+  try{const [kind,key]=JSON.parse(c.siblingId);noteId=key;if(kind==='curriculum')curriculumId=key;}catch{}
+  if(!notes.has(noteId))notes.set(noteId,{id:noteId,curriculumId,source:'',nanpaFormat:false});
+  const front=validTokens(c.frontTokens??parseGeneratedCardHtml(c.front)),back=validTokens(c.backTokens??parseGeneratedCardHtml(c.back));
+  cards.push({cardId:c.id,logicalId:c.logicalId,siblingId:c.siblingId,
+   modifiedAt:c.modifiedAt??c.ankiIdentity?.mod??Math.floor((deck.createdAt||deck.updatedAt||Date.now())/1000),
+   ...(c.ankiIdentity?{ankiIdentity:c.ankiIdentity}:{}),...((c.legacyAnkiIdentity||c.packageTemplate&&!c.ankiIdentity)?{legacyAnkiIdentity:true}:{}),
+   noteId,type:c.type,label:c.label,frontTokens:front,backTokens:back,tags:c.tags||'',moduleId:c.moduleId||'',
+   provenance:storedProvenance(c,deck),...(c.tpEditor!==undefined?{tpEditor:c.tpEditor}:{})});
+ }
+ const project={projectId:deck.projectId||deck.id,deck:{name:deck.name,description:deck.description||''},notes:[...notes.values()]};
+ return buildStudyZip({project,cards,media,attribution:deck.attribution||'',manifest});
+}
 // Site exports use the same schema and import pipeline, with no exemptions.
-export async function buildStudyZip({project,cards,media,attribution='',manifest}){validateRegistry(manifest);const notes=new Map(project.notes.map(n=>[n.id,n])),names=referencedMedia(cards),fields=manifest.fields,rows=[],expectedCards=[];for(const c of cards){const n=notes.get(c.noteId);ck(n,'Missing source note');const front=validTokens(parseGeneratedCardHtml(c.front)),back=validTokens(parseGeneratedCardHtml(c.back)),r={frontText:tokenText(front),backText:tokenText(back),frontLayout:JSON.stringify(front),backLayout:JSON.stringify(back),frontImages:JSON.stringify(front.filter(x=>x.kind==='image').map(x=>x.filename)),backImages:JSON.stringify(back.filter(x=>x.kind==='image').map(x=>x.filename)),frontAudio:JSON.stringify(front.filter(x=>x.kind==='sound').map(x=>x.filename)),backAudio:JSON.stringify(back.filter(x=>x.kind==='sound').map(x=>x.filename)),noteId:n.id,curriculumId:n.curriculumId||'',source:n.source||'',nanpaFormat:String(!!n.nanpaFormat),cardType:c.type,label:c.label,tags:c.tags||'',module:moduleForCurriculumId(n.curriculumId)||c.moduleId||moduleForTags(c.tags),deck:project.deck.name,projectId:project.projectId,description:rows.length?'':project.deck.description||'',attribution:rows.length?'':attribution,provenance:JSON.stringify(exportProvenance(c,project,attribution))};const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);r.cardId=await resolveExportCardId(project,c,notes);if(c.modifiedAt!==undefined)r.modifiedAt=String(c.modifiedAt);if(c.legacyAnkiIdentity)r.legacyAnkiIdentity='true';if(c.ankiIdentity){ck(fields.some(f=>f.role==='ankiIdentity'),'Manifest lacks Anki identity field');r.ankiIdentity=JSON.stringify(validateAnkiIdentity(c.ankiIdentity));}expectedCards.push({id:r.cardId,logicalId:logical,siblingId:JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),moduleId:r.module,type:c.type,label:c.label,tags:r.tags});rows.push(fields.map(f=>quoteField(r[f.role]??f.default)).join('\t'));}
- const tsv='#separator:Tab\n#html:false\n#columns:'+fields.map(f=>f.name).join('\t')+'\n'+rows.join('\n')+'\n',entries=[{name:'cards.tsv',data:tsv}];for(const name of names){const b=media.get(name);ck(b instanceof Blob,'Missing generated media '+name);entries.push({name:'media/'+name,data:b});}const blob=await createZipBlob(entries);const imported=await prepareImport(await inspectImport(new Uint8Array(await blob.arrayBuffer()),'export.zip',manifest),manifest);ck(imported.prepared.cards.length===cards.length&&imported.prepared.assets.length===names.size&&imported.report.excludedCards===0&&imported.report.missingMedia===0&&imported.report.warnings.length===0,'Generated ZIP did not round-trip');ck(imported.prepared.projectId===project.projectId&&imported.prepared.name===project.deck.name&&imported.prepared.description===(project.deck.description||'')&&imported.prepared.attribution===attribution,'Generated ZIP deck metadata differs after validation');for(let i=0;i<cards.length;i++){if(cards[i].legacyAnkiIdentity)ck(imported.prepared.cards[i].legacyAnkiIdentity===true,'Generated ZIP lost legacy identity marker');if(cards[i].modifiedAt!==undefined)ck(imported.prepared.cards[i].modifiedAt===cards[i].modifiedAt,'Generated ZIP lost modification timestamp');if(cards[i].ankiIdentity)ck(JSON.stringify(imported.prepared.cards[i].ankiIdentity)===JSON.stringify(validateAnkiIdentity(cards[i].ankiIdentity)),'Generated ZIP lost Anki identity');for(const [k,v] of Object.entries(expectedCards[i]))ck(imported.prepared.cards[i][k]===v,'Generated ZIP card metadata differs after validation: '+k);ck(JSON.stringify(validTokens(parseGeneratedCardHtml(cards[i].front)))===JSON.stringify(imported.prepared.cards[i].frontTokens)&&JSON.stringify(validTokens(parseGeneratedCardHtml(cards[i].back)))===JSON.stringify(imported.prepared.cards[i].backTokens),'Generated ZIP card differs after validation');}for(const a of imported.prepared.assets){const original=media.get(a.filename);ck(original instanceof Blob&&original.size===a.blob.size&&await hex(await original.arrayBuffer())===await hex(await a.blob.arrayBuffer()),'Generated ZIP media differs after validation');}return {blob,cardCount:cards.length,mediaCount:names.size};}
+export async function buildStudyZip({project,cards,media,attribution='',manifest}){
+ validateRegistry(manifest);
+ const notes=new Map(project.notes.map(n=>[n.id,n])),names=new Set(),fields=manifest.fields,rows=[],expectedCards=[];
+ const withEditor=cards.some(c=>c.tpEditor!==undefined);
+ ck(!fields.some(f=>f.name===CARD_EDITOR_COLUMN),'CardEditor is a reserved native extension, not a mapped registry field');
+ for(const c of cards){
+  const n=notes.get(c.noteId);ck(n,'Missing source note');
+  const front=validTokens(c.frontTokens??parseGeneratedCardHtml(c.front)),back=validTokens(c.backTokens??parseGeneratedCardHtml(c.back));
+  for(const name of [...tokenMedia(front),...tokenMedia(back)])names.add(name);
+  const editor=c.tpEditor===undefined?undefined:validatePortableCardEditor(c.tpEditor,{front,back});
+  const provenance=exportProvenance(c,project,attribution);
+  const r={frontText:tokenText(front),backText:tokenText(back),frontLayout:JSON.stringify(front),backLayout:JSON.stringify(back),frontImages:JSON.stringify(front.filter(x=>x.kind==='image').map(x=>x.filename)),backImages:JSON.stringify(back.filter(x=>x.kind==='image').map(x=>x.filename)),frontAudio:JSON.stringify(front.filter(x=>x.kind==='sound').map(x=>x.filename)),backAudio:JSON.stringify(back.filter(x=>x.kind==='sound').map(x=>x.filename)),noteId:n.id,curriculumId:n.curriculumId||'',source:n.source||'',nanpaFormat:String(!!n.nanpaFormat),cardType:c.type,label:c.label,tags:c.tags||'',module:moduleForCurriculumId(n.curriculumId)||c.moduleId||moduleForTags(c.tags),deck:project.deck.name,projectId:project.projectId,description:rows.length?'':project.deck.description||'',attribution:rows.length?'':attribution,provenance:JSON.stringify(provenance)};
+  const siblingId=JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),logicalId=JSON.stringify([siblingId,c.type]);
+  r.cardId=await resolveExportCardId(project,c,notes);
+  if(c.modifiedAt!==undefined)r.modifiedAt=String(c.modifiedAt);
+  if(c.legacyAnkiIdentity)r.legacyAnkiIdentity='true';
+  if(c.ankiIdentity){ck(fields.some(f=>f.role==='ankiIdentity'),'Manifest lacks Anki identity field');r.ankiIdentity=JSON.stringify(validateAnkiIdentity(c.ankiIdentity));}
+  expectedCards.push({metadata:{id:r.cardId,logicalId,siblingId,moduleId:r.module,type:c.type,label:c.label,tags:r.tags},front,back,editor,provenance});
+  const row=fields.map(f=>quoteField(r[f.role]??f.default));
+  if(withEditor)row.push(quoteField(editor===undefined?'':JSON.stringify(editor)));
+  rows.push(row.join('\t'));
+ }
+ const columns=fields.map(f=>f.name);if(withEditor)columns.push(CARD_EDITOR_COLUMN);
+ const tsv='#separator:Tab\n#html:false\n#columns:'+columns.join('\t')+'\n'+rows.join('\n')+'\n',entries=[{name:'cards.tsv',data:tsv}];
+ for(const name of names){const b=media.get(name);ck(b instanceof Blob,'Missing generated media '+name);entries.push({name:'media/'+name,data:b});}
+ const blob=await createZipBlob(entries);
+ const imported=await prepareImport(await inspectImport(new Uint8Array(await blob.arrayBuffer()),'export.zip',manifest),manifest);
+ ck(imported.prepared.cards.length===cards.length&&imported.prepared.assets.length===names.size&&imported.report.excludedCards===0&&imported.report.missingMedia===0&&imported.report.warnings.length===0,'Generated ZIP did not round-trip');
+ ck(imported.prepared.projectId===project.projectId&&imported.prepared.name===project.deck.name&&imported.prepared.description===(project.deck.description||'')&&imported.prepared.attribution===attribution,'Generated ZIP deck metadata differs after validation');
+ for(let i=0;i<cards.length;i++){
+  const c=cards[i],actual=imported.prepared.cards[i],e=expectedCards[i];
+  if(c.legacyAnkiIdentity)ck(actual.legacyAnkiIdentity===true,'Generated ZIP lost legacy identity marker');
+  if(c.modifiedAt!==undefined)ck(actual.modifiedAt===c.modifiedAt,'Generated ZIP lost modification timestamp');
+  if(c.ankiIdentity)ck(JSON.stringify(actual.ankiIdentity)===JSON.stringify(validateAnkiIdentity(c.ankiIdentity)),'Generated ZIP lost Anki identity');
+  for(const [k,v] of Object.entries(e.metadata))ck(actual[k]===v,'Generated ZIP card metadata differs after validation: '+k);
+  ck(JSON.stringify(e.front)===JSON.stringify(actual.frontTokens)&&JSON.stringify(e.back)===JSON.stringify(actual.backTokens),'Generated ZIP card differs after validation');
+  ck(JSON.stringify(e.editor)===JSON.stringify(actual.tpEditor),'Generated ZIP lost or changed CardEditor metadata');
+  for(const field of e.provenance.fields||[])ck((actual.provenance.fields||[]).some(x=>x.name===field.name&&x.value===field.value),'Generated ZIP lost original metadata: '+field.name);
+ }
+ for(const a of imported.prepared.assets){const original=media.get(a.filename);ck(original instanceof Blob&&original.size===a.blob.size&&await hex(await original.arrayBuffer())===await hex(await a.blob.arrayBuffer()),'Generated ZIP media differs after validation');}
+ return {blob,cardCount:cards.length,mediaCount:names.size};
+}
 
 export async function validateExportedApkg({blob,cards,media,manifest,project}){const result=await prepareImport(await inspectImport(new Uint8Array(await blob.arrayBuffer()),'export.apkg',manifest),manifest);const expected=referencedMedia(cards);ck(result.prepared.cards.length===cards.length&&result.prepared.assets.length===expected.size&&!result.report.excludedCards&&!result.report.missingMedia&&!result.report.externalMedia&&!result.report.unsupportedMedia,'Generated APKG failed restricted import round-trip validation.');for(let i=0;i<cards.length;i++){if(project||cards[i].cardId!==undefined){const expectedGuid=cards[i].ankiIdentity?.guid||await ankiGuidForCardId(await resolveExportCardId(project||{},cards[i]));ck(result.prepared.cards[i].ankiIdentity?.guid===expectedGuid&&result.prepared.cards[i].ankiIdentity?.ord===(cards[i].ankiIdentity?.ord??0),'Generated APKG persistent GUID/ordinal differs after validation');if(!cards[i].ankiIdentity||cards[i].ankiIdentity.native)ck(result.prepared.cards[i].id===await resolveExportCardId(project||{},cards[i]),'Generated APKG lost internal persistent identity');}ck(JSON.stringify(validTokens(parseGeneratedCardHtml(cards[i].front)))===JSON.stringify(result.prepared.cards[i].frontTokens)&&JSON.stringify(validTokens(parseGeneratedCardHtml(cards[i].back)))===JSON.stringify(result.prepared.cards[i].backTokens),'Generated APKG card differs after validation');}for(const a of result.prepared.assets){const original=media.get(a.filename);ck(original instanceof Blob&&original.size===a.blob.size&&await hex(await original.arrayBuffer())===await hex(await a.blob.arrayBuffer()),'Generated APKG media differs after validation');}return result;}

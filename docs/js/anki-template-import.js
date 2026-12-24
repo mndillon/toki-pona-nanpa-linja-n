@@ -1,6 +1,6 @@
 /* Declarative Anki template subset. No DOM, dynamic code, network or CSS.
  * Unknown constructs fail closed to the existing manual field mapping path. */
-import {extractTextMedia} from './anki-interchange-html.js?v=106';
+import {extractTextMedia} from './anki-interchange-html.js?v=114';
 const MAX=8192, MAX_NODES=512, MAX_DEPTH=12;
 const fail=()=>{throw Error('Unsupported or oversized Anki template');};
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
