@@ -1616,6 +1616,7 @@ function wireCopyFontSpecificCodesToggle() {
   el?.addEventListener("change", () => {
     setCopyFontSpecificCodesEnabled(el.checked);
     clearRenderedUnicodeSelection();
+    refreshRenderedLatinPreview();
   });
 }
 
@@ -8606,6 +8607,167 @@ function buildRenderedUnicodeSelectionClipboardText(selections) {
   return clipboardAssertNoPrivateUse(out);
 }
 
+// Passive view of the committed canvas. Never use an independently built export
+// plan, never cancel a render, and never cache a Latin transcript while hidden.
+const RENDERED_LATIN_PANEL_STORAGE_KEY = "tpRenderedLatinPanelCollapsed";
+let renderedLatinPreview = null; // actual canvas elements, not serialized text
+let renderedLatinRevision = 0; // panel-only generation; never controls rendering
+
+function renderedLatinPanelIsOpen() {
+  const content = document.getElementById("appRenderedLatinContent");
+  return !!content && !content.hidden;
+}
+
+function setRenderedLatinOutput(text, status = "") {
+  const area = document.getElementById("appRenderedLatinText");
+  const value = renderedLatinPanelIsOpen() ? String(text ?? "") : "";
+  if (area) area.value = value;
+  for (const id of ["appBtnCopyRenderedLatin", "appBtnDownloadRenderedLatin"]) {
+    const button = document.getElementById(id);
+    if (button) button.disabled = !value.trim();
+  }
+  const message = document.getElementById("appRenderedLatinStatus");
+  if (message) message.textContent = renderedLatinPanelIsOpen() ? status : "";
+}
+
+function handleRenderedLatinError(error) {
+  // Even an unexpected panel DOM/clipboard failure must not escape to the page.
+  try { setRenderedLatinOutput("", "Unable to produce rendered Latin text."); } catch (_) {}
+  try { console.warn("[rendered-latin] panel operation failed", error); } catch (_) {}
+}
+
+function safelyRunRenderedLatinPanel(task) {
+  try { return task(); } catch (error) { handleRenderedLatinError(error); }
+}
+
+function setRenderedLatinPanelExpanded(expanded, { persist = true } = {}) {
+  safelyRunRenderedLatinPanel(() => {
+    const panel = document.getElementById("appRenderedLatinPanel");
+    const toggle = document.getElementById("appRenderedLatinToggle");
+    const content = document.getElementById("appRenderedLatinContent");
+    const action = document.getElementById("appRenderedLatinAction");
+    if (!panel || !toggle || !content) return;
+    renderedLatinRevision += 1;
+    content.hidden = !expanded;
+    setRenderedLatinOutput("");
+    toggle.setAttribute("aria-expanded", String(!!expanded));
+    panel.classList.toggle("is-collapsed", !expanded);
+    if (action) action.textContent = expanded ? "Hide" : "Show";
+    if (persist) {
+      try { localStorage.setItem(RENDERED_LATIN_PANEL_STORAGE_KEY, expanded ? "false" : "true"); } catch (_) {}
+    }
+    if (expanded) refreshRenderedLatinPreview();
+  });
+}
+
+// Called immediately before the existing canvas is changed. If that operation
+// fails, no old snapshot or transcript can survive a partial canvas update.
+function clearRenderedLatinCanvasSnapshot() {
+  renderedLatinPreview = null;
+  renderedLatinRevision += 1;
+  safelyRunRenderedLatinPanel(() => setRenderedLatinOutput(""));
+}
+
+// Called only after the existing canvas commit succeeds, in actual commit
+// order (not request order). Capture even when collapsed, but do not serialize.
+function commitRenderedLatinCanvasSnapshot(rendered) {
+  clearRenderedLatinCanvasSnapshot();
+  safelyRunRenderedLatinPanel(() => {
+    if (rendered && !Array.isArray(rendered.linesElements)) throw new Error("Rendered elements are unavailable.");
+    renderedLatinPreview = rendered ? { linesElements: rendered.linesElements } : null;
+    if (renderedLatinPanelIsOpen()) refreshRenderedLatinPreview();
+  });
+}
+
+function renderedLatinRunFromElement(el) {
+  const canonical = Array.isArray(el.canonicalCps) ? el.canonicalCps :
+    Array.isArray(el.cps) ? el.cps : Number.isInteger(el.cp) ? [el.cp] : [];
+  const cps = el.type === "text" ? stringToCodepoints(el.text) : canonical;
+  const full = el.type === "cartouche" ?
+    (Array.isArray(el.canonicalFullCps) ? el.canonicalFullCps : [CARTOUCHE_START_CP, ...cps, CARTOUCHE_END_CP]) : null;
+  return { ...el, kind: el.type, cps, canonicalFullCps: full,
+    encodedText: el.type === "text" ? el.text : null,
+    renderCps: Array.isArray(el.renderCps) ? el.renderCps : Number.isInteger(el.renderCp) ? [el.renderCp] : cps };
+}
+
+function serializeRenderedLatinPreview(rendered) {
+  if (!Array.isArray(rendered?.linesElements)) throw new Error("Rendered elements are unavailable.");
+  let omittedImages = 0;
+  const lines = rendered.linesElements.map(elements => {
+    const parts = [];
+    for (const el of elements) {
+      if (!el || el.type === "gap") continue;
+      if (el.isImage) { omittedImages++; continue; }
+      if (!["text", "glyph", "run", "cartouche"].includes(el.type)) continue;
+      const run = renderedLatinRunFromElement(el);
+      let text;
+      if (el.type === "text") {
+        // Use the actually painted literal, not the pre-transformation source.
+        text = String(el.text ?? "");
+        if (el.isQuoted || el.sourceKind === "quote") {
+          text = '"' + text.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+        } else if (isTopLevelRenderedZzSpacingControlRun(run) || /^\u3000+$/u.test(text)) {
+          text = text.includes("\u3000") ? Array.from(text).map(() => "zz").join(" ") : "zz";
+        }
+      } else if (el.sourceKind === "nativeAsciiQuotedCartouche") {
+        text = clipboardSerializeLiteralSyntax(codepointsToRawUnicodeString(run.cps));
+      } else {
+        // The established serializer preserves actual abbreviated cartouches,
+        // fraction markers, ligatures, literal heads/tails and font codes.
+        text = clipboardSerializeRun(run);
+      }
+      if (text) parts.push(clipboardAssertNoPrivateUse(text));
+    }
+    return parts.join(" ");
+  });
+  return { text: clipboardAssertNoPrivateUse(lines.join("\n")), omittedImages };
+}
+
+function refreshRenderedLatinPreview() {
+  safelyRunRenderedLatinPanel(() => {
+    renderedLatinRevision += 1;
+    setRenderedLatinOutput("");
+    if (!renderedLatinPanelIsOpen()) return;
+    if (!renderedLatinPreview) {
+      setRenderedLatinOutput("", "No rendered text available.");
+      return;
+    }
+    const { text, omittedImages } = serializeRenderedLatinPreview(renderedLatinPreview);
+    const note = omittedImages ? ` ${omittedImages} embedded image(s) omitted (no Latin text representation).` : "";
+    setRenderedLatinOutput(text, (text.trim() ? "Matches the current preview." : "No Latin text in the current preview.") + note);
+  });
+}
+
+function initRenderedLatinPanel() {
+  safelyRunRenderedLatinPanel(() => {
+    setRenderedLatinPanelExpanded(!(loadBooleanFlagFromStorage(RENDERED_LATIN_PANEL_STORAGE_KEY) ?? true), { persist: false });
+    const toggle = document.getElementById("appRenderedLatinToggle");
+    toggle?.addEventListener("click", () => safelyRunRenderedLatinPanel(() =>
+      setRenderedLatinPanelExpanded(!renderedLatinPanelIsOpen())));
+    const currentText = () => renderedLatinPanelIsOpen() && renderedLatinPreview
+      ? String(document.getElementById("appRenderedLatinText")?.value ?? "") : "";
+    document.getElementById("appBtnCopyRenderedLatin")?.addEventListener("click", async () => {
+      const revision = renderedLatinRevision;
+      try {
+        const value = currentText();
+        if (!value.trim()) return;
+        await copyRenderedUnicodeText(value);
+        if (revision === renderedLatinRevision && renderedLatinPanelIsOpen()) {
+          document.getElementById("appRenderedLatinStatus").textContent = "Copied rendered Latin Toki Pona.";
+        }
+      } catch (error) {
+        if (revision === renderedLatinRevision) handleRenderedLatinError(error);
+      }
+    });
+    document.getElementById("appBtnDownloadRenderedLatin")?.addEventListener("click", () => safelyRunRenderedLatinPanel(() => {
+      const value = currentText();
+      if (!value.trim()) return;
+      downloadTextAsFile(value, { filename: `${getExportFilenameBase()}-rendered-latin.txt` });
+      document.getElementById("appRenderedLatinStatus").textContent = "Downloaded rendered Latin Toki Pona.";
+    }));
+  });
+}
+
 function renderedUnicodeSelectionLineCount(selections) {
   return new Set((selections || []).map(renderedUnicodeSelectionLineIndex)).size;
 }
@@ -9577,6 +9739,7 @@ async function renderFromTextarea({ preserveAudio = false } = {}) {
   const hasAnyText = hasLines && parsed.ast.lines.some(line => Array.isArray(line?.children) && line.children.some(child => String(child?.value ?? "").trim().length > 0));
 
   if (!hasAnyText) {
+    clearRenderedLatinCanvasSnapshot();
     outCanvas.width = 1;
     outCanvas.height = 1;
     outCanvas.getContext("2d").clearRect(0, 0, 1, 1);
@@ -9587,12 +9750,14 @@ async function renderFromTextarea({ preserveAudio = false } = {}) {
     latestRenderPlan = null;
     latestRenderedCanvas = null;
     announceStatus("Nothing to render (no recognized words).");
+    commitRenderedLatinCanvasSnapshot(null);
     return;
   }
 
   const rendered = await renderer.renderTextToNewCanvas({ input, ...config });
   const plan = await renderer.buildRenderPlan({ input, ast: rendered.ast, ...config });
 
+  clearRenderedLatinCanvasSnapshot();
   outCanvas.width = rendered.canvas.width;
   outCanvas.height = rendered.canvas.height;
   const ctx = outCanvas.getContext("2d", { alpha: true });
@@ -9613,6 +9778,7 @@ async function renderFromTextarea({ preserveAudio = false } = {}) {
   const backgroundHex = getBackgroundHex();
   const preset = getActiveFontPreset();
   announceStatus(`Rendered sitelen pona. Mode: ${getNanpaLinjanMode()}. Nanpa relaxed: ${getNanpaRelaxedMode()}. Font: ${getFontPx()}px. Renderer font family: ${preset.label}. Color: ${hex}. Halo: ${haloOn ? "on" : "off"}${haloOn ? " " + haloHex : ""}. Background: ${backgroundOn ? backgroundHex : "transparent"}.`);
+  commitRenderedLatinCanvasSnapshot(rendered);
 }
 
 
@@ -11191,6 +11357,7 @@ async function initializeTextToSitelenPage() {
 
     initRenderOptionsPanel();
     initNotesPanel();
+    initRenderedLatinPanel();
 
     applyNanpaLinjanModeFromQueryOrStorage();
     applyFontPxFromQueryOrStorage();

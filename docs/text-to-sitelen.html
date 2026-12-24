@@ -684,6 +684,24 @@ nanpa #~WI.
 
       </div>
 
+      <section id="appRenderedLatinPanel" class="renderOptionsPanel renderedLatinPanel is-collapsed" aria-labelledby="appRenderedLatinToggle">
+        <h2 class="renderOptionsHeading">
+          <button id="appRenderedLatinToggle" class="renderOptionsToggle" type="button" aria-expanded="false" aria-controls="appRenderedLatinContent">
+            <span class="renderOptionsToggleTitle">Rendered Latin Toki Pona</span>
+            <span class="renderOptionsToggleState" aria-hidden="true"><span class="renderOptionsToggleIcon">▾</span> <span id="appRenderedLatinAction">Show</span></span>
+          </button>
+        </h2>
+        <div id="appRenderedLatinContent" class="renderOptionsContent" hidden>
+          <label for="appRenderedLatinText">Latin representation of the current rendered sitelen pona</label>
+          <textarea id="appRenderedLatinText" readonly wrap="soft" rows="6" spellcheck="false" autocapitalize="off" aria-describedby="appRenderedLatinStatus"></textarea>
+          <div class="renderedLatinActions">
+            <button id="appBtnCopyRenderedLatin" type="button" disabled>Copy text</button>
+            <button id="appBtnDownloadRenderedLatin" type="button" disabled>Download text</button>
+          </div>
+          <div id="appRenderedLatinStatus" class="help" role="status"></div>
+        </div>
+      </section>
+
       <div class="help">&nbsp;</div>
 
       <div class="nlModeControl">
@@ -927,7 +945,7 @@ nanpa #~WI.
         bootStarted = true;
         try {
           setMessage("Loading page styles…");
-          await loadStylesheet("./css/text-to-sitelen-page-v51.css?v=61");
+          await loadStylesheet("./css/text-to-sitelen-page-v51.css?v=62");
 
           setMessage("Loading PDF support…");
           await loadClassicScript("./vendor/pdf-lib.min.js?v=49");
@@ -936,7 +954,7 @@ nanpa #~WI.
           await loadClassicScript("./vendor/fontkit.umd.min.js?v=49");
 
           setMessage("Loading renderer…");
-          await import("./js/text-to-sitelen-page-v53-notes-panel.js?v=416");
+          await import("./js/text-to-sitelen-page-v53-notes-panel.js?v=418");
         } catch (error) {
           showStartupError(error);
         }
