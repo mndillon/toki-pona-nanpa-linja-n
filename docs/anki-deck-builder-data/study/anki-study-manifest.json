@@ -33,7 +33,8 @@
     },
     {
       "id": "sitelen-pona-image-reader-example",
-      "version": 13,
+      "active": false,
+      "version": 14,
       "format": "tsv",
       "file": "sitelen-pona-image-reader-example/cards.tsv",
       "mediaBase": "sitelen-pona-image-reader-example/media/",
