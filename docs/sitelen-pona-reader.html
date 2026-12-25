@@ -873,28 +873,93 @@ function paint(){for(const l of res?res.lines:[])commas(l);const A=all(),n=A.fil
 // Live Anki integration only: compare actual transcription tokens, not flags,
 // overlay settings, confidence, or display options. Ordinary Reader mode is unchanged.
 function linkedContentSignature(){return res?JSON.stringify(res.lines.map(l=>l.tokens.filter(real).map(t=>[t.w,t.sz||'',t.tal||0,t.as??null]))):null;}
+// Linked Anki text is a sequence of corrections, not an image layout. Parse
+// supported expressions normally; isolate unsupported fragments instead of
+// turning an entire line into one literal. Keep the saved source independently.
+function linkedSourceTokens(source){
+ const result=[];
+ const parsed=value=>{const p=parseExpr(value,false);return p.t||null;};
+ const literal=value=>({w:toSrc('"'+value),as:value,linkedUnparsed:1});
+ for(const [row,line] of source.replace(/\r\n?/g,'\n').split('\n').entries()){
+  let tokens=parsed(line);
+  if(!tokens){tokens=[];
+   // Keep genuine quoted literals (including spaces and escapes) intact.
+   const pieces=line.match(/["“](?:\\.|[^"”\\])*["”]|[^\s"“]+|["“]/gu)||[];
+   for(const piece of pieces){const p=parsed(piece);if(p){tokens.push(...p);continue;}
+    // Recover known words and adjacent punctuation even if one fragment is
+    // unsupported, e.g. a name, ?/! or an unfamiliar renderer expression.
+    const fragments=piece.match(/[A-Za-z]+(?:0[1-4]|[<>^])?(?:[¼⅓½⅔¾]|[123]\/[234])?|&(?:#[xX]?[0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);|[^\s]/gu)||[];
+    if(/^["“]/u.test(piece)){tokens.push(literal(piece));continue;}
+    for(const f of fragments){const q=parsed(f);tokens.push(...(q||[literal(f)]));}
+   }
+  }
+  let inC=false;
+  for(const t of tokens){if(t.w==='[')inC=true;if(t.w===']')inC=false;
+   if(inC&&t.w===','&&result.length&&result.at(-1).row===row&&/^[a-z]/.test(result.at(-1).token.w)){const p=result.at(-1).token;p.tal=(p.tal||0)+1;continue;}
+   result.push({token:t,row});
+  }
+ }
+ return result;
+}
+function linkedPhysicalCount(lines){return lines.filter(l=>l.tokens.some(t=>real(t)&&Number.isFinite(t.x))).length;}
+function linkedNeedsGeometry(lines,archived=[]){
+ const located=linkedPhysicalCount(lines),tokens=lines.flatMap(l=>l.tokens.filter(real));
+ return archived.some(p=>linkedPhysicalCount(p.lines||[])>located)||
+  (!located&&tokens.some(t=>typeof t.as==='string'));
+}
+// Global sequence alignment across physical rows. Costs favour exact glyphs,
+// then recognised alternatives, then replacements; gaps are never assigned
+// invented coordinates. The bounded fallback retains exact anchors only.
+function linkedAlignPhysical(before,incoming,align){
+ const old=before.flatMap((l,line)=>l.tokens.map(t=>({t,line}))),a=old,b=incoming;
+ const key=t=>JSON.stringify([t.w,t.sz||'',t.tal||0,t.as??null]);
+ const A=a.map(x=>key(x.t)),B=b.map(x=>key(x.token)),matches=new Map();
+ let start=0,end=0;while(start<A.length&&start<B.length&&A[start]===B[start]){matches.set(start,start);start++;}
+ while(end<A.length-start&&end<B.length-start&&A[A.length-1-end]===B[B.length-1-end]){matches.set(B.length-1-end,A.length-1-end);end++;}
+ const n=A.length-start-end,m=B.length-start-end;
+ if(n&&m&&n*m<=4e6){
+  const stride=m+1,dir=new Uint8Array((n+1)*stride);let prev=new Uint32Array(stride),now=new Uint32Array(stride);
+  for(let j=1;j<=m;j++){prev[j]=3*j;dir[j]=2;}
+  for(let i=1;i<=n;i++){now[0]=3*i;dir[i*stride]=1;for(let j=1;j<=m;j++){
+   const x=start+i-1,y=start+j-1,t=a[x].t,u=b[y].token;
+   const cost=A[x]===B[y]?0:t.w===u.w||(t.alts||[]).includes(u.w)?1:4;
+   const sub=prev[j-1]+cost,del=prev[j]+3,ins=now[j-1]+3;
+   if(sub<=del&&sub<=ins){now[j]=sub;dir[i*stride+j]=0;}
+   else if(del<=ins){now[j]=del;dir[i*stride+j]=1;}else{now[j]=ins;dir[i*stride+j]=2;}
+  }[prev,now]=[now,prev];}
+  let i=n,j=m;while(i||j){const d=dir[i*stride+j];if(d===0){matches.set(start+j-1,start+i-1);i--;j--;}else if(d===1)i--;else j--;}
+ }else if(n&&m){
+  const index=new Map(a.map((x,i)=>[x.t,i]));
+  for(const [j,x] of align([a.map(x=>x.t)],[b.map(x=>x.token)])[0].entries())if(x.exact&&x.old&&index.has(x.old.t))matches.set(j,index.get(x.old.t));
+ }
+ const next=new Array(b.length);let right=null;for(let i=b.length-1;i>=0;i--){if(matches.has(i))right=i;next[i]=right;}
+ let left=null;return b.map((x,i)=>{const k=matches.get(i),match=k===undefined?null:a[k];
+  if(match){left=i;return {token:x.token,match,line:match.line,exact:A[k]===B[i]};}
+  const r=next[i],l=left;
+  // Incoming line breaks are only hints for placing unlocated insertions;
+  // they cannot create or merge physical rows.
+  const near=l===null?r:r!==null&&b[l].row!==x.row&&b[r].row===x.row?r:l;
+  return {token:x.token,match:null,line:near===null?0:a[matches.get(near)].line,exact:false};
+ });
+}
 function linkedApplySource(source,align){
- if(!res)return false;const before=res.lines.map(clean),parts=source.replace(/\r\n?/g,'\n').split('\n');
- const parseLine=line=>{if(!line)return [];const p=parseExpr(line,false);if(p.t){const tokens=p.t.map(t=>({...t}));let inC=false;const T=[];for(const t of tokens){if(t.w==='[')inC=true;if(t.w===']')inC=false;if(inC&&t.w===','&&T.length&&/^[a-z]/.test(T.at(-1).w)){T.at(-1).tal=(T.at(-1).tal||0)+1;continue;}T.push(t);}if(lineText({tokens:T},false,false,true)===line)return T;}
-  // Preserve source exactly even when it is not valid Reader glyph grammar.
-  // This is an editable literal, not interpreted markup or a fabricated glyph.
-  return [{w:'"'+line,as:line}];};
- const incoming=parts.map(parseLine),aligned=align(before.map(l=>l.tokens),incoming);
- const next=aligned.map((row,i)=>{
-  const counts=new Map();for(const x of row)if(x.old)counts.set(x.old.line,(counts.get(x.old.line)||0)+1);
-  const chosen=[...counts].sort((a,b)=>b[1]-a[1]||Math.abs(a[0]-i)-Math.abs(b[0]-i))[0]?.[0]??(before[i]?i:null);
-  const old=chosen===null?null:before[chosen];
-  const em=Math.max(4,res.em||12),prior=before[Math.min(i,before.length-1)]?.box;
-  const box=old?.box??{x0:prior?.x0??0,x1:prior?.x1??Math.max(em,res.w||em),y0:Math.min(Math.max(0,(res.h||em)-em),i*em),y1:Math.min(res.h||em,(i+1)*em)};
-  const tokens=row.map(({token,old:match,exact})=>{
-   if(exact&&match.line===chosen)return structuredClone(match.t);
-   const geometry=match&&match.line===chosen?Object.fromEntries(['x','xa','xb','xs','in'].filter(k=>Object.hasOwn(match.t,k)).map(k=>[k,structuredClone(match.t[k])])):{x:null,in:0};
-   return {...geometry,tal:0,sz:'',...token,szU:1,ed:1,ok:1,q:0,conf:1,alts:[]};});
-  const unchanged=old&&row.length===old.tokens.length&&row.every((x,j)=>x.exact&&x.old.line===chosen&&x.old.t===old.tokens[j]);
-  if(unchanged)return {...structuredClone(old),tokens};
-  // Keep the original line geometry and ink pieces when possible, but remove
-  // stale grammar/gap suggestions and line-confirmation flags after an edit.
-  return {...(old?structuredClone(old):{}),box:structuredClone(box),tokens,gaps:[],miss:[],pieces:old?.pieces?structuredClone(old.pieces):[],okd:0,blank:tokens.length?0:1};
+ if(!res)return false;const before=res.lines.map(clean),incoming=linkedSourceTokens(source);
+ const aligned=linkedAlignPhysical(before,incoming,align);
+ // No recognition geometry: show individually editable, unlocated words in
+ // one review row. Never invent glyph boxes or coordinates.
+ const em=Math.max(4,res.em||12),rows=before.length?before:[{box:{x0:0,x1:Math.max(em,res.w||em),y0:0,y1:Math.min(res.h||em,em)},tokens:[],gaps:[],miss:[],pieces:[]}];
+ const buckets=rows.map(()=>[]);for(const x of aligned)buckets[x.line].push(x);
+ const next=rows.map((old,i)=>{const row=buckets[i],tokens=row.map(({token,match,exact})=>{
+  if(exact&&!token.linkedUnparsed)return structuredClone(match.t);
+  const geometry=match?Object.fromEntries(['x','xa','xb','xs','in'].filter(k=>Object.hasOwn(match.t,k)).map(k=>[k,structuredClone(match.t[k])])):{x:null,in:0};
+  // A text correction is authoritative, but its correspondence to the ink
+  // is a proposal until reviewed; retain the recogniser's prior alternatives.
+  const prior=match?.t,alts=[...new Set([prior?.w,...(prior?.alts||[])].filter(w=>w&&w!==token.w))];
+  return {...geometry,tal:0,sz:'',...token,szU:1,ed:1,ok:0,q:1,conf:prior?.conf??0,alts,...(prior?{orig:structuredClone(prior.orig||{w:prior.w,sz:prior.sz||'',tal:prior.tal||0})}:{}),why:match?'Anki transcription differs from the recognised glyph. Check its position.':'Anki transcription has no matching glyph position. Check this word.'};
+ });
+ const unchanged=row.length===old.tokens.length&&row.every((x,j)=>x.exact&&x.match.t===old.tokens[j]);
+ if(unchanged)return {...structuredClone(old),tokens};
+ return {...structuredClone(old),tokens,gaps:[],miss:[],pieces:structuredClone(old.pieces||[]),okd:0,blank:tokens.length?0:1};
  });
  close();CHK.clear();res.lines=next;if(!cur)fresh();paint();return true;
 }
@@ -1163,7 +1228,7 @@ const mods=()=>K||(K=Promise.all([
 
 // D: the open deck. st is what is kept between visits: one entry per image, which one is open, unexported changes.
 const RB0=$('rb').textContent;let D=null,st=null,H=new Map(),pendingHist=null,saveTimer=0,busy=false;
-let linkedApi=null,linkedSession=null,linkedUnsub=null,linkedQueued=false,linkedLoading=false,linkedSaveError=null,linkedWrite=Promise.resolve(),linkedCaptureBaseline=null,linkedApplying=false;
+let linkedApi=null,linkedSession=null,linkedUnsub=null,linkedQueued=false,linkedLoading=false,linkedSaveError=null,linkedWrite=Promise.resolve(),linkedCaptureBaseline=null,linkedApplying=false,linkedRepairing=false,linkedRepairFailure=null;
 const LINKACTIVE='linked-active';
 async function linkedModules(){linkedApi??=await import('./js/anki-reader-bridge.js?v=114');linkedSession??=await import('./js/anki-reader-session.js?v=114');}
 const isZip=f=>/\.zip$/i.test(f.name||'')||/zip/.test(f.type||'');
@@ -1228,12 +1293,12 @@ function keep(now){if(!D)return;if(D.linked)return keepLinked();clearTimeout(sav
 window.readerDeckResume=async()=>{const q=new URLSearchParams(location.search),requested=q.get('deckId');if(requested){if(!await openLinked(requested,q.get('cardId')))$('linkedResumePrevious').hidden=false;return true;}let active;try{active=await imgStore('readonly',s=>s.get(LINKACTIVE));}catch(e){console.error(e);}if(active?.deckId){if(!await openLinked(active.deckId))$('linkedResumePrevious').hidden=false;return true;}let r=null;try{r=await imgStore('readonly',s=>s.get(KEEPID));}catch(e){console.error(e);}if(!r||!r.file||!$('work').hidden)return false;
   $('drop').querySelector('p').textContent='Opening the deck you were working on…';const f=r.file instanceof File?r.file:new File([r.file],r.fileName||'deck.zip');
   const ok=await openDeck(f,r.st);if(!ok)$('drop').querySelector('p').textContent='or drop an image or deck here, or paste an image (PNG, JPEG or SVG)';return ok;};
-addEventListener('beforeunload',e=>{if(D&&st&&(D.linked?!!(linkedSaveError||pageSaveError||busy):st.dirty)){e.preventDefault();e.returnValue='';}});
+addEventListener('beforeunload',e=>{if(D&&st&&(D.linked?!!(linkedSaveError||pageSaveError||busy||linkedRepairing):st.dirty)){e.preventDefault();e.returnValue='';}});
 addEventListener('pagehide',()=>{if(D)keep(true);});
 
 // files: a zip is a deck; an image while a deck is open closes the deck first (after asking, if it has unexported changes)
 const lose=()=>!D||D.linked||!st.dirty||confirm('This deck has changes that haven’t been exported, and they will be lost. Continue?');
-window.readerOpenFile=async f=>{if(!f||busy||linkedLoading)return;if(!D){linkedUrlClear();$('linkedResumePrevious').hidden=true;await imgStore('readwrite',s=>s.delete(LINKACTIVE)).catch(e=>console.error(e));}if(D?.linked){try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(true);await imgStore('readwrite',s=>s.delete(LINKACTIVE));}if(isZip(f)){if(!lose())return;await openDeck(f);return;}if(D){if(!lose())return;closeDeck(true);}load(f);};
+window.readerOpenFile=async f=>{if(!f||busy||linkedLoading||linkedRepairing)return;if(!D){linkedUrlClear();$('linkedResumePrevious').hidden=true;await imgStore('readwrite',s=>s.delete(LINKACTIVE)).catch(e=>console.error(e));}if(D?.linked){try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(true);await imgStore('readwrite',s=>s.delete(LINKACTIVE));}if(isZip(f)){if(!lose())return;await openDeck(f);return;}if(D){if(!lose())return;closeDeck(true);}load(f);};
 
 // ---- live Anki decks: the library owns the cards; this page owns only OCR drafts ----
 function linkedUrlClear(){const u=new URL(location.href);u.searchParams.delete('deckId');u.searchParams.delete('cardId');history.replaceState(null,'',u.href);}
@@ -1253,23 +1318,23 @@ function setupLinked(deck,records,archived,selection,whole){
 }
 function selectionLinked(){const it=D?.imgs[st?.cur];return {cardId:it?.card.id,pos:it?.pos,index:st?.cur??0,source:it?.record.source};}
 async function verifyLinked(deck,records){const map=new Map(),byId=new Map(records.map(r=>[r.cardId,r]));for(const c of deck.cards){const r=byId.get(c.id);if(r?.source&&JSON.stringify(r.names)===JSON.stringify(linkedSession.imageNames(c)))map.set(c.id,await linkedSession.sourceKey(linkedApi,deck,c,hash));}return map;}
-async function openLinked(id,cardId){if(busy||linkedLoading)return false;linkedLoading=true;window.readerOpeningLinked=true;say('');try{
+async function openLinked(id,cardId){if(busy||linkedLoading||linkedRepairing)return false;linkedLoading=true;window.readerOpeningLinked=true;say('');try{
  await linkedModules();const deck=await linkedApi.readReaderDeck(id),kept=await imgStore('readonly',s=>s.get(linkedSession.draftId(id))),prior=kept?.records||[],verified=await verifyLinked(deck,prior),{records,archived}=linkedSession.reconcileRecords(deck,prior,verified);
  if(D?.linked){await preserveLinked();closeDeck(true);} // normally only called at startup
  setupLinked(deck,records,[...(kept?.archived||[]),...archived],{cardId:cardId||kept?.cardId,pos:cardId?0:kept?.pos},kept?.whole);
  linkedUnsub=linkedApi.subscribeDeckChanges(queueLinkedRefresh);await keepLinked();if(linkedSaveError)throw linkedSaveError;
  if(D.imgs.length)await loadLinked(st.cur);return true;
  }catch(e){console.error(e);say('Could not open Anki deck: '+e.message,true);return false;}finally{linkedLoading=false;window.readerOpeningLinked=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
-async function loadLinked(i){const it=D.imgs[i];if(!it)return;job++;clearView();st.cur=i;linkedCaptureBaseline=null;const r=it.record;
+async function loadLinked(i){const it=D.imgs[i];if(!it)return;job++;clearView();st.cur=i;linkedCaptureBaseline=null;linkedRepairFailure=null;const r=it.record;
  // A previously untouched record is bound to the exact ordered image bytes before OCR starts.
  if(!r.source)r.source=await linkedSession.sourceKey(linkedApi,D,it.card,hash);
  const blob=it.blob||await linkedApi.readReaderImage(D.id,D.revision,it.card.id,it.filename);it.blob=blob;if(!it.url)it.url=URL.createObjectURL(blob);
  const b=blob.slice(0,blob.size,blob.type);b.deck=true;b.name=it.filename;b.readerScope=linkedSession.scopeKey(D.id,r,it.pos);await keepLinked();if(linkedSaveError)throw linkedSaveError;await load(b);if($('work').hidden)throw Error('Image could not be decoded.');if(res)captureLinked();
 }
-async function goLinked(i,first){if(!D?.linked||busy||linkedLoading||i<0||i>=D.imgs.length||(!first&&i===st.cur&&res))return;linkedLoading=true;try{await preserveLinked();await loadLinked(i);}catch(e){say('Could not open image: '+e.message);if(/Deck changed/.test(e.message))linkedQueued=true;}finally{linkedLoading=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
+async function goLinked(i,first){if(!D?.linked||busy||linkedLoading||linkedRepairing||i<0||i>=D.imgs.length||(!first&&i===st.cur&&res))return;linkedLoading=true;try{await preserveLinked();await loadLinked(i);}catch(e){say('Could not open image: '+e.message);if(/Deck changed/.test(e.message))linkedQueued=true;}finally{linkedLoading=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
 function queueLinkedRefresh(){if(!D?.linked)return;linkedQueued=true;drainLinked();}
-function drainLinked(){if(linkedQueued&&D?.linked&&!busy&&!linkedLoading&&!document.hidden){linkedQueued=false;void refreshLinked();}}
-async function refreshLinked(force=false){if(!D?.linked||busy||linkedLoading){if(D?.linked)linkedQueued=true;return;}linkedLoading=true;try{
+function drainLinked(){if(linkedQueued&&D?.linked&&!busy&&!linkedLoading&&!linkedRepairing&&!document.hidden){linkedQueued=false;void refreshLinked();}}
+async function refreshLinked(force=false){if(!D?.linked||busy||linkedLoading||linkedRepairing){if(D?.linked)linkedQueued=true;return;}linkedLoading=true;try{
  await preserveLinked();const selection=selectionLinked(),deck=await linkedApi.readReaderDeck(D.id);if(!force&&deck.revision===D.revision)return;
  const verified=await verifyLinked(deck,st.records),{records,archived}=linkedSession.reconcileRecords(deck,st.records,verified),whole=st.whole,oldArchive=st.archived;
  setupLinked(deck,records,[...oldArchive,...archived],selection,whole);const it=D.imgs[st.cur];
@@ -1278,7 +1343,7 @@ async function refreshLinked(force=false){if(!D?.linked||busy||linkedLoading){if
  }catch(e){console.error(e);say('Deck refresh stopped: '+e.message,true);if(/Editable deck no longer available/.test(e.message)){// keep saved drafts, remove unavailable live view
    closeDeck(false);linkedUrlClear();say('This Anki deck is no longer available. Your Reader drafts were retained.',true);
  }}finally{linkedLoading=false;if(D?.linked&&D.imgs.length)render();drainLinked();}}
-async function saveLinked(currentOnly=false,openAfter=false){if(!D?.linked||busy||linkedLoading)return false;busy=true;say('');let count=0,navigated=false;
+async function saveLinked(currentOnly=false,openAfter=false){if(!D?.linked||busy||linkedLoading||linkedRepairing)return false;busy=true;say('');let count=0,navigated=false;
  if(openAfter){$('dkx').textContent='Exporting…';if(D.imgs.length)controls();else $('dkx').disabled=true;}
  try{
  await preserveLinked();const current=selectionLinked(),ids=currentOnly?[current.cardId]:st.records.map(r=>r.cardId);
@@ -1318,11 +1383,11 @@ async function saveLinked(currentOnly=false,openAfter=false){if(!D?.linked||busy
   // from history, its existing pageshow/focus listener refreshes it normally.
   if(!navigated){linkedQueued=false;await refreshLinked();}
  }}
-async function openAnki(){if(!D?.linked||busy||linkedLoading)return;try{await preserveLinked();location.assign(linkedApi.builderDeckUrl(D.id,D.imgs[st.cur]?.card.id));}catch(e){say('Draft could not be saved: '+e.message);}}
-async function resolveLinked(){if(D?.linked&&!busy&&!linkedLoading)await refreshLinked(true);}
+async function openAnki(){if(!D?.linked||busy||linkedLoading||linkedRepairing)return;try{await preserveLinked();location.assign(linkedApi.builderDeckUrl(D.id,D.imgs[st.cur]?.card.id));}catch(e){say('Draft could not be saved: '+e.message);}}
+async function resolveLinked(){if(D?.linked&&!busy&&!linkedLoading&&!linkedRepairing)await refreshLinked(true);}
 
-$('linkedEmptyClose').onclick=async()=>{if(busy||linkedLoading)return;try{await preserveLinked();closeDeck(false);}catch(e){say('Draft could not be saved: '+e.message);}};
-$('linkedResumePrevious').onclick=async()=>{if(busy||linkedLoading)return;linkedUrlClear();await imgStore('readwrite',s=>s.delete(LINKACTIVE));$('linkedResumePrevious').hidden=true;await resumeImage();};
+$('linkedEmptyClose').onclick=async()=>{if(busy||linkedLoading||linkedRepairing)return;try{await preserveLinked();closeDeck(false);}catch(e){say('Draft could not be saved: '+e.message);}};
+$('linkedResumePrevious').onclick=async()=>{if(busy||linkedLoading||linkedRepairing)return;linkedUrlClear();await imgStore('readwrite',s=>s.delete(LINKACTIVE));$('linkedResumePrevious').hidden=true;await resumeImage();};
 $('dka').onclick=openAnki;$('dkr').onclick=()=>refreshLinked(true);$('dkresolve').onclick=resolveLinked;$('linkedEmptyOpen').onclick=openAnki;$('linkedEmptyRefresh').onclick=()=>refreshLinked(true);
 addEventListener('focus',queueLinkedRefresh);addEventListener('pageshow',queueLinkedRefresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueLinkedRefresh();});
 
@@ -1333,13 +1398,69 @@ async function go(i,first){if(D?.linked)return goLinked(i,first);if(!D||i<0||i>=
 function nextOpen(){if(!D)return -1;const n=D.imgs.length;for(let k=1;k<=n;k++){const j=(st.cur+k)%n;if(st.imgs[j].state==='open')return j;}return -1;}
 function complete(){return !!D&&st.imgs.every(s=>s.state!=='open');}
 function dirty(){if(!st.dirty){st.dirty=true;}keep();}
-function markDone(){const s=st.imgs[st.cur];if(!res)return false;const t=D.linked&&s.text!==null&&s.signature!==null&&s.signature===linkedContentSignature()?s.text:plain();if(D.linked&&!t.trim()){say('No transcription text to save.');return false;}if(D.linked){const r=D.imgs[st.cur].record;if(t!==s.text||(t!==s.doneText&&t!==r.committed&&!(s.editedAt>0)))linkedSession.noteTextEdit(r,s);}s.state='done';s.doneText=t;s.text=s.doneText;dirty();render();return true;}
-async function doneAndNext(){if(D?.linked){if(busy||linkedLoading||!res)return;if(complete()){await saveLinked(false,true);return;}if(st.imgs[st.cur].state==='open'&&!markDone())return;if(!await saveLinked(!complete()))return;const j=nextOpen();if(j>=0)await go(j);return;}if(complete()){exportDeck();return;}const s=st.imgs[st.cur];if(s.state==='open')markDone();const j=nextOpen();if(j<0){render();return;}await go(j);}
+function markDone(){const s=st.imgs[st.cur];if(!res)return false;if(D.linked&&res===linkedRepairFailure){say('Restore the glyph positions before marking this image done. Your draft is retained.');return false;}const t=D.linked&&s.text!==null&&s.signature!==null&&s.signature===linkedContentSignature()?s.text:plain();if(D.linked&&!t.trim()){say('No transcription text to save.');return false;}if(D.linked){const r=D.imgs[st.cur].record;if(t!==s.text||(t!==s.doneText&&t!==r.committed&&!(s.editedAt>0)))linkedSession.noteTextEdit(r,s);}s.state='done';s.doneText=t;s.text=s.doneText;dirty();render();return true;}
+async function doneAndNext(){if(D?.linked){if(busy||linkedLoading||linkedRepairing||!res)return;if(complete()){await saveLinked(false,true);return;}if(st.imgs[st.cur].state==='open'&&!markDone())return;if(!await saveLinked(!complete()))return;const j=nextOpen();if(j>=0)await go(j);return;}if(complete()){exportDeck();return;}const s=st.imgs[st.cur];if(s.state==='open')markDone();const j=nextOpen();if(j<0){render();return;}await go(j);}
 
 // after every reading or change of the open image: its flags, its text, and done going back to open if it changed
+// Upgrade only a damaged live-deck workspace. Re-read the same current image
+// with the ordinary OCR engine; keep the old workspace and authoritative text
+// before replacing anything. A healthy restored reading is never re-read.
+async function recoverLinkedGeometry(i,s,source){
+ if(linkedRepairing||!D?.linked||!res)return;
+ const it=D.imgs[i],deck=D.id,old=record(),prior=structuredClone(s),oldJob=job;
+ linkedRepairing=true;linkedRepairFailure=null;
+ const buttons=['rl','rr','cr','cok','cno','file'].map(id=>[$(id),$(id).disabled]);
+ for(const [b] of buttons)b.disabled=true;
+ try{
+  close();
+  st.archived.push({cardId:it.card.id,source:it.record.source,pos:it.pos,reason:'legacy-ocr-geometry-recovery',page:old,state:prior});
+  // Persist the recovery source before OCR; a reload during repair must not
+  // mistake the old collapsed workspace for a newer manual edit.
+  s.incoming=source;
+  clearView('Re-reading the image to restore its glyph positions…');restored=0;
+  $('pg').hidden=false;$('pg').removeAttribute('value');render();
+  await preserveLinked();
+  if(D?.id!==deck||D.imgs[st.cur]!==it||job!==oldJob)return;
+  const id=++job,cuts=structuredClone(old.cuts||[]),g=gray(src);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  loc=loc||await O.loadModel(M);
+  const r=O.readPage(loc,g,src.width,src.height,{cuts});
+  if(job!==id||D?.id!==deck||D.imgs[st.cur]!==it)return;
+  if(!linkedPhysicalCount(r.lines))throw Error('No glyph positions were found in the new reading.');
+  $('pg').hidden=true;res=r;res.cuts=cuts;restored=0;
+  // The same preparation steps used by done(), with the preserved manual cuts.
+  prep(r.lines);needNP();autoScale();show(src,r.angle,r.w,r.h);base='';suggest();fresh();paint();
+  linkedApplySource(source,linkedSession.alignTokens);
+  // Persist the repaired page before marking its integration state upgraded.
+  await flush();if(pageSaveError)throw pageSaveError;
+  delete s.incoming;s.physicalVersion=1;s.signature=linkedContentSignature();linkedCaptureBaseline=s.signature;
+  s.read=true;s.flags=all().filter(a=>a.t.q).length;s.text=source;
+  await keepLinked();if(linkedSaveError)throw linkedSaveError;
+  say('Image reading restored. Check any highlighted words before marking it done.');
+ }catch(e){
+  console.error(e);if(D?.id===deck&&D.imgs[st.cur]===it){
+   $('pg').hidden=true;for(const k of Object.keys(s))delete s[k];Object.assign(s,prior);
+   // Keep the text waiting for reconciliation if the user chooses Read again.
+   s.incoming=source;restore(structuredClone(old));base='';await flush();linkedRepairFailure=res;
+   await keepLinked();say('Could not restore the glyph positions: '+(e.message||e)+'. Your previous work was retained. Use Start over / Read it again to retry.');
+  }
+ }finally{
+  linkedRepairing=false;for(const [b,disabled] of buttons)b.disabled=disabled;
+  if(D?.linked&&D.imgs.length)render();drainLinked();
+ }
+}
 function captureLinked(){if(!D||!res||$('work').hidden||!st.imgs[st.cur]||linkedApplying)return;const i=st.cur,s=st.imgs[i];
   if(pendingHist===i){pendingHist=null;const h=H.get(i);if(h&&h.curSig===fullSig()){U=h.U;Z=h.Z;cur=h.cur;curSig=h.curSig;btns();}}
-  if(D.linked){const r=D.imgs[i].record;
+  if(D.linked){const it=D.imgs[i],r=it.record;
+   if(linkedRepairing||res===linkedRepairFailure)return;
+   const source=Object.hasOwn(s,'incoming')?s.incoming:s.text;
+   // Old versions sometimes merged physical lines or saved a single literal
+   // without coordinates. Their archived page is evidence of lost geometry.
+   if(restored&&!s.physicalVersion&&typeof source==='string'&&source.trim()){
+    const fromAnki=Object.hasOwn(s,'incoming')||s.text===r.committed||(s.editedAt||0)<=(r.ankiEditedAt||0);
+    const pages=fromAnki?(st.archived||[]).filter(a=>a.cardId===r.cardId&&a.source===r.source&&a.pos===it.pos&&a.page?.key===pageKey()).map(a=>a.page):[];
+    if(linkedNeedsGeometry(res.lines,pages)){void recoverLinkedGeometry(i,s,source);return;}
+   }
    if(Object.hasOwn(s,'incoming')){
     const source=s.incoming;
     if(plain()!==source){
@@ -1347,7 +1468,7 @@ function captureLinked(){if(!D||!res||$('work').hidden||!st.imgs[st.cur]||linked
      if(typeof record==='function'&&imgId)st.archived.push({cardId:r.cardId,source:r.source,pos:D.imgs[i].pos,reason:'superseded-transcription',page:record()});
      linkedApplying=true;try{linkedApplySource(source,linkedSession.alignTokens);}finally{linkedApplying=false;}
     }
-    delete s.incoming;s.signature=linkedContentSignature();linkedCaptureBaseline=s.signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;s.text=source;
+    delete s.incoming;s.physicalVersion=1;s.signature=linkedContentSignature();linkedCaptureBaseline=s.signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;s.text=source;
     keep();render();return;
    }
    if(linkedCaptureBaseline===null&&s.signature&&s.editedAt>0&&s.text!==null&&s.signature!==linkedContentSignature()&&s.text!==plain()){
@@ -1357,7 +1478,7 @@ function captureLinked(){if(!D||!res||$('work').hidden||!st.imgs[st.cur]||linked
    // Initial recognition/restoration does not outrank a saved Anki edit.
    // Only a subsequent actual change of token contents advances the clock.
    const changed=linkedCaptureBaseline!==null&&signature!==linkedCaptureBaseline;
-   linkedCaptureBaseline=signature;s.signature=signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;
+   linkedCaptureBaseline=signature;s.physicalVersion=1;s.signature=signature;s.read=true;s.flags=all().filter(a=>a.t.q).length;
    if(changed){linkedSession.noteTextEdit(r,s);s.text=t;flush();if(s.state==='done'&&t!==s.doneText){s.state='open';st.dirty=true;}if(was!==t)st.dirty=true;}
    else if(was===null)s.text=t;
    keep();render();return;
@@ -1367,6 +1488,7 @@ function captureLinked(){if(!D||!res||$('work').hidden||!st.imgs[st.cur]||linked
   if(s.state==='done'&&t!==s.doneText){s.state='open';st.dirty=true;}
   keep();render();}
 addEventListener('reader-text',captureLinked);
+addEventListener('reader-select',()=>{if(!D?.linked||!sel||sel.x!=null)return;const c=$('crop'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);});
 
 // ---- what is shown ----
 function badge(s,it){if(s.state==='ignored')return['⊘ ignored','ignored'];if(s.state==='done')return['✓ done','done'];if(!s.read)return[it.deckText?'in deck':'not read','unread'];return[`${s.flags} to check`,'open'];}
@@ -1383,7 +1505,7 @@ function controls(){if(!D||!D.imgs.length)return;const s=st.imgs[st.cur],it=D.im
   $('dkig').textContent=s.state==='ignored'?'Use this image':'Ignore image';$('dkdn').textContent=s.state==='done'?'Mark as not done':'Mark image done';$('dkdn').hidden=s.state==='ignored';
   $('dknw').hidden=!ready||!fl;
   const g=$('dkgo');g.hidden=!ready||(s.state==='open'&&fl>0&&!complete());g.textContent=D.linked?(s.state==='open'?'Mark done & next image':complete()?'Export to Anki deck':'Next image'):complete()?'All done · Download deck ZIP':s.state==='open'?'Mark done & next image':'Next image';
-  if(D.linked){$('dkx').disabled=busy||linkedLoading;$('dka').disabled=busy||linkedLoading;$('dkr').disabled=busy||linkedLoading;$('dkresolve').hidden=!linkedSession.hasAmbiguousTarget(it.card);$('dkresolve').disabled=busy||linkedLoading;$('dkdn').disabled=!ready||busy||linkedLoading;$('dkig').disabled=busy||linkedLoading;g.disabled=busy||linkedLoading;}
+  if(D.linked){$('dkx').disabled=busy||linkedLoading||linkedRepairing;$('dka').disabled=busy||linkedLoading||linkedRepairing;$('dkr').disabled=busy||linkedLoading||linkedRepairing;$('dkresolve').hidden=!linkedSession.hasAmbiguousTarget(it.card);$('dkresolve').disabled=busy||linkedLoading||linkedRepairing;$('dkdn').disabled=!ready||busy||linkedLoading||linkedRepairing;$('dkig').disabled=busy||linkedLoading||linkedRepairing;g.disabled=busy||linkedLoading||linkedRepairing;}
   if(s.state==='ignored')note('This image is ignored: it won’t be saved into the deck or put in the transcript.');
   else if(!it.canSave)note('This card has no editable blocks in the deck, so its reading can’t be saved into it.');
   else if(D.linked&&linkedSession.hasAmbiguousTarget(it.card)&&!it.record.resolution)note('The transcription block cannot be identified safely. Your draft is retained; review the block before exporting.');
@@ -1393,10 +1515,10 @@ function controls(){if(!D||!D.imgs.length)return;const s=st.imgs[st.cur],it=D.im
 // ---- the controls ----
 $('dkp').onclick=()=>D&&go(st.cur-1);$('dkf').onclick=()=>D&&go(st.cur+1);
 $('dkgo').onclick=()=>doneAndNext();$('dknw').onclick=()=>next();
-$('dkdn').onclick=()=>{if(!D||!res||D.linked&&(busy||linkedLoading))return;const s=st.imgs[st.cur];if(s.state==='done'){s.state='open';dirty();render();}else markDone();};
-$('dkig').onclick=()=>{if(!D||D.linked&&(busy||linkedLoading))return;const s=st.imgs[st.cur];s.state=s.state==='ignored'?'open':'ignored';dirty();render();};
-$('dkfirst').onchange=e=>{if(!D||D.linked&&(busy||linkedLoading))return;const s=st.imgs[0];s.state=e.target.checked?(s.state==='ignored'?'open':s.state):'ignored';dirty();render();if(!e.target.checked&&st.cur===0){const j=nextOpen();if(j>=0)go(j);}else if(e.target.checked&&st.cur!==0)go(0);};
-$('dkc').onclick=async()=>{if(busy||linkedLoading||!lose())return;if(D?.linked)try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(false);};
+$('dkdn').onclick=()=>{if(!D||!res||D.linked&&(busy||linkedLoading||linkedRepairing))return;const s=st.imgs[st.cur];if(s.state==='done'){s.state='open';dirty();render();}else markDone();};
+$('dkig').onclick=()=>{if(!D||D.linked&&(busy||linkedLoading||linkedRepairing))return;const s=st.imgs[st.cur];s.state=s.state==='ignored'?'open':'ignored';dirty();render();};
+$('dkfirst').onchange=e=>{if(!D||D.linked&&(busy||linkedLoading||linkedRepairing))return;const s=st.imgs[0];s.state=e.target.checked?(s.state==='ignored'?'open':s.state):'ignored';dirty();render();if(!e.target.checked&&st.cur===0){const j=nextOpen();if(j>=0)go(j);}else if(e.target.checked&&st.cur!==0)go(0);};
+$('dkc').onclick=async()=>{if(busy||linkedLoading||linkedRepairing||!lose())return;if(D?.linked)try{await preserveLinked();}catch(e){say('Draft could not be saved: '+e.message);return;}closeDeck(false);};
 $('dkx').onclick=()=>D?.linked?saveLinked(false,true):exportDeck();
 addEventListener('keydown',e=>{if(!D||!D.imgs.length||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.key==='['){e.preventDefault();go(st.cur-1);}else if(e.key===']'){e.preventDefault();go(st.cur+1);}});
 
