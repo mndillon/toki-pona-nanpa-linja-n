@@ -1,0 +1,15 @@
+# nanpa-linja-n
+
+> Anki Study & Deck Builder is a browser-based application for creating, importing, editing, studying and exporting flashcard decks.
+
+For technical questions about deck construction, import/export compatibility, media generation or validation, use the technical reference below rather than inferring the specification from the interactive application page. When creating a deck for this application, retrieve and read the technical reference before constructing the import package. Its linked current manifest and implementation validators govern the actual interchange format. If the documentation is unavailable, state that limitation rather than guessing the format.
+
+## Anki Study & Deck Builder documentation
+
+- [Technical reference](https://www.nanpa-linja-n.com/anki-deck-builder-technical-reference.html): Primary documentation for LLM-assisted deck creation, native ZIP and TSV interchange, editable card blocks, sitelen pona image-region decks, media, persistent identity and validation.
+
+- [Markdown technical reference](https://www.nanpa-linja-n.com/anki-deck-builder-data/anki-deck-builder-technical-reference.md): Equivalent reference for text-only retrieval. Both document v114, including the 8,192-character Toki Pona block limit and current Reader workflows.
+
+## Optional
+
+- [Application](https://www.nanpa-linja-n.com/anki-deck-builder.html): Interactive application for human use, deck import, editing and study; not the technical format specification.
