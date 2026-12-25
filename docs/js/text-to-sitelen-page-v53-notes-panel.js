@@ -3,17 +3,50 @@ import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN,
   TEXT_FONT_OPTION_NANPA_LINJA_N
-} from "./sitelen-font-pair-controller-merged-updated-font-label.js?v=29";
+} from "./sitelen-font-pair-controller-merged-updated-font-label.js?v=30";
 
 import { CartoucheApi } from './cartouche-api-v3-previewdesc.js?v=35';
-import { SitelenVectorExporter } from './sitelen-vector-exporter.js?v=178';
-import { createTokiPonaVoice } from './toki-pona-voice-api.js?v=92';
-import {
-  buildSitelenSentenceAudioBuffersFromRawText,
-  extractSpeechSegmentsFromRenderPlan,
-  stopSitelenAudioPlayback,
-  summarizeSkippedAudio as summarizeSitelenAudioSkipped
-} from './sitelen-audio-plan.js?v=85';
+
+// Loaded after the first render (or on first use): none of it is needed to
+// draw sitelen pona. The voice API alone pulls in a second renderer copy.
+let audioModules = null;
+let audioModulesPromise = null;
+function loadAudioModules() {
+  if (!audioModulesPromise) {
+    audioModulesPromise = Promise.all([
+      import('./toki-pona-voice-api.js?v=92'),
+      import('./sitelen-audio-plan.js?v=85')
+    ]).then(([voiceApi, audioPlan]) => {
+      audioModules = { ...audioPlan, createTokiPonaVoice: voiceApi.createTokiPonaVoice };
+      return audioModules;
+    }).catch((err) => {
+      audioModulesPromise = null;
+      throw err;
+    });
+  }
+  return audioModulesPromise;
+}
+
+const PDF_LIB_URL = "./vendor/pdf-lib.min.js?v=49";
+let pdfLibPromise = null;
+function ensurePdfLibLoaded() {
+  if (window.PDFLib) return Promise.resolve();
+  if (!pdfLibPromise) {
+    pdfLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = PDF_LIB_URL;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        pdfLibPromise = null;
+        script.remove();
+        reject(new Error("PDF support could not be loaded. Check your connection and try again."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return pdfLibPromise;
+}
+
 let pageMap = new Map();
 
 "use strict";
@@ -483,7 +516,7 @@ let sitelenVectorReady = false;
 const VECTOR_DIAGNOSTIC_DEBUG = true;
 const VECTOR_DIAG_IMPORTS = Object.freeze({
   renderer: "./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317",
-  fontController: "./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=29",
+  fontController: "./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=30",
   cartoucheApi: "./js/cartouche-api-v3-previewdesc.js?v=35",
   vectorExporter: "./js/sitelen-vector-exporter.js?v=178",
   vectorWasm: "./wasm/sitelen_vector_wasm.js?v=144"
@@ -598,7 +631,10 @@ async function ensureVectorExporterReady() {
   if (!sitelenVectorExporterPromise) {
     sitelenVectorExporterPromise = (async () => {
       vectorDiag("ensureVectorExporterReady START", { imports: VECTOR_DIAG_IMPORTS, location: window.location.href });
-      const renderer = await ensureRendererReady();
+      const [renderer, { SitelenVectorExporter }] = await Promise.all([
+        ensureRendererReady(),
+        import('./sitelen-vector-exporter.js?v=178')
+      ]);
       const ex = await SitelenVectorExporter.create({
         renderer,
         fontController: sitelenFontController,
@@ -634,7 +670,7 @@ async function ensureVectorExporterReady() {
 function startVectorExporterLoadInBackground() {
   setVectorButtonsEnabled(false);
   ensureVectorExporterReady()
-    .then(() => announceStatus("Vector export loaded. Ready to render/export. Diagnostics are enabled."))
+    .then(() => vectorDiag("Vector export loaded."))
     .catch((err) => announceStatus(`Vector export unavailable: ${err?.message ?? String(err)}`));
 }
 
@@ -645,6 +681,7 @@ const sitelenFontController = createSitelenFontPairController({
   storageKeyPrefix: "tp",
   defaultPresetKey: "nasinNanpa",
   defaultTextFontOption: FONT_FAMILY_LITERAL,
+  lazyFontLoading: true,
 
   // Ensure uploaded/dynamic font presets also have a real Patrick Hand face.
   dynamicLiteralFace: {
@@ -759,8 +796,8 @@ function wireScriptPresetSelect() {
   sel.addEventListener("change", async () => {
     try {
       setActiveFontPreset(sel.value);
-      await waitForConfiguredFonts(getFontPx());
       await renderFromTextarea();
+      runWhenIdle(cacheActiveFontPair);
     } catch (e) {
       showAlertAndAnnounce(e?.message ?? String(e));
     }
@@ -796,8 +833,6 @@ function wireTextFontSelect() {
         sitelenFontController.resetFontLoadState();
       }
       quotedFontDebugState("after setSelectedTextFontOption", { rawSelectValue: sel.value });
-      await waitForConfiguredFonts(getFontPx());
-      quotedFontDebugState("after waitForConfiguredFonts", { rawSelectValue: sel.value });
       await renderFromTextarea();
       quotedFontDebugState("after renderFromTextarea", { rawSelectValue: sel.value });
     } catch (e) {
@@ -924,95 +959,104 @@ function buildCartoucheTallyParserConfig() {
   };
 }
 
-function uniqueConfiguredFontFamilies() {
-  return sitelenFontController.uniqueConfiguredFontFamilies();
+/* ============================
+   Load fonts only when needed
+   ----------------------------
+   Every run in a render plan names the exact family it is drawn with. So the
+   text is laid out off-screen, the families it really uses are checked, any
+   missing ones are loaded, and it is laid out again. Nothing reaches the
+   visible canvas until every family in its plan has a loaded font file.
+   ============================ */
+const SYSTEM_FONT_FAMILIES = new Set(["arial", "times new roman", "courier new", "system-ui"]);
+
+function fontFaceForFamily(family) {
+  return VECTOR_SAFE_LITERAL_FONT_FACE_BY_FAMILY[family]
+    || (getActiveFontPreset()?.faces || []).find(face => face?.family === family)
+    || sitelenFontController.findFaceByFamily(family);
 }
 
-async function ensureSelectedVectorSafeLiteralFontLoaded(fontPx = 56) {
-  const preset = getActiveFontPreset();
-  const optionKey = getSelectedTextFontOptionKey();
-  const family = resolveLiteralFontFamily(optionKey, preset);
-  const face = quotedFontFaceForFamily(family, preset);
-  const sample = face?.sample || "Hello";
-  const before = quotedFontCssCheck(family, fontPx, sample);
-  quotedFontDebug("ensureSelectedVectorSafeLiteralFontLoaded START", {
-    optionKey,
-    family,
-    fontPx,
-    face: quotedFontCloneForLog(face),
-    before
-  });
-  if (!family || !document.fonts) {
-    quotedFontWarn("ensureSelectedVectorSafeLiteralFontLoaded SKIP no document.fonts/family", {
-      optionKey,
-      family,
-      hasDocumentFonts: !!document.fonts
-    });
-    return before;
-  }
+function isFontFamilyReady(family) {
+  if (SYSTEM_FONT_FAMILIES.has(String(family).toLowerCase())) return true;
+  return sitelenFontController.isFaceLoaded(fontFaceForFamily(family));
+}
 
-  if (!face?.url) {
-    quotedFontWarn("ensureSelectedVectorSafeLiteralFontLoaded NO FACE FOUND", {
-      optionKey,
-      family,
-      presetKey: preset?.key ?? null,
-      selectKey: document.getElementById("appScriptPresetSel")?.value ?? null,
-      livePresetFacesCount: Array.isArray(preset?.faces) ? preset.faces.length : null,
-      staticPresetFacesCount: Array.isArray(RENDER_FONT_PRESETS?.[preset?.key]?.faces) ? RENDER_FONT_PRESETS[preset.key].faces.length : null
-    });
-    return before;
+function fontFamiliesUsedByPlan(plan) {
+  const families = new Set();
+  for (const line of (plan?.lines || [])) {
+    for (const run of (line?.runs || [])) {
+      if (run?.fontFamily) families.add(run.fontFamily);
+    }
   }
+  return [...families];
+}
 
+let fontLoadsInProgress = 0;
+function setFontLoadStatus(message, { busy = false } = {}) {
+  const el = document.getElementById("appFontLoadStatus");
+  if (!el) return;
+  el.textContent = message;
+  el.hidden = !message;
+  el.classList.toggle("isBusy", busy);
+}
+
+async function ensureFontFamiliesReady(families) {
+  const missing = families.filter(family => !isFontFamilyReady(family));
+  if (!missing.length) return;
+
+  fontLoadsInProgress++;
+  setFontLoadStatus("Loading font…", { busy: true });
+  let failure = null;
   try {
-    // Do not trust document.fonts.check() alone here: it can be true because
-    // the browser is willing to use a fallback font.  Always explicitly
-    // register the selected vector-safe face when we have a configured URL.
-    const source = `url(${JSON.stringify(face.url)})`;
-    const fontFace = new FontFace(family, source, {
-      style: face.style || "normal",
-      weight: face.weight || "400",
-      display: "block"
-    });
-    const loaded = await fontFace.load();
-    document.fonts.add(loaded);
-    await document.fonts.ready;
-    const after = quotedFontCssCheck(family, fontPx, sample);
-    quotedFontDebug("ensureSelectedVectorSafeLiteralFontLoaded LOADED", {
-      optionKey,
-      family,
-      url: face.url,
-      before,
-      after,
-      status: loaded?.status ?? null
-    });
-    return after;
+    await Promise.all(missing.map(async (family) => {
+      const face = fontFaceForFamily(family);
+      if (!face?.url) throw new Error(`No font file is configured for "${family}".`);
+      await sitelenFontController.ensureFaceLoaded(face);
+    }));
+    sitelenFontController.warmUpCanvasFonts(getFontPx(), missing);
   } catch (err) {
-    quotedFontWarn("ensureSelectedVectorSafeLiteralFontLoaded FAILED", {
-      optionKey,
-      family,
-      url: face?.url,
-      error: err?.message ?? String(err)
-    });
-    return false;
+    failure = err;
+    console.error("[fonts] required font failed to load:", err);
+  } finally {
+    fontLoadsInProgress--;
   }
+  if (failure) {
+    const message = "A font needed for this text could not be loaded, so the text was not drawn. Check your connection, then press Render to try again.";
+    setFontLoadStatus(message);
+    throw new Error(message, { cause: failure });
+  }
+  if (!fontLoadsInProgress) setFontLoadStatus("");
 }
 
-async function waitForConfiguredFonts(fontPx = 56) {
-  quotedFontDebugState("waitForConfiguredFonts START", { fontPx });
-  await sitelenFontController.waitForConfiguredFonts(fontPx);
-  await ensureSelectedVectorSafeLiteralFontLoaded(fontPx);
-  quotedFontDebugState("waitForConfiguredFonts END", { fontPx });
+// attempt(renderer) must build from the current page state and return an object
+// with a `plan`. It is repeated until every font family in that plan is loaded.
+async function withRequiredFonts(attempt) {
+  for (let pass = 0; pass < 8; pass++) {
+    const renderer = await ensureRendererReady();
+    const result = await attempt(renderer);
+    const families = fontFamiliesUsedByPlan(result?.plan);
+    if (families.every(isFontFamilyReady)) return result;
+    await ensureFontFamiliesReady(families);
+  }
+  throw new Error("The font selection kept changing while the text was being drawn. Press Render to try again.");
 }
 
+// Resolves once the saved font choice and the proper-name database are known.
+// Rendering earlier could use the wrong font or miss a proper name.
+let markStartupStateReady;
+const startupStateReady = new Promise(resolve => { markStartupStateReady = resolve; });
 
+function runWhenIdle(task) {
+  const run = () => {
+    Promise.resolve().then(task).catch(err => console.warn("[background] task failed:", err));
+  };
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 3000 });
+  else window.setTimeout(run, 300);
+}
 
-
-
-
-
-
-
-
+// Keep the selected font pair (only that one) in IndexedDB for the next visit.
+function cacheActiveFontPair() {
+  return sitelenFontController.cacheManifestPair(getActiveFontPreset()?.key);
+}
 
 function buildBaseRendererConfig({ includeHalo = true } = {}) {
   const preset = getActiveFontPreset();
@@ -1143,9 +1187,11 @@ function getRendererSignature() {
 }
 
 async function ensureRendererReady() {
+  await startupStateReady;
+  // The sitelen pona font itself is always needed; the rest depends on the text.
+  await ensureFontFamiliesReady([getActiveFontPreset().textFamily]);
   const signature = getRendererSignature();
   if (sitelenRenderer && sitelenRendererSignature === signature) return sitelenRenderer;
-  await waitForConfiguredFonts(getFontPx());
   sitelenRenderer = await SitelenRenderer.create(buildRendererInitConfig());
   sitelenRendererSignature = signature;
   return sitelenRenderer;
@@ -2309,9 +2355,8 @@ function wireFontSizeSelect() {
   if (!sel) return;
   sel.addEventListener("change", async () => {
     try {
-      const px = setFontPx(sel.value);
+      setFontPx(sel.value);
       sitelenFontController.resetFontLoadState();
-      await fontsReadyForPx(px);
       await renderFromTextarea();
     } catch (e) {
       showAlertAndAnnounce(e?.message ?? String(e));
@@ -2496,35 +2541,6 @@ function parseKnownTpWords(innerText) {
 }
 
 
-
-
-async function ensureFontLoaded(pxOverride) {
-  const px = pxOverride ?? getFontPx();
-  quotedFontDebugState("ensureFontLoaded START", { px });
-  try {
-    await sitelenFontController.ensureFamiliesLoaded(px);
-    quotedFontDebugState("ensureFontLoaded END", { px });
-  } catch (e) {
-    quotedFontWarn("ensureFontLoaded threw error", e);
-    console.warn("[font] load threw error:", e);
-  }
-}
-
-function warmUpCanvasFonts() {
-  sitelenFontController.warmUpCanvasFonts(getFontPx());
-}
-
-function warmUpCanvasFontsOnce() {
-  sitelenFontController.warmUpCanvasFontsOnce(getFontPx());
-}
-
-function fontsReadyForPx(px) {
-  const fontPx = px ?? getFontPx();
-  quotedFontDebugState("fontsReadyForPx check", { fontPx });
-  const ready = sitelenFontController.fontsReadyForPx(fontPx);
-  quotedFontDebug("fontsReadyForPx result", { fontPx, ready });
-  return ready;
-}
 
 
    
@@ -5397,20 +5413,16 @@ function buildNonCartoucheRunCanvasForPdf(run) {
 }
 
 async function exportRenderedToPdf(){
-  if (!window.PDFLib) throw new Error("pdf-lib not loaded.");
+  await ensurePdfLibLoaded();
   const { PDFDocument } = window.PDFLib;
 
-  const renderer = await ensureRendererReady();
   const baseFontPx = getFontPx();
-  await waitForConfiguredFonts(baseFontPx);
-
-  const input = prepareRendererInputFromTextareaValue();
-  const baseConfig = buildRendererCallConfig({ includeHalo: false });
-
-  const plan = await renderer.buildRenderPlan({
-    input,
-    ...baseConfig
-  });
+  const { plan } = await withRequiredFonts(async (renderer) => ({
+    plan: await renderer.buildRenderPlan({
+      input: prepareRendererInputFromTextareaValue(),
+      ...buildRendererCallConfig({ includeHalo: false })
+    })
+  }));
 
   const hasRuns = Array.isArray(plan?.lines) && plan.lines.some(
     line => Array.isArray(line?.runs) && line.runs.length > 0
@@ -6698,11 +6710,12 @@ lines
 }
 
 async function buildLatestUnicodeJsonExportObject() {
-  const renderer = await ensureRendererReady();
-  await waitForConfiguredFonts(getFontPx());
-  const input = prepareRendererInputFromTextareaValue();
-  const config = buildRendererCallConfig({ includeHalo: true });
-  const plan = await renderer.buildRenderPlan({ input, ...config });
+  const { plan } = await withRequiredFonts(async (renderer) => ({
+    plan: await renderer.buildRenderPlan({
+      input: prepareRendererInputFromTextareaValue(),
+      ...buildRendererCallConfig({ includeHalo: true })
+    })
+  }));
   const hasRuns = Array.isArray(plan?.lines) && plan.lines.some(line => Array.isArray(line?.runs) && line.runs.length > 0);
   if (!hasRuns) throw new Error("Nothing to export (no recognized words).");
   latestRenderPlan = plan;
@@ -6867,7 +6880,10 @@ function setTextAudioState(state) {
 }
 
 async function getTextToSitelenVoice() {
-  if (!textToSitelenVoicePromise) textToSitelenVoicePromise = createTokiPonaVoice();
+  if (!textToSitelenVoicePromise) {
+    textToSitelenVoicePromise = loadAudioModules().then(m => m.createTokiPonaVoice());
+    textToSitelenVoicePromise.catch(() => { textToSitelenVoicePromise = null; });
+  }
   return textToSitelenVoicePromise;
 }
 
@@ -6989,7 +7005,7 @@ async function downloadInputTranscriptWav() {
     const option = selectedTextAudioOption();
     const voice = await getTextToSitelenVoice();
 
-    const result = await buildSitelenSentenceAudioBuffersFromRawText({
+    const result = await audioModules.buildSitelenSentenceAudioBuffersFromRawText({
       rawText: raw,
       pageMap,
       renderer,
@@ -7028,7 +7044,7 @@ async function downloadInputTranscriptWav() {
     downloadBlobAsFile(wavBlob, `${getExportFilenameBase()}-transcript.wav`);
 
     const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
-    const skippedSummary = summarizeSitelenAudioSkipped(skipped);
+    const skippedSummary = audioModules.summarizeSkippedAudio(skipped);
     announceStatus(
       `Downloaded WAV transcript. Speed: ${option.label}.` +
       (skippedSummary ? ` Skipped: ${skippedSummary}.` : "")
@@ -7434,7 +7450,7 @@ function cloneHighlightVisualTargets(targets) {
 }
 
 function visualSpeechUnitsForHighlight(plan, rawText) {
-  const extracted = extractSpeechSegmentsFromRenderPlan(plan, {
+  const extracted = audioModules.extractSpeechSegmentsFromRenderPlan(plan, {
     sourceInput: rawText,
     rawInput: rawText,
     NanpaParser,
@@ -9220,7 +9236,7 @@ function resetTextToSitelenAudio({ announce = false, message = "Audio stopped." 
   const voicePromise = textToSitelenVoicePromise;
   if (voicePromise) {
     voicePromise
-      .then(voice => stopSitelenAudioPlayback({ voice }))
+      .then(voice => audioModules.stopSitelenAudioPlayback({ voice }))
       .catch(() => {});
   }
   if (announce) announceStatus(message);
@@ -9565,7 +9581,7 @@ async function startTextToSitelenAudio() {
     const option = selectedTextAudioOption();
     const voice = await getTextToSitelenVoice();
 
-    const result = await buildSitelenSentenceAudioBuffersFromRawText({
+    const result = await audioModules.buildSitelenSentenceAudioBuffersFromRawText({
       rawText: raw,
       pageMap,
       renderer,
@@ -9684,7 +9700,7 @@ async function startTextToSitelenAudio() {
       activeHighlightEntryIndex: null
     };
 
-    const skippedSummary = summarizeSitelenAudioSkipped(skipped);
+    const skippedSummary = audioModules.summarizeSkippedAudio(skipped);
     announceStatus(`Playing input audio. Highlight units: ${entries.length}. Speed: ${option.label}.${skippedSummary ? " Skipped: " + skippedSummary + "." : ""}`);
     playCurrentTextAudioEntry();
   } catch (e) {
@@ -9725,18 +9741,25 @@ function wireTextAudioControls() {
 
 async function renderFromTextarea({ preserveAudio = false } = {}) {
   if (!preserveAudio) resetTextToSitelenAudio({ announce: false });
-  const renderer = await ensureRendererReady();
-  await waitForConfiguredFonts(getFontPx());
-  //const input = String(elTextIn.value ?? "");
-  const input = prepareRendererInputFromTextareaValue();
-  const config = buildRendererCallConfig({ includeHalo: true });
+  const { hasAnyText, rendered, plan } = await withRequiredFonts(async (renderer) => {
+    // Read inside the attempt: the text or options may change during a font load.
+    const input = prepareRendererInputFromTextareaValue();
+    const config = buildRendererCallConfig({ includeHalo: true });
 
-  const parsed = await renderer.parseInput({
-    input,
-    parser: config.parser
+    const parsed = await renderer.parseInput({
+      input,
+      parser: config.parser
+    });
+    const hasLines = Array.isArray(parsed?.ast?.lines) && parsed.ast.lines.length > 0;
+    const hasAnyText = hasLines && parsed.ast.lines.some(line => Array.isArray(line?.children) && line.children.some(child => String(child?.value ?? "").trim().length > 0));
+    if (!hasAnyText) return { hasAnyText, rendered: null, plan: null };
+
+    // Off-screen. The visible canvas is painted below, once the fonts are certain.
+    const rendered = await renderer.renderTextToNewCanvas({ input, ...config });
+    const plan = await renderer.buildRenderPlan({ input, ast: rendered.ast, ...config });
+    return { hasAnyText, rendered, plan };
   });
-  const hasLines = Array.isArray(parsed?.ast?.lines) && parsed.ast.lines.length > 0;
-  const hasAnyText = hasLines && parsed.ast.lines.some(line => Array.isArray(line?.children) && line.children.some(child => String(child?.value ?? "").trim().length > 0));
+  if (!fontLoadsInProgress) setFontLoadStatus("");
 
   if (!hasAnyText) {
     clearRenderedLatinCanvasSnapshot();
@@ -9753,9 +9776,6 @@ async function renderFromTextarea({ preserveAudio = false } = {}) {
     commitRenderedLatinCanvasSnapshot(null);
     return;
   }
-
-  const rendered = await renderer.renderTextToNewCanvas({ input, ...config });
-  const plan = await renderer.buildRenderPlan({ input, ast: rendered.ast, ...config });
 
   clearRenderedLatinCanvasSnapshot();
   outCanvas.width = rendered.canvas.width;
@@ -9786,8 +9806,6 @@ async function renderFromTextarea({ preserveAudio = false } = {}) {
 async function buildCurrentVectorExportPlan({ includeHalo = true, forceZeroHaloWidth = false } = {}) {
   const debug = getVectorWasmDebugEnabled();
   vectorDiag("buildCurrentVectorExportPlan START", { includeHalo, fontPx: getFontPx() });
-  const renderer = await ensureRendererReady();
-  await waitForConfiguredFonts(getFontPx());
   const rawInput = String(elTextIn.value ?? "");
   const controlTokenNormalizedInput = normalizeNonDrawableSourceTokensForRendererInput(rawInput);
   const input = prepareRendererInputFromRawText(rawInput, { context: "buildCurrentVectorExportPlan" });
@@ -9816,7 +9834,9 @@ async function buildCurrentVectorExportPlan({ includeHalo = true, forceZeroHaloW
     exportArgsPreview,
     outCanvas: { width: outCanvas?.width, height: outCanvas?.height }
   });
-  const plan = await renderer.buildRenderPlan({ input, ...config });
+  const { plan } = await withRequiredFonts(async (renderer) => ({
+    plan: await renderer.buildRenderPlan({ input, ...config })
+  }));
 
   // Defensive cleanup: if any renderer/exporter path still creates visible unknown
   // runs from standalone "zz", remove those runs before SVG/PDF/PNG export.
@@ -10805,8 +10825,8 @@ async function exportRenderedToVectorPng() {
 
 async function exportRenderedToVectorPdf() {
   vectorDiag("Download PDF via SVG path conversion START");
-  if (!window.PDFLib) throw new Error("pdf-lib is not loaded. Check ./vendor/pdf-lib.min.js is available.");
-  if (typeof window.PDFLib.PDFDocument?.create !== "function") throw new Error("pdf-lib PDFDocument is unavailable.");
+  await ensurePdfLibLoaded();
+  if (typeof window.PDFLib?.PDFDocument?.create !== "function") throw new Error("pdf-lib PDFDocument is unavailable.");
 
   const svgBlob = await buildCurrentVectorSvgBlob({ includeHalo: true });
   const svgText = await svgBlob.text();
@@ -11312,49 +11332,114 @@ function wireCartoucheDisplayLinks() {
 
 const DEFAULT_TP_TEXT = `toki&pona`;
 
-async function initializeTextToSitelenPage() {
+const FONT_MANIFEST_URL = "./fonts/preloaded-font-pairs.manifest.json?v=19";
+
+// A stalled request or browser database must not block the page forever.
+const FONT_MANIFEST_TIMEOUT_MS = 15000;
+const STARTUP_DB_TIMEOUT_MS = 5000;
+function withTimeout(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${what} did not respond.`)), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+// Font menu and saved font choice. Downloads the manifest but no font files.
+async function restoreFontSelection() {
   try {
-    if (btnRender) btnRender.disabled = true;
-    if (btnDownload) btnDownload.disabled = true;
+    const manifest = await withTimeout(
+      window.__ttsFontManifestFetch || fetchFontManifest(), FONT_MANIFEST_TIMEOUT_MS, "The font manifest");
+    await withTimeout(
+      sitelenFontController.registerManifestPairs({ manifest, manifestUrl: FONT_MANIFEST_URL }),
+      STARTUP_DB_TIMEOUT_MS, "The font database");
+  } catch (err) {
+    // Offline or missing manifest: cached pairs and the static presets remain.
+    console.warn("[fonts] manifest unavailable:", err);
+  }
+  try {
+    // Matching cached pairs replace their site URLs; uploaded pairs are added.
+    await withTimeout(
+      sitelenFontController.hydrateDynamicPresetsFromDb({ force: true }), STARTUP_DB_TIMEOUT_MS, "The font database");
+  } catch (err) {
+    console.warn("[fonts] stored font pairs unavailable:", err);
+  }
+  applyScriptPresetFromStorage();
+  applyTextFontOptionFromStorage();
+}
 
-    setStartupLoadingMessage("Loading fonts…");
-    announceStatus("Loading fonts…");
+async function fetchFontManifest() {
+  const res = await fetch(FONT_MANIFEST_URL, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Font manifest request failed (${res.status}).`);
+  return await res.json();
+}
 
-    // Finish the controller's initial IndexedDB hydration before checking the
-    // manifest or restoring the saved font selection. This guarantees that a
-    // cached dynamic font preset is registered before it can be selected.
-    await sitelenFontController.ready;
-
-    try {
-      const syncResult = await sitelenFontController.syncPreloadedFontPairsFromManifest({
-        manifestUrl: "./fonts/preloaded-font-pairs.manifest.json?v=19",
-        onlyIfExisting: false,
-        force: false
-      });
-
-      console.info("[preloaded-fonts] sync result:", syncResult);
-
-      // Always rehydrate after a successful manifest synchronization attempt.
-      // The controller's startup hydration can legitimately run before the
-      // manifest sync has refreshed/installed records. Rehydrating here keeps
-      // every manifest-backed preset visible even when the sync itself reports
-      // updated: 0 because the IndexedDB records are already current.
-      await sitelenFontController.hydrateDynamicPresetsFromDb({ force: true });
-
-      if (syncResult.updated > 0) {
-        sitelenFontController.resetFontLoadState?.();
-        sitelenRenderer = null;
-        sitelenRendererSignature = "";
-      }
-
-      console.info(
-        "[preloaded-fonts] active preset after hydrate:",
-        sitelenFontController.getActivePreset()
-      );
-    } catch (err) {
-      console.warn("[preloaded-fonts] manifest sync failed:", err);
+async function restoreTextDraft() {
+  // Restore last draft from IndexedDB unless a ?text= / ?input= query param is supplying input.
+  if (readDefaultInputFromQuery() != null || !elTextIn) return;
+  try {
+    // On a timeout the box stays empty, so a saved draft is not overwritten.
+    const saved = await withTimeout(idbGetTextDraft(), STARTUP_DB_TIMEOUT_MS, "The draft database");
+    if (saved != null && String(saved).length > 0) {
+      elTextIn.value = String(saved);
+      syncFloatingTextInEditorFromSource(elTextIn.value);
+    } else {
+      // Nothing saved -> set default sample
+      elTextIn.value = DEFAULT_TP_TEXT;
+      elTextIn.dispatchEvent(new Event("input", { bubbles: true }));
     }
+  } catch (e) {
+    console.warn("[idb restore] failed:", e);
+  }
+}
 
+async function loadProperNamePageMap() {
+  try {
+    pageMap = await withTimeout(
+      CartoucheApi.open({ lookup: true, nanpaParser: NanpaParser }).then(api => api.resolvePageMap()),
+      STARTUP_DB_TIMEOUT_MS, "The proper-name database");
+    try {
+      ttsPrepareLog("PAGEMAP_LOADED", {
+        pageMapSize: pageMap?.size ?? null,
+        pageMapHasNemen: pageMap?.has?.("Nemen") ?? null,
+        pageMapValueNemen: pageMap?.has?.("Nemen") ? ttsPrepareSummarizeMapValue(pageMap.get("Nemen")) : null,
+        sampleKeys: Array.from(pageMap?.keys?.() || []).slice(0, 50)
+      });
+    } catch {}
+  } catch (e) {
+    console.warn('CartoucheApi load failed, continuing without:', e);
+  }
+}
+
+function logInitialPageState() {
+  vectorDiag("initial page state", {
+    imports: VECTOR_DIAG_IMPORTS,
+    activePreset: safeCloneForLog(getActiveFontPreset()),
+    activeFontPairSettings: safeCloneForLog(getActiveFontPairSettings()),
+    fontRoles: safeCloneForLog(buildFontRoles()),
+    rendererSignature: getRendererSignature(),
+    outCanvas: { width: outCanvas?.width, height: outCanvas?.height },
+    localStorage: Object.fromEntries([
+      "tpScriptPreset", "tpTextFontOption", "tpFontPx", "tpHaloEnabled", "tpHaloWidthPx",
+      "tpHaloHex", "tpBackgroundEnabled", "tpBackgroundHex", "tpNasinNanpaPonaFormatting",
+      "tpSilenceTeToAudio", "tpSoundOutPhonotacticUnknownWords", "tpInterpretDoubleQuotesAsTeTo",
+      "tpBreakLinesAtFullStops"
+    ].map(key => [key, localStorage.getItem(key)]))
+  });
+}
+
+async function initializeTextToSitelenPage() {
+  const scriptSelect = getScriptPresetSelect();
+  const textFontSelect = getTextFontSelect();
+  try {
+    await sitelenFontController.ready;
+    // The font menus are completed below; until then a choice could be lost.
+    if (scriptSelect) scriptSelect.disabled = true;
+    if (textFontSelect) textFontSelect.disabled = true;
+
+    // --- 1. Everything that needs no font. The page is usable after this.
     initRenderOptionsPanel();
     initNotesPanel();
     initRenderedLatinPanel();
@@ -11362,9 +11447,7 @@ async function initializeTextToSitelenPage() {
     applyNanpaLinjanModeFromQueryOrStorage();
     applyFontPxFromQueryOrStorage();
     applyAlignFromStorage();
-    applyScriptPresetFromStorage();
     applyDefaultInputFromQuery();
-    applyTextFontOptionFromStorage();
     applyNumericCartoucheAbbrevFromStorage();
     applyNumericCartoucheSpacersFromStorage();
     applyNanpaRelaxedModeFromStorage();
@@ -11376,42 +11459,17 @@ async function initializeTextToSitelenPage() {
     applyEnableHexParsingFromStorage();
     applyEnableBinaryParsingFromStorage();
     applyCopyFontSpecificCodesFromStorage();
-
-    
-
-    // Restore last draft from IndexedDB unless a ?text= / ?input= query param is supplying input.
-    try {
-      const hasQueryText = (readDefaultInputFromQuery() != null);
-      if (!hasQueryText) {
-        const saved = await idbGetTextDraft();
-        if (saved != null && String(saved).length > 0 && elTextIn) {
-          // Only overwrite if it actually differs (avoids needless churn).
-          if (String(elTextIn.value ?? "") !== String(saved)) {
-            elTextIn.value = String(saved);
-            // Keep pop-out (if open) in sync
-            syncFloatingTextInEditorFromSource(elTextIn.value);
-          }
-        }else{
-          // Nothing saved -> set default sample
-          elTextIn.value = DEFAULT_TP_TEXT;
-          elTextIn.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-      }
-    } catch (e) {
-      console.warn("[idb restore] failed:", e);
-    }
-
-    initFgColorControls();
-    wireFgColorControls();
-
-    initBackgroundControls();
-    wireBackgroundControls();
-
-    initHaloControls();
-    wireHaloControls();
-
     applySpacingPresetFromStorage();
 
+    initFgColorControls();
+    initBackgroundControls();
+    initHaloControls();
+    initTextAudioControls();
+    initVectorWasmDebugControl();
+
+    wireFgColorControls();
+    wireBackgroundControls();
+    wireHaloControls();
     wireNanpaLinjanModeRadios();
     wireFontSizeSelect();
     wireAlignSelect();
@@ -11430,69 +11488,45 @@ async function initializeTextToSitelenPage() {
     wireEnableBinaryParsingToggle();
     wireCopyFontSpecificCodesToggle();
     wireCartoucheDisplayLinks();
-    initTextAudioControls();
     wireTextAudioControls();
     wireRenderedUnicodeCopy();
 
-    await fontsReadyForPx(getFontPx());
-    warmUpCanvasFontsOnce();
-
-    if (btnRender) btnRender.disabled = false;
-    if (btnDownload) btnDownload.disabled = false;
-
-    //warmup proper names cache
-    try {
-      //const cartoucheApi = await CartoucheApi.open({ lookup: true });
-      const cartoucheApi = await CartoucheApi.open({ lookup: true, nanpaParser: NanpaParser });
-      pageMap = await cartoucheApi.resolvePageMap();
-      try {
-        ttsPrepareLog("PAGEMAP_LOADED", {
-          pageMapSize: pageMap?.size ?? null,
-          pageMapHasNemen: pageMap?.has?.("Nemen") ?? null,
-          pageMapValueNemen: pageMap?.has?.("Nemen") ? ttsPrepareSummarizeMapValue(pageMap.get("Nemen")) : null,
-          sampleKeys: Array.from(pageMap?.keys?.() || []).slice(0, 50)
-        });
-      } catch {}
-    } catch (e) { console.warn('CartoucheApi load failed, continuing without:', e); }
-
-    startVectorExporterLoadInBackground();
-    initVectorWasmDebugControl();
-    vectorDiag("initial page state", {
-      imports: VECTOR_DIAG_IMPORTS,
-      activePreset: safeCloneForLog(getActiveFontPreset()),
-      activeFontPairSettings: safeCloneForLog(getActiveFontPairSettings()),
-      fontRoles: safeCloneForLog(buildFontRoles()),
-      rendererSignature: getRendererSignature(),
-      outCanvas: { width: outCanvas?.width, height: outCanvas?.height },
-      localStorage: {
-        tpScriptPreset: localStorage.getItem("tpScriptPreset"),
-        tpTextFontOption: localStorage.getItem("tpTextFontOption"),
-        tpFontPx: localStorage.getItem("tpFontPx"),
-        tpHaloEnabled: localStorage.getItem("tpHaloEnabled"),
-        tpHaloWidthPx: localStorage.getItem("tpHaloWidthPx"),
-        tpHaloHex: localStorage.getItem("tpHaloHex"),
-        tpBackgroundEnabled: localStorage.getItem("tpBackgroundEnabled"),
-        tpBackgroundHex: localStorage.getItem("tpBackgroundHex"),
-        tpNasinNanpaPonaFormatting: localStorage.getItem("tpNasinNanpaPonaFormatting"),
-        tpSilenceTeToAudio: localStorage.getItem("tpSilenceTeToAudio"),
-        tpSoundOutPhonotacticUnknownWords: localStorage.getItem("tpSoundOutPhonotacticUnknownWords"),
-        tpInterpretDoubleQuotesAsTeTo: localStorage.getItem("tpInterpretDoubleQuotesAsTeTo"),
-        tpBreakLinesAtFullStops: localStorage.getItem("tpBreakLinesAtFullStops")
-      }
-    });
-
-    // Auto-render on load (after restore)
-    scheduleAutoRender();
-
-    announceStatus("Fonts loaded. Ready to render.");
-  } catch (e) {
-    console.warn(e);
-    if (btnRender) btnRender.disabled = false;
-    if (btnDownload) btnDownload.disabled = false;
-    announceStatus("Font loading failed; rendering may use fallback fonts.");
+    // The draft must be in place before the user can type over it.
+    await restoreTextDraft();
+    setFontLoadStatus("Loading font…", { busy: true });
+    announceStatus("Loading fonts…");
+  } catch (err) {
+    console.error("[startup] page setup failed:", err);
   } finally {
     hideStartupLoading();
   }
+
+  // --- 2. Which font, and which proper names. Renders wait for this.
+  try {
+    await Promise.all([restoreFontSelection(), loadProperNamePageMap()]);
+  } catch (err) {
+    console.error("[startup] font selection failed:", err);
+  } finally {
+    if (scriptSelect) scriptSelect.disabled = false;
+    if (textFontSelect) textFontSelect.disabled = false;
+    markStartupStateReady();
+  }
+
+  // --- 3. First render, loading exactly the fonts this text uses.
+  clearTimeout(_autoRenderTimer);
+  try {
+    await renderFromTextarea();
+  } catch (e) {
+    console.warn("[startup] first render failed:", e);
+    setFontLoadStatus(e?.message ?? String(e));
+  }
+
+  // --- 4. Exports, audio and the font cache, once the text is on screen.
+  try { logInitialPageState(); } catch {} // diagnostics only; storage may be blocked
+  runWhenIdle(() => {
+    startVectorExporterLoadInBackground();
+    return Promise.all([loadAudioModules(), cacheActiveFontPair()]);
+  });
 }
 
 // Initialize pop-out editor after the DOM has been parsed.

@@ -13,6 +13,23 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/favicon-180x180.png">
 
+  <!-- Fetch in parallel what the boot script below uses one after another.
+       The ?v= values must match the imports exactly, or files load twice. -->
+  <link rel="preload" as="style" href="./css/text-to-sitelen-page-v51.css?v=62">
+  <link rel="modulepreload" href="./js/text-to-sitelen-page-v53-notes-panel.js?v=420">
+  <link rel="modulepreload" href="./js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317">
+  <link rel="modulepreload" href="./js/sitelen-font-pair-controller-merged-updated-font-label.js?v=30">
+  <link rel="modulepreload" href="./js/cartouche-api-v3-previewdesc.js?v=35">
+  <script>
+    // The font manifest (small JSON, no font files) decides which font to load.
+    window.__ttsFontManifestFetch = fetch("./fonts/preloaded-font-pairs.manifest.json?v=19", { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Font manifest request failed (" + res.status + ").");
+        return res.json();
+      });
+    window.__ttsFontManifestFetch.catch(() => {}); // handled by the page script
+  </script>
+
   <style>
     :root { --bg: #F3DFC0; }
     html, body {
@@ -80,6 +97,26 @@
     #loadingVeilTitle { font: 700 18px/1.25 system-ui, sans-serif; color: #111; }
     #loadingVeilLabel { min-height: 1.4em; font: 600 14px/1.4 system-ui, sans-serif; color: #222; }
     #loadingVeilHint { font: 400 12px/1.4 system-ui, sans-serif; color: #444; }
+    #appFontLoadStatus {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 8px;
+      font: 600 14px/1.4 system-ui, sans-serif;
+      color: #222;
+    }
+    #appFontLoadStatus[hidden] { display: none; }
+    #appFontLoadStatus.isBusy::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 14px;
+      height: 14px;
+      box-sizing: border-box;
+      border: 2px solid rgba(17,17,17,0.18);
+      border-top-color: #111;
+      border-radius: 50%;
+      animation: veilSpin 0.7s linear infinite;
+    }
     @keyframes veilSpin { to { transform: rotate(360deg); } }
 
     /* Small, understated home link beside the page heading */
@@ -639,6 +676,7 @@ nanpa #~WI.
         Output canvas
         <span class="tpLine">ilo sitelen kama</span>
       </label>
+      <div id="appFontLoadStatus" role="status" hidden></div>
       <div class="outputCanvasWrap">
         <canvas id="appOutCanvas" aria-hidden="true"></canvas>
         <canvas id="appSelectionHighlightCanvas" class="selectionHighlightCanvas" aria-hidden="true"></canvas>
@@ -692,7 +730,7 @@ nanpa #~WI.
           </button>
         </h2>
         <div id="appRenderedLatinContent" class="renderOptionsContent" hidden>
-          <label for="appRenderedLatinText">Latin representation of the current rendered sitelen pona</label>
+          <label for="appRenderedLatinText">Latin text for the rendered sitelen pona, in the syntax of the selected sitelen pona font</label>
           <textarea id="appRenderedLatinText" readonly wrap="soft" rows="6" spellcheck="false" autocapitalize="off" aria-describedby="appRenderedLatinStatus"></textarea>
           <div class="renderedLatinActions">
             <button id="appBtnCopyRenderedLatin" type="button" disabled>Copy text</button>
@@ -931,15 +969,6 @@ nanpa #~WI.
         document.head.appendChild(link);
       });
 
-      const loadClassicScript = (src) => new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = false;
-        script.onload = () => resolve();
-        script.onerror = () => reject(new Error(`Failed to load ${src}`));
-        document.head.appendChild(script);
-      });
-
       async function bootAfterFirstPaint() {
         if (bootStarted) return;
         bootStarted = true;
@@ -947,14 +976,8 @@ nanpa #~WI.
           setMessage("Loading page styles…");
           await loadStylesheet("./css/text-to-sitelen-page-v51.css?v=62");
 
-          setMessage("Loading PDF support…");
-          await loadClassicScript("./vendor/pdf-lib.min.js?v=49");
-
-          setMessage("Loading font support…");
-          await loadClassicScript("./vendor/fontkit.umd.min.js?v=49");
-
           setMessage("Loading renderer…");
-          await import("./js/text-to-sitelen-page-v53-notes-panel.js?v=418");
+          await import("./js/text-to-sitelen-page-v53-notes-panel.js?v=420");
         } catch (error) {
           showStartupError(error);
         }
