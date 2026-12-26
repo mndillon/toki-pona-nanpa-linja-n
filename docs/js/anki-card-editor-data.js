@@ -1,7 +1,7 @@
 /* Shared data-only validation for the native CardEditor extension and backups.
  * No UI, DOM, renderer, IndexedDB or execution of imported source. */
-import {validateBlockMetadata} from './anki-card-blocks.js?v=114';
-import {validTokens} from './anki-study-data.js?v=114';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=115';
+import {validTokens} from './anki-study-data.js?v=115';
 export const CARD_EDITOR_COLUMN='CardEditor';
 export const CARD_EDITOR_MAX_CHARS=256*1024;
 import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';

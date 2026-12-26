@@ -1,12 +1,13 @@
-import {PROVENANCE_COLUMNS,provenanceFromImport} from './anki-provenance.js?v=114';
+import {APPROVED_ANKI_ASSETS,checkApprovedAnkiAsset} from './anki-approved-font.js?v=115';
+import {PROVENANCE_COLUMNS,provenanceFromImport} from './anki-provenance.js?v=115';
 /* Reader for the exact STORE ZIP / schema-11 Basic export emitted by this
  * site's builder. Never expose as a general APKG import API. No templates,
  * CSS, SQL commands, review history or external URLs from the package run. */
 import {crc32} from './simple-zip.js';
-import {COLLECTION_SCHEMA,referencedMedia} from './anki-package-exporter.js?v=114';
+import {COLLECTION_SCHEMA,referencedMedia} from './anki-package-exporter.js?v=115';
 import {readLegacyCollection} from './anki-binary-records.js?v=92';
-import {validateMedia} from './anki-interchange-media.js?v=95';
-import {prepareBuiltDeck} from './anki-study-storage.js?v=114';
+import {validateMedia} from './anki-interchange-media.js?v=115';
+import {prepareBuiltDeck} from './anki-study-storage.js?v=115';
 const MAX=128*1024*1024, ITEM=16*1024*1024, DBMAX=32*1024*1024, COUNT=22000;
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -40,8 +41,10 @@ export async function prepareBuilderApkg(bytes){
   check(collection.length>=100&&decoder.decode(collection.subarray(0,16))==='SQLite format 3\0','Invalid SQLite header.');
   const mapping=object(JSON.parse(decoder.decode(files.get('media'))),'media manifest'),media=new Map();
   check(Object.keys(mapping).length===files.size-2,'Media mapping mismatch.');
-  for(const [k,name] of Object.entries(mapping)){
-    check(/^(?:0|[1-9][0-9]{0,5})$/.test(k)&&files.has(k)&&typeof name==='string'&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}\.(?:png|jpe?g|wav|mp3|mp4|m4a)$/.test(name)&&!name.includes('..')&&!media.has(name),'Unsupported media mapping.');media.set(name,(await validateMedia(name,files.get(k))).blob);
+  const mappedNames=new Set();for(const [k,name] of Object.entries(mapping)){
+    check(/^(?:0|[1-9][0-9]{0,5})$/.test(k)&&files.has(k)&&typeof name==='string'&&!mappedNames.has(name),'Invalid or duplicate media mapping.');mappedNames.add(name);
+    if(Object.hasOwn(APPROVED_ANKI_ASSETS,name)){check(await checkApprovedAnkiAsset(name,files.get(k)),'Unrecognised application font resource.');continue;}
+    check(/^(?:0|[1-9][0-9]{0,5})$/.test(k)&&files.has(k)&&typeof name==='string'&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}\.(?:png|jpe?g|webp|gif|wav|mp3|mp4|m4a|ogg|oga|opus)$/.test(name)&&!name.includes('..')&&!media.has(name),'Unsupported media mapping.');media.set(name,(await validateMedia(name,files.get(k))).blob);
   }
   const db=readLegacyCollection(collection);
   // Match the exact builder schema without executing any schema text.

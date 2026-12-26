@@ -1,10 +1,10 @@
 import {isBundleInactive,assertBundleActive,rememberBundleAvailability} from './anki-bundle-availability.js?v=96';
 /* Only publisher-maintained manifest-listed APKGs or extracted portable TSVs. */
-import {listDecks,installBundledDeck} from './anki-study-storage.js?v=114';
-import {prepareBuilderApkg} from './anki-study-apkg.js?v=114';
-import {prepareHostedStudyTsv,prepareHostedStudyDefinitions} from './anki-interchange.js?v=114';
-import {validateMedia} from './anki-interchange-media.js?v=95';
-import {portableName} from './anki-study-data.js?v=114';
+import {listDecks,installBundledDeck} from './anki-study-storage.js?v=115';
+import {prepareBuilderApkg} from './anki-study-apkg.js?v=115';
+import {prepareHostedStudyTsv,prepareHostedStudyDefinitions} from './anki-interchange.js?v=115';
+import {validateMedia} from './anki-interchange-media.js?v=115';
+import {portableName} from './anki-study-data.js?v=115';
 const MAX_PACK=132*1024*1024,MAX_MANIFEST=64*1024;
 const hex=/^[a-f0-9]{64}$/;
 export async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}

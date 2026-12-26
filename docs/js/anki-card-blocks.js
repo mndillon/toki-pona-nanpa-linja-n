@@ -1,7 +1,7 @@
 import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';
 /* Data-only adapter for the ordered saved-card editor. Existing study tokens
  * remain the interchange/rendering format. Source metadata is preserved by native CardEditor ZIP and backups. */
-import {validTokens} from './anki-study-data.js?v=114';
+import {validTokens} from './anki-study-data.js?v=115';
 export const MAX_BLOCKS=512;
 const media=t=>t?.kind==='image'||t?.kind==='sound';
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);

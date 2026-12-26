@@ -1,7 +1,7 @@
 /* Data-only Reader transcription patch. Never interprets text as HTML or OCR commands. */
-import {assertTpBlockSource,ordinaryTpSettings} from './anki-card-editor-data.js?v=114';
-import {inflateCardBlocks,serializeCardBlocks,removeBlockToken} from './anki-card-blocks.js?v=114';
-import {validTokens} from './anki-study-data.js?v=114';
+import {assertTpBlockSource,ordinaryTpSettings} from './anki-card-editor-data.js?v=115';
+import {inflateCardBlocks,serializeCardBlocks,removeBlockToken} from './anki-card-blocks.js?v=115';
+import {validTokens} from './anki-study-data.js?v=115';
 export const TRANSCRIPTION_PENDING='Transcription pending';
 export const isTranscriptionPlaceholder=t=>typeof t==='string'&&[TRANSCRIPTION_PENDING,TRANSCRIPTION_PENDING+'.'].includes(t.trim());
 const plain=t=>t?.kind==='text'&&t.format!=='markdown';

@@ -1,6 +1,6 @@
-import {compileAnkiTemplate} from './anki-template-import.js?v=114';
-import {extractTextMedia} from './anki-interchange-html.js?v=114';
-import {validTokens,tokensHtml,portableName} from './anki-study-data.js?v=114';
+import {compileAnkiTemplate} from './anki-template-import.js?v=115';
+import {extractTextMedia} from './anki-interchange-html.js?v=115';
+import {validTokens,tokensHtml,portableName} from './anki-study-data.js?v=115';
 /* Anki note identity is independent of internal scheduling identity. Imported
  * model recipes are data only. Only narrowly supported field substitutions
  * can be written back; no original executable template or CSS is emitted. */
@@ -59,7 +59,7 @@ export function modelFromRecipe(id,r,did,now,css){
 export function renderIdentitySides(recipe,ordinal,fields){
  if(recipe.cloze){const {index,extra}=recipe.cloze,raw=fields[index],markers=/\{\{c(\d+)::([^{}]*?)\}\}/gi;let matched=false;const make=front=>raw.replace(markers,(_,num,body)=>{const at=body.indexOf('::'),answer=at<0?body:body.slice(0,at),hint=at<0?'':body.slice(at+2);if(Number(num)!==ordinal+1)return answer;matched=true;return front?'['+(hint||'…')+']':answer;});const front=make(true),back=make(false)+(extra>=0&&fields[extra]?'<br>'+fields[extra]:'');check(matched&&!/\{\{c\d+::/i.test(front)&&!/\{\{c\d+::/i.test(back),'unsupported cloze markers');return [front,back];}
  const t=recipe.templates[ordinal];const render=compileAnkiTemplate(t,recipe.names);const raw=render(fields);
- return raw.map(value=>{const merged=[];for(const token of extractTextMedia(value,true,(name,kind)=>{check(portableName(name)&&(kind==='image'?/\.(png|jpe?g)$/i:/\.(wav|mp3|mp4|m4a)$/i).test(name),'invalid template media');return name;},{discardedMarkup:0},{externalReferences:true})){const last=merged.at(-1);if(token.kind==='text'&&last?.kind==='text')last.text+=token.text;else merged.push({...token});}return tokensHtml(validTokens(merged.filter(t=>t.kind!=='text'||t.text.trim()).map(t=>t.kind==='text'?{...t,text:t.text.trim()}:t)));});
+ return raw.map(value=>{const merged=[];for(const token of extractTextMedia(value,true,(name,kind)=>{check(portableName(name)&&(kind==='image'?/\.(png|jpe?g|webp|gif)$/i:/\.(wav|mp3|mp4|m4a|ogg|oga|opus)$/i).test(name),'invalid template media');return name;},{discardedMarkup:0},{externalReferences:true})){const last=merged.at(-1);if(token.kind==='text'&&last?.kind==='text')last.text+=token.text;else merged.push({...token});}return tokensHtml(validTokens(merged.filter(t=>t.kind!=='text'||t.text.trim()).map(t=>t.kind==='text'?{...t,text:t.text.trim()}:t)));});
 }
 export async function importedAnkiCardId(guid,ord){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['anki-imported-card-v1',guid,ord])));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');}
 

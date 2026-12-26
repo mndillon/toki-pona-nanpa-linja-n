@@ -1,10 +1,10 @@
 import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
 import {renderCardText} from './anki-card-text-view.js?v=97';
-import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=114';
-import {APPLICATION_URL} from './anki-provenance.js?v=114';
-import {validateCardEditor as validateLibraryBackupEditor,TP_DEFAULTS,validateTpSettings,assertTpGeneration,assertRenderSource,assertTpBlockSource,TP_BLOCK_SOURCE_LIMIT} from './anki-card-editor-data.js?v=114';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=114';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,renderLocalRaster,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=115';
+import {APPLICATION_URL} from './anki-provenance.js?v=115';
+import {validateCardEditor as validateLibraryBackupEditor,TP_DEFAULTS,validateTpSettings,assertTpGeneration,assertRenderSource,assertTpBlockSource,TP_BLOCK_SOURCE_LIMIT} from './anki-card-editor-data.js?v=115';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=115';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -21,9 +21,9 @@ import {
   encodeUtf8,
 } from "./simple-zip.js";
 
-import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=95';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=114';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=114';
+import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=115';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=115';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=115';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -71,14 +71,14 @@ export async function migrateLegacyProject(){return false;} // development-only 
 // Backup restoration validates the exact same source-project and attachment
 // constraints as legacy JSON restore, without generating or committing cards.
 export async function validateLibraryBackupProject(raw,newProjectId=null,deckName=null){await builderReady;const p=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(p);if(deckName!==null&&p.deck.name!==deckName)throw Error('Backup source project and deck name differ.');if(newProjectId!==null)p.projectId=newProjectId;return assertProjectSize(p);}
-export {validateCardEditor as validateLibraryBackupEditor} from './anki-card-editor-data.js?v=114';
+export {validateCardEditor as validateLibraryBackupEditor} from './anki-card-editor-data.js?v=115';
 
 export async function exportLibraryProject(id,format){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot)throw Error('This deck has no editable source project.');downloadBlob(new Blob([deck.projectSnapshot],{type:'application/json'}),`${deck.name.replace(/[^A-Za-z0-9_-]+/g,'-')}-project.json`);}
 
 // Bounds apply to untrusted project data, not the shared renderer's general API.
 const PROJECT_LIMITS = Object.freeze({fileBytes: 8 * 1024 * 1024, notes: 2000, text: 8192, source: TP_BLOCK_SOURCE_LIMIT, identifier: 160, csvColumns: 64, featureIds: 128});
 const ATTACHMENT_LIMITS = Object.freeze({rawBytes:32*1024*1024, jsonBytes:48*1024*1024, perSide:8});
-const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|wav|mp3|mp4|m4a)$/;
+const ATTACHMENT_NAME=/^tp_nln_user_[a-f0-9]{64}\.(?:png|jpg|webp|gif|wav|mp3|mp4|m4a|ogg|oga|opus)$/;
 const ATTACHMENT_MARKER='anki-builder-media-project-v1';
 let projectSaveRevision=0, projectSaveQueue=Promise.resolve(), attachmentDb;
 function attachmentDatabase(){
@@ -103,7 +103,7 @@ function assertAttachments(list){
     if(typeof a.filename!=='string'||!ATTACHMENT_NAME.test(a.filename))throw Error('Invalid attachment filename.');
     assertString(a.name,'Attachment display name',240);
     if(Object.hasOwn(a,'generation'))assertTpGeneration(a.generation);
-    if(typeof a.base64!=='string'||!a.base64.length||a.base64.length%4||a.base64.length>Math.ceil(10*1024*1024/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.base64)||attachmentSize(a)>(/\.(png|jpg)$/.test(a.filename)?5:10)*1024*1024)throw Error('Invalid attachment encoding or size.');
+    if(typeof a.base64!=='string'||!a.base64.length||a.base64.length%4||a.base64.length>Math.ceil(10*1024*1024/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.base64)||attachmentSize(a)>(/\.(png|jpg|webp|gif)$/.test(a.filename)?5:10)*1024*1024)throw Error('Invalid attachment encoding or size.');
   }
 }
 function attachmentBytes(a){const raw=atob(a.base64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
@@ -122,7 +122,7 @@ function hasAttachments(project){return project.notes.some(n=>attachmentList(n).
 function latinOnCard(note,side){return side==='front'?(note.showLatinFront?(note.latinFront||'').trim():''):(note.showLatinBack?(note.latinBack||'').trim():'');}
 function latinCardHtml(note,side){const text=latinOnCard(note,side);return text?`<div>${escapeCardText(text)}</div>`:'';}
 function sideHasContent(note,side){return !!(side==='front'?note.prompt:note.answer)||!!latinOnCard(note,side)||attachmentList(note).some(a=>a.side===side)||(note.externalRefs||[]).some(a=>a.side===side);}
-function attachmentHtml(note,side){return attachmentList(note).filter(a=>a.side===side).map(a=>/\.(png|jpg)$/.test(a.filename)?`<div><img src="${a.filename}" alt="${escapeHtml(a.name)}"></div>`:`<div>[sound:${a.filename}]</div>`).join('')+(note.externalRefs||[]).filter(r=>r.side===side).map(r=>'<div>'+urlHtml(r.token)+'</div>').join('');}
+function attachmentHtml(note,side){return attachmentList(note).filter(a=>a.side===side).map(a=>/\.(png|jpg|webp|gif)$/.test(a.filename)?`<div><img src="${a.filename}" alt="${escapeHtml(a.name)}"></div>`:`<div>[sound:${a.filename}]</div>`).join('')+(note.externalRefs||[]).filter(r=>r.side===side).map(r=>'<div>'+urlHtml(r.token)+'</div>').join('');}
 async function cacheAttachments(note){for(const a of attachmentList(note)){if(!state.mediaCache.has(a.filename)){const m=await validateAttachment(a);state.mediaCache.set(a.filename,m.blob);}}}
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const NOTE_TEXT_KEYS = ['source','Decimal','decimal','prompt','Prompt','answer','Answer','answerValue','visualProductionPrompt','visualProductionCue','extra','Extra','category','Category','properNameRelaxed','ProperNameRelaxed','strictRecognition','StrictRecognition','fullCartoucheWords','FullCartoucheWords','abbreviatedCartoucheWords','AbbreviatedCartoucheWords','hashAbbreviation','HashAbbreviation','context','Context','tags','Tags'];
@@ -969,6 +969,7 @@ function renderCardHtml(container, html) {
     else if(token.kind==='br')parent.append(document.createElement('br'));
     else if(token.kind==='url')parent.append(renderExternalReference(token));
     else if(token.kind==='image'||token.kind==='sound'){
+      const blob=state.mediaCache.get(token.filename);if(blob instanceof Blob&&['image/gif','image/webp'].includes(blob.type)){parent.append(renderLocalRaster(blob,token.alt||'',state.previewUrls));continue;}
       const url=previewMediaUrl(token.filename);
       if(!url){const missing=document.createElement('span');missing.className='hint';missing.textContent=`${token.kind==='image'?'Image':'Audio'} unavailable: ${token.filename}`;parent.append(missing);continue;}
       if(/\.mp4$/i.test(token.filename)){parent.append(renderLocalVideo(url));continue;}
@@ -1168,18 +1169,19 @@ function renderEditorKind() {
   $("editorTitle").textContent=state.editingNoteId?"Edit note":"Add note";
 }
 let editorExternalRefs=[],editorAttachments=[],editorAttachmentUrls=[],editorAttachmentEpoch=0,editorAttachmentBusy=false;
-function clearEditorAttachmentUrls(){stopMediaPlayback();for(const url of editorAttachmentUrls)URL.revokeObjectURL(url);editorAttachmentUrls=[];}
+const editorRasterUrls=new Set();
+function clearEditorAttachmentUrls(){stopMediaPlayback();for(const url of editorRasterUrls)URL.revokeObjectURL(url);editorRasterUrls.clear();for(const url of editorAttachmentUrls)URL.revokeObjectURL(url);editorAttachmentUrls=[];}
 function renderEditorAttachments(){
   clearEditorAttachmentUrls();
   for(const side of ['front','back']){
     const list=$(side+'AttachmentList');list.replaceChildren();const entries=editorAttachments.filter(a=>a.side===side);$(side+'AttachmentCount').textContent=entries.length+' of 8 attachments'+(entries.length?'':' · No media yet');
     for(const [index,a] of entries.entries()){
       const row=document.createElement('div');row.className='attachmentRow';const label=document.createElement('span');label.textContent=a.name;label.className='attachmentName';row.append(label);
-      const url=URL.createObjectURL(new Blob([attachmentBytes(a)],{type:mediaType(a.filename)}));editorAttachmentUrls.push(url);if(/\.mp4$/i.test(a.filename))row.append(renderLocalVideo(url));else{const el=document.createElement(/\.(png|jpg)$/.test(a.filename)?'img':'audio');if(el.tagName==='IMG')el.alt=a.name;else {el.controls=true;el.preload='none';bindNativeAudio(el);}el.src=url;row.append(el);}
+      const blob=new Blob([attachmentBytes(a)],{type:mediaType(a.filename)});if(['image/gif','image/webp'].includes(blob.type))row.append(renderLocalRaster(blob,a.name,editorRasterUrls));else{const url=URL.createObjectURL(blob);editorAttachmentUrls.push(url);if(/\.mp4$/i.test(a.filename))row.append(renderLocalVideo(url));else{const el=document.createElement(/\.(png|jpg)$/.test(a.filename)?'img':'audio');if(el.tagName==='IMG')el.alt=a.name;else {el.controls=true;el.preload='none';bindNativeAudio(el);}el.src=url;row.append(el);}}
       if(a.generation){const detail=document.createElement('span');detail.className='fieldHelp';detail.textContent=(/\.png$/.test(a.filename)?'Generated image':'Generated audio')+' · '+a.generation.source;row.append(detail);const speech=tpSessions[side]?.speech?.get(a);if(speech){const p=document.createElement('p');p.className='fieldHelp';p.textContent='Spoken text: '+speech;row.append(p);}}
       const actions=document.createElement('div');actions.className='attachmentActions';
       for(const [text,delta] of [['Move up',-1],['Move down',1],['Remove',0]]){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=editorAttachmentBusy||(delta!==0&&!entries[index+delta]);b.addEventListener('click',()=>{if(editorAttachmentBusy)return;const i=editorAttachments.indexOf(a);if(delta===0){editorAttachments.splice(i,1);const session=tpSessions[side];if(session?.replacing===a){session.replacing=null;tpUpdateButtons(session);}session?.speech.delete(a);}else{const j=editorAttachments.indexOf(entries[index+delta]);[editorAttachments[i],editorAttachments[j]]=[editorAttachments[j],editorAttachments[i]];}renderEditorAttachments();});actions.append(b);}
-      const replacement=document.createElement('input');replacement.type='file';replacement.hidden=true;replacement.accept='.png,.jpg,.jpeg,.wav,.mp3,.m4a,.mp4';replacement.addEventListener('change',()=>{if(replacement.files?.length)void addEditorAttachments(side,replacement.files,null,a);});
+      const replacement=document.createElement('input');replacement.type='file';replacement.hidden=true;replacement.accept='.png,.jpg,.jpeg,.webp,.gif,.wav,.mp3,.m4a,.ogg,.oga,.opus,.mp4';replacement.addEventListener('change',()=>{if(replacement.files?.length)void addEditorAttachments(side,replacement.files,null,a);});
       const replaceButton=document.createElement('button');replaceButton.type='button';replaceButton.textContent='Replace';replaceButton.disabled=editorAttachmentBusy;replaceButton.addEventListener('click',()=>replacement.click());actions.append(replaceButton,replacement);
       if(a.generation){const regenerate=document.createElement('button');regenerate.type='button';regenerate.textContent='Edit generated media';regenerate.disabled=editorAttachmentBusy;regenerate.addEventListener('click',()=>void openTpGenerator(side,a));actions.append(regenerate);}
       row.append(actions);list.append(row);
@@ -1199,7 +1201,7 @@ async function prepareEditorAttachments(side,files,expectedKind=null,replacing=n
   const next=[...editorAttachments],added=[];
   for(const file of input){
     const ext=file.name.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg'),type=mediaType('file.'+ext);
-    if(!type||(expectedKind&&!type.startsWith(expectedKind+'/')))throw Error('Only PNG, JPEG, WAV, MP3, M4A and MP4 attachments are supported.');
+    if(!type||(expectedKind&&!type.startsWith(expectedKind+'/')))throw Error('Only PNG, JPEG, WebP/GIF, WAV, MP3, M4A, OGG/Opus audio and MP4 attachments are supported.');
     if(file.size<1||file.size>(type.startsWith('image/')?5:10)*1024*1024)throw Error('Attachment exceeds file size limit: '+file.name);
     const bytes=new Uint8Array(await file.arrayBuffer());await validateMedia('file.'+ext,bytes);
     const filename='tp_nln_user_'+await attachmentDigest(bytes)+'.'+ext;
@@ -2273,7 +2275,7 @@ async function generateExportZip(format = "zip") {
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=114');
+    studyModule=await import('./anki-study.js?v=115');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2332,7 +2334,7 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=114')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=115')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
       if(localLibrary){if(format==='library-new'){generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);const saved=await saveBuiltDeck(prepared);setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return saved;}throw Error('The previous note editor is retired. Edit cards in My decks.');}
@@ -2342,13 +2344,13 @@ async function generateExportZip(format = "zip") {
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=114');
+      const interchange=await import('./anki-interchange.js?v=115');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
-      const prepared=await (await import('./anki-study-storage.js?v=114')).prepareBuiltDeck(state.project,exportCards,exportMedia,audioAttribution());
+      const prepared=await (await import('./anki-study-storage.js?v=115')).prepareBuiltDeck(state.project,exportCards,exportMedia,audioAttribution());
       generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);
       const typedExportCards=exportCards.map((c,i)=>({...c,frontTokens:prepared.cards[i].frontTokens,backTokens:prepared.cards[i].backTokens,tpEditor:prepared.cards[i].tpEditor}));
       const result=await interchange.buildStudyZip({project:state.project,cards:typedExportCards,media:exportMedia,attribution:audioAttribution(),manifest});
@@ -2367,7 +2369,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=114');
+      const interchange=await import('./anki-interchange.js?v=115');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2650,7 +2652,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=114')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=115')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {

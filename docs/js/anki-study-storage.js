@@ -1,14 +1,14 @@
-import {patchReaderTranscription,stampTranscription,transcriptionClock} from './anki-reader-transcription.js?v=114';
-import {validateCardEditor} from './anki-card-editor-data.js?v=114';
+import {patchReaderTranscription,stampTranscription,transcriptionClock} from './anki-reader-transcription.js?v=115';
+import {validateCardEditor} from './anki-card-editor-data.js?v=115';
 import {cardPreference,preferenceMap,isPaused,changeCardPreference,validateCardPreferences,noteMatches} from './anki-card-preferences.js?v=114';
-import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=114';
+import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=115';
 import {assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=114';
-import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=114';
+import {validateAnkiIdentity,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId} from './anki-identity.js?v=115';
+import {localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=115';
 /* Builder-only study repository. No third-party package or HTML import. */
-import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=114';
-import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=95';
-import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=114';
+import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=115';
+import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=115';
+import {validTokens,tokenMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=115';
 import {newProgress,reviewCard,selectQueue,localDay,MODEL,moduleForCurriculumId,moduleForTags,normalizeNewOrder} from './anki-study-fsrs.js?v=5';
 export const DB_NAME='tp-nln-anki-study-v1';
 const CACHE_META=''; // Reserved key; portable filenames cannot be empty.
@@ -68,7 +68,7 @@ function assertImportedDeck(prepared,deferred=false){
   if(!prepared?.cards?.some(c=>c.frontTokens||c.backTokens))return;
   if(!Array.isArray(prepared.cards)||prepared.cards.length>MAX_CARDS||!Array.isArray(prepared.assets)||typeof prepared.name!=='string'||!prepared.name.trim()||prepared.name.length>240||/[\x00-\x1f\x7f]/.test(prepared.name)||!Number.isSafeInteger(prepared.byteSize)||prepared.byteSize>MAX_DECK_BYTES)throw Error('Invalid imported deck record.');
   const ids=new Set(),refs=new Set();for(const c of prepared.cards){if(!/^[a-f0-9]{64}$/.test(c.id)||ids.has(c.id)||typeof c.logicalId!=='string'||typeof c.siblingId!=='string')throw Error('Invalid imported card identity.');ids.add(c.id);for(const t of [validTokens(c.frontTokens),validTokens(c.backTokens)]){if(!contentful(t))throw Error('Empty imported card side.');for(const name of tokenMedia(t))refs.add(name);}}
-  const seen=new Set();let size=0;for(const a of prepared.assets){if(!refs.has(a.filename)||seen.has(a.filename)||!(a.blob instanceof Blob)||!a.blob.size||a.blob.size>MAX_MEDIA||!['image/png','image/jpeg','audio/wav','audio/mpeg','audio/mp4','video/mp4'].includes(a.blob.type))throw Error('Invalid imported asset.');seen.add(a.filename);size+=a.blob.size;}if((deferred?seen.size!==0||prepared.mediaNames?.length!==refs.size||prepared.mediaNames.some(n=>!portableName(n)||!refs.has(n))||new Set(prepared.mediaNames).size!==refs.size:seen.size!==refs.size)||size>MAX_DECK_BYTES)throw Error('Invalid imported media references.');
+  const seen=new Set();let size=0;for(const a of prepared.assets){if(!refs.has(a.filename)||seen.has(a.filename)||!(a.blob instanceof Blob)||!a.blob.size||a.blob.size>MAX_MEDIA||!['image/png','image/jpeg','image/webp','image/gif','audio/wav','audio/mpeg','audio/ogg','audio/mp4','video/mp4'].includes(a.blob.type))throw Error('Invalid imported asset.');seen.add(a.filename);size+=a.blob.size;}if((deferred?seen.size!==0||prepared.mediaNames?.length!==refs.size||prepared.mediaNames.some(n=>!portableName(n)||!refs.has(n))||new Set(prepared.mediaNames).size!==refs.size:seen.size!==refs.size)||size>MAX_DECK_BYTES)throw Error('Invalid imported media references.');
 }
 export async function saveBuiltDeck(prepared,target=null,{retainLogicalIdentity=true}={}){
   if(target?.id?.startsWith('bundled:')||target?.bundle)throw Error('Bundled decks are maintained by the website and cannot be overwritten. Save as a new study deck.');
@@ -177,7 +177,7 @@ async function fetchCachedMedia(deck,name){assertBundleActive(deck.id);
   const key=JSON.stringify([deck.id,deck.revision,name]);if(inFlightMedia.has(key))return inFlightMedia.get(key);
   const task=mediaSlot(async()=>{
     const cached=await transaction(['media'],'readonly',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');return req(ms.get([deck.id,name]));});if(cached?.blob)return cached.blob;
-    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=114');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
+    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=115');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
     // The small cache accounting record lives in the existing media store.
     // Do not rewrite the entire multi-megabyte deck for each downloaded asset.
     return transaction(['media'],'readwrite',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');const existing=await req(ms.get([deck.id,name]));if(existing?.blob)return existing.blob;const total=meta.bytes+v.blob.size,decoded=meta.decoded+v.decoded;if(meta.definitionBytes+total>MAX_DECK_BYTES||decoded>2*1024*1024*1024)throw Error('Bundled media exceeds storage budget.');ms.put({deckId:deck.id,filename:name,blob:v.blob,decoded:v.decoded,...(v.sha256?{sha256:v.sha256}:{})});ms.put({...meta,bytes:total,decoded,count:meta.count+1});return v.blob;});

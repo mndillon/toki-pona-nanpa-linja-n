@@ -1,7 +1,7 @@
 import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';
 export {TP_SOURCE_LIMIT};
 /* Reader-local drafts only; Anki remains authoritative for deck structure. */
-import {firstTpTarget,firstTpKey,transcriptionTargetKey,transcriptionText,transcriptionClock,isTranscriptionPlaceholder,effectiveReaderMarker} from './anki-reader-transcription.js?v=114';
+import {firstTpTarget,firstTpKey,transcriptionTargetKey,transcriptionText,transcriptionClock,isTranscriptionPlaceholder,effectiveReaderMarker} from './anki-reader-transcription.js?v=115';
 export {firstTpTarget,firstTpKey,transcriptionText,transcriptionClock};
 export const targetKey=transcriptionTargetKey;
 // The only target is the first typed block. Raw text is never ambiguous.

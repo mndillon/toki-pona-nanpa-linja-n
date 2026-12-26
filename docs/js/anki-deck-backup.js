@@ -1,16 +1,16 @@
 import {validateCardPreferences} from './anki-card-preferences.js?v=114';
-import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=114';
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=114';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=114';
+import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=115';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=115';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=115';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=114';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=114';
-import {validateMedia} from './anki-interchange-media.js?v=95';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName} from './anki-study-data.js?v=115';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=115';
+import {validateMedia} from './anki-interchange-media.js?v=115';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;
 const UTF8=new TextDecoder('utf-8',{fatal:true}),enc=new TextEncoder();
@@ -34,7 +34,7 @@ function validatedCard(c,validateEditor){
   const raw=str(c[side],256*1024,side);const t=validTokens(declarative?c[side+'Tokens']:parseGeneratedCardHtml(raw));ck(contentful(t),'empty card side');
   // Legacy/native card markup is restricted to builder-owned tags. For
   // imported cards raw text is inert and must agree with the token layout.
-  if(declarative){ck(raw===tokenText(t)||raw===tokensHtml(t),'inconsistent card text/layout');result[side+'Tokens']=t;}
+  if(declarative){ck(raw===tokenText(t)||raw===tokensHtml(t)||raw===tokensHtml(t,{legacyExternal:true}),'inconsistent card text/layout');result[side+'Tokens']=t;}
   result[side]=raw;layouts[side]=t;
  }
  if(Object.hasOwn(c,'readerTranscription')){obj(c.readerTranscription,['text'],'Reader transcription');const value=str(c.readerTranscription.text,256*1024,'Reader transcription text',false);validTokens([{kind:'text',text:value}]);result.readerTranscription={text:value};}

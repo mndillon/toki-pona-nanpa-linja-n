@@ -1,0 +1,10 @@
+/* Only these exact application-owned assets may be embedded. Never use a
+ * deck-provided font, URL or CSS. Export-time fetches are same-origin only. */
+export const APPROVED_ANKI_ASSETS=Object.freeze({
+ '_nln_sitelen_v6_b542dda93a91.ttf':Object.freeze({path:'NasinNanpaMixedExperimentalV6-HTML-expanded.ttf',sha256:'b542dda93a9125ec2d312a8ca950af0e5724ea6c5b11fda2234d83c1a657d4e4',max:5*1024*1024}),
+ '_nln_sitelen_v6_b542dda93a91_OFL.txt':Object.freeze({path:'SIL_LICENSE',sha256:'93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b',max:16384}),
+ '_nln_sitelen_v6_b542dda93a91_MIT.txt':Object.freeze({path:'LICENSE.txt',sha256:'440d602f11da6e9785f5431a36fca0992b6f2c4b9948626300fd5520a3c29228',max:16384})
+});
+export const ANKI_FONT_FILENAME=Object.keys(APPROVED_ANKI_ASSETS)[0];
+export async function checkApprovedAnkiAsset(name,bytes){const spec=Object.hasOwn(APPROVED_ANKI_ASSETS,name)?APPROVED_ANKI_ASSETS[name]:null;if(!spec||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>spec.max)return false;const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');return hash===spec.sha256;}
+export async function approvedAnkiAssets(){const entries=[];for(const [name,spec] of Object.entries(APPROVED_ANKI_ASSETS)){const url=new URL('../fonts/'+spec.path,import.meta.url),res=await fetch(url,{credentials:'same-origin',redirect:'error',cache:'no-cache'});if(!res.ok||!res.body)throw Error('Required local Anki font or licence unavailable: '+spec.path);const reader=res.body.getReader(),chunks=[];let total=0;try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>spec.max)throw Error('Approved font asset exceeds size limit');chunks.push(value);}}catch(e){try{await reader.cancel();}catch{}throw e;}finally{reader.releaseLock();}const bytes=new Uint8Array(total);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length;}if(!await checkApprovedAnkiAsset(name,bytes))throw Error('Local font or licence checksum differs: '+spec.path);entries.push([name,new Blob([bytes])]);}return entries;}

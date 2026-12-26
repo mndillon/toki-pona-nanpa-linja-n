@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Anki Study &amp; Deck Builder</title>
@@ -608,7 +609,7 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
         <p id="studyOrderHint" class="hint"></p>
         <p id="studyMoreHint" class="hint" hidden></p>
         <p id="studyDeckDescription" class="hint" hidden></p>
-        <div class="studyRow"><label><input id="studyExternalImages" type="checkbox" checked> Automatically display external images (remote hosts may record requests)</label></div><div id="studyDeckInfo"></div>
+        <div class="studyRow">External media is loaded only when you choose to open or play it. Remote hosts may record requests.</div><div id="studyDeckInfo"></div>
         <div class="studyCounts" aria-label="Study counts">
           <div><strong id="studyNew">0</strong><span>New available</span></div><div><strong id="studyLearning">0</strong><span>Learning / relearning due</span></div><div><strong id="studyReview">0</strong><span>Reviews due</span></div><div><strong id="studyBuried">0</strong><span>Related cards buried today</span></div><div><strong id="studyToday">0</strong><span>Reviews today</span></div>
         </div>
@@ -616,14 +617,14 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
       </div>
       <p id="studyBundleStatus" class="hint" role="status" aria-live="polite">Checking bundled study decks…</p>
       <p id="studyStatus" role="status" aria-live="polite">Opening local study database…</p>
-      <details class="studyPolicy"><summary>Scheduling &amp; local storage</summary><div class="detailsBody hint">FSRS-6 default weights, target retention 90%, up to 20 new cards and 200 review cards per deck per local day. Learning steps: 1 and 10 minutes; relearning: 10 minutes. Related cards are normally buried for the day. Study more cards removes both daily limits and sibling burying for the selected deck today (until the page is reloaded); all ratings update FSRS normally. Future scheduled reviews still wait until due in normal study. Skipped cards return the next local day; suspended cards return when resumed. Neither is included in normal study or extra cards. Use Study more / recap → Paused cards to view or resume them. Study more / recap is always available for non-empty decks; it does not change scheduling or review history unless you explicitly enable FSRS updates for that practice session. New cards follow original deck order by default. The selected order is saved in this browser and applies to all decks; review progress is independent for each deck. Due learning and review cards retain priority. In shuffled curriculum mode, unclassified cards form a final shuffled group. Study decks are stored on this device. Bundled decks are installed and updated by the website, cannot be deleted or overwritten in the application, and retain review history across updates. Imports accept TSV/TXT, ZIP and legacy or modern Anki packages as restricted learning data. Original executable templates, HTML, CSS and external resources are never executed or loaded. Unsupported templates require field mapping. Anki scheduling is not imported. Editable deck backups can preserve this application’s review history.</div></details>
+      <details class="studyPolicy"><summary>Scheduling &amp; local storage</summary><div class="detailsBody hint">FSRS-6 default weights, target retention 90%, up to 20 new cards and 200 review cards per deck per local day. Learning steps: 1 and 10 minutes; relearning: 10 minutes. Related cards are normally buried for the day. Study more cards removes both daily limits and sibling burying for the selected deck today (until the page is reloaded); all ratings update FSRS normally. Future scheduled reviews still wait until due in normal study. Skipped cards return the next local day; suspended cards return when resumed. Neither is included in normal study or extra cards. Use Study more / recap → Paused cards to view or resume them. Study more / recap is always available for non-empty decks; it does not change scheduling or review history unless you explicitly enable FSRS updates for that practice session. New cards follow original deck order by default. The selected order is saved in this browser and applies to all decks; review progress is independent for each deck. Due learning and review cards retain priority. In shuffled curriculum mode, unclassified cards form a final shuffled group. Study decks are stored on this device. Bundled decks are installed and updated by the website, cannot be deleted or overwritten in the application, and retain review history across updates. Imports accept TSV/TXT, ZIP and legacy or modern Anki packages as restricted learning data. Original executable templates and CSS are never executed or applied. External media requires deliberate activation. Unsupported templates require field mapping. Anki scheduling is not imported. Editable deck backups can preserve this application’s review history.</div></details>
     </div>
   </section>
   <dialog id="studyImportSection" aria-labelledby="studyImportTitle">
     <div class="studyImportDialogLayout">
       <header class="studyImportDialogHead"><h2 id="studyImportTitle">Import study deck</h2><button id="studyImportClose" type="button" aria-label="Close import">Close</button></header>
       <div id="studyImportBody">
-        <p class="hint">TSV, tab-separated TXT, ZIP, or legacy/modern APKG and COLPKG (study cards only). Supported Anki templates are mapped automatically; unsupported templates require field mapping; Anki review history is not imported. Import files from trusted sources; validation reduces but cannot eliminate security risks. Executable content and external resources are discarded.</p>
+        <p class="hint">TSV, tab-separated TXT, ZIP, or legacy/modern APKG and COLPKG (study cards only). Supported Anki templates are mapped automatically; unsupported templates require field mapping; Anki review history is not imported. Import files from trusted sources; validation reduces but cannot eliminate security risks. Executable content is discarded. Supported HTTPS references are retained as inactive links or click-to-load controls.</p>
         <label for="studyImportFile">Choose deck file</label> <input id="studyImportFile" type="file" accept=".tsv,.txt,.zip,.apkg,.colpkg">
         <section id="studyImportPane" hidden>
           <p id="studyImportStatus" role="status" aria-live="polite"></p>
@@ -874,7 +875,7 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
 </section>
 <section class="sideMedia" aria-label="Front media"><strong>Media</strong><div id="frontAttachmentCount" class="fieldHelp" aria-live="polite">0 of 8 attachments</div><div id="frontAttachmentList"></div>
 <div class="attachmentActions"><button type="button" id="frontimageButton">Add image (file)</button><button type="button" id="frontaudioButton">Add audio (file)</button><button type="button" id="frontvideoButton">Add video (file)</button><button type="button" id="frontUrlButton">Add URL</button></div>
-<input hidden type="file" id="frontimageInput" accept=".png,.jpg,.jpeg" multiple><input hidden type="file" id="frontaudioInput" accept=".wav,.mp3,.m4a" multiple><input hidden type="file" id="frontvideoInput" accept=".mp4" multiple><div id="frontUrlList"></div><div class="fieldHelp">Upload or drop PNG/JPEG, WAV/MP3/M4A and MP4 files.</div></section></section><section id="backAttachmentZone" class="attachmentZone cardSideEditor" aria-label="Back card editor">
+<input hidden type="file" id="frontimageInput" accept=".png,.jpg,.jpeg,.webp,.gif" multiple><input hidden type="file" id="frontaudioInput" accept=".wav,.mp3,.m4a,.ogg,.oga,.opus" multiple><input hidden type="file" id="frontvideoInput" accept=".mp4" multiple><div id="frontUrlList"></div><div class="fieldHelp">Upload or drop PNG/JPEG/WebP/GIF, WAV/MP3/M4A/OGG/Opus and MP4 files.</div></section></section><section id="backAttachmentZone" class="attachmentZone cardSideEditor" aria-label="Back card editor">
 <h3>Back</h3><div class="field"><label for="editAnswer" id="editAnswerLabel">Main text (answer)</label><label>Formatting <select id="editAnswerFormat"><option value="plain">Plain text</option><option value="markdown">Markdown</option></select></label><textarea id="editAnswer" rows="3"></textarea></div>
 <section class="tpSideFields" id="back_tpGenerator" aria-label="Back Latin Toki Pona">
 <div class="tpLabelRow"><label for="back_tpSource">Latin Toki Pona (for sitelen pona)</label><button id="back_tpUseSideText" type="button">Copy main text</button></div>
@@ -888,7 +889,7 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
 </section>
 <section class="sideMedia" aria-label="Back media"><strong>Media</strong><div id="backAttachmentCount" class="fieldHelp" aria-live="polite">0 of 8 attachments</div><div id="backAttachmentList"></div>
 <div class="attachmentActions"><button type="button" id="backimageButton">Add image (file)</button><button type="button" id="backaudioButton">Add audio (file)</button><button type="button" id="backvideoButton">Add video (file)</button><button type="button" id="backUrlButton">Add URL</button></div>
-<input hidden type="file" id="backimageInput" accept=".png,.jpg,.jpeg" multiple><input hidden type="file" id="backaudioInput" accept=".wav,.mp3,.m4a" multiple><input hidden type="file" id="backvideoInput" accept=".mp4" multiple><div id="backUrlList"></div><div class="fieldHelp">Upload or drop PNG/JPEG, WAV/MP3/M4A and MP4 files.</div></section></section></div>
+<input hidden type="file" id="backimageInput" accept=".png,.jpg,.jpeg,.webp,.gif" multiple><input hidden type="file" id="backaudioInput" accept=".wav,.mp3,.m4a,.ogg,.oga,.opus" multiple><input hidden type="file" id="backvideoInput" accept=".mp4" multiple><div id="backUrlList"></div><div class="fieldHelp">Upload or drop PNG/JPEG/WebP/GIF, WAV/MP3/M4A/OGG/Opus and MP4 files.</div></section></section></div>
       <div class="field"><label for="editCategory">Category</label><input id="editCategory" type="text"><div class="fieldHelp">Used for organisation and added as an Anki tag.</div></div>
       <div class="field wide" id="generalCardDirections"><strong>Card directions</strong><label><input id="editForwardCard" type="checkbox" checked> Front → Back</label><label><input id="editReverseCard" type="checkbox"> Back → Front</label></div>
       <div class="field wide" data-editor-numeric><label for="editAnswerValue">Numeric meaning override (e.g. 125 for #~WTL)</label><input id="editAnswerValue" type="text"></div>
@@ -915,8 +916,8 @@ body:has(#libraryCardPanel:not([hidden]) #libraryCardEditArea:not([hidden])){ove
 
 <dialog id="cardActionsDialog" class="libraryDialog" aria-labelledby="cardActionsTitle"><h2 id="cardActionsTitle">Card actions</h2><p id="cardActionsStatus" role="status" aria-live="polite"></p><div id="cardActionsOptions"></div><button id="cardActionsClose" type="button">Close</button></dialog>
 <dialog id="personalNotesDialog" aria-labelledby="personalNotesTitle"><header class="personalNoteHead"><h2 id="personalNotesTitle">Personal study notes</h2><p class="hint" id="personalNotesPrivacy"></p></header><div class="personalNoteBody"><div id="personalNotesToolbar" aria-label="Add personal note content"></div><div id="personalNotesPending" hidden></div><div id="personalNotesBlocks"></div></div><footer class="personalNoteFoot"><p id="personalNotesStatus" role="status" aria-live="polite"></p><div class="libraryActions"><button id="personalNotesCancel" type="button">Close / cancel</button><button id="personalNotesSave" class="primary" type="button">Save notes</button></div></footer></dialog>
-<script type="module" src="./js/anki-study.js?v=114"></script>
-<script type="module" src="./js/anki-deck-builder.js?v=114"></script>
+<script type="module" src="./js/anki-study.js?v=115"></script>
+<script type="module" src="./js/anki-deck-builder.js?v=115"></script>
 
 
 <script>
