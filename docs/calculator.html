@@ -3295,7 +3295,7 @@
       };
     }
 
-    function sharedDisplayOptions(sourceText, fontPx) {
+    function sharedDisplayOptions(sourceText, fontPx, kind) {
       return {
         input: sourceText,
         layout: {
@@ -3316,7 +3316,12 @@
             dash: false
           }
         },
-        parser: getSharedRendererParserOptions(),
+        parser: {
+          ...getSharedRendererParserOptions(),
+          // Calculator expression symbols use the plain literal font, not
+          // the native quoted-literal syntax of Fairfax-compatible fonts.
+          ...(kind === "expression" ? { htmlQuotedLiterals: false } : {})
+        },
         fonts: sharedDisplayFonts()
       };
     }
@@ -3460,7 +3465,7 @@
       const renderAt = async fontPx => {
         const normalizedFontPx = Math.max(minFontPx, Math.min(DISPLAY_LARGE_PX, Math.round(fontPx)));
         if (renderedByFontPx.has(normalizedFontPx)) return renderedByFontPx.get(normalizedFontPx);
-        const options = sharedDisplayOptions(sourceText, normalizedFontPx);
+        const options = sharedDisplayOptions(sourceText, normalizedFontPx, kind);
         const rendered = await renderer.renderTextToNewCanvas(options);
         if (generation !== calculatorRenderGeneration) return null;
         const actualWidth = Math.max(1, Number(rendered?.canvas?.width) || 1);
