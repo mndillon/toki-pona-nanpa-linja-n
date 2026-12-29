@@ -376,6 +376,11 @@ export function createSitelenFontPairController({
   dynamicLiteralFace = null,
   getDynamicLiteralFace = null,
   mapDynamicPreset = null,
+  // Opt-in. true: manifest font pairs are usable straight from their URLs, each
+  // font file is downloaded only when something needs it, and a file shared by
+  // several families (base + companion) is downloaded once. false keeps the
+  // original behaviour for pages that install every pair into IndexedDB.
+  lazyFontLoading = false,
 } = {}) {
   if (!registry || typeof registry !== 'object') {
     throw new Error('createSitelenFontPairController requires a registry object.');
@@ -413,6 +418,8 @@ export function createSitelenFontPairController({
 
   const registeredFaces = new Set();
   const loadPromisesByFaceKey = new Map();
+  // lazyFontLoading only: url -> Promise<ArrayBuffer>, shared between families.
+  const fontBytesByUrl = new Map();
 
   function normalizeLiteralOptionsList(options) {
     if (!Array.isArray(options) || !options.length) return null;
@@ -925,6 +932,28 @@ export function createSitelenFontPairController({
     return false;
   }
 
+  // "no-cache" revalidates with the server, so a redeployed font is never stale,
+  // but an unchanged one costs only a 304 and comes from the browser cache.
+  function fetchSharedFontBytes(url) {
+    if (!fontBytesByUrl.has(url)) {
+      const pending = (async () => {
+        const response = await fetch(url, { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`Failed to fetch font ${url}: ${response.status}`);
+        return await response.arrayBuffer();
+      })();
+      fontBytesByUrl.set(url, pending);
+      // A failed download must stay retryable.
+      pending.catch(() => fontBytesByUrl.delete(url));
+    }
+    return fontBytesByUrl.get(url);
+  }
+
+  function isFaceLoaded(face) {
+    const family = String(face?.family || '').trim();
+    const url = String(face?.url || '').trim();
+    return !!family && !!url && registeredFaces.has(`${family}::${url}`);
+  }
+
   async function ensureFontFaceRegistration({ family, url, format, descriptors = {} }) {
     const faceKey = `${family}::${url}`;
     if (registeredFaces.has(faceKey)) return;
@@ -934,7 +963,9 @@ export function createSitelenFontPairController({
     }
 
     const loader = (async () => {
-      const source = `url("${url.replace(/"/g, '\\"')}") format("${normalizeFormat(format)}")`;
+      const source = (lazyFontLoading && !/^(blob|data):/i.test(url))
+        ? await fetchSharedFontBytes(url)
+        : `url("${url.replace(/"/g, '\\"')}") format("${normalizeFormat(format)}")`;
       const fontFace = new FontFace(family, source, descriptors || {});
       await fontFace.load();
       document.fonts.add(fontFace);
@@ -963,7 +994,8 @@ export function createSitelenFontPairController({
 
     // Only the configured nanpa-linja-n/cartouche companion family receives
     // these aliases. Other dynamically loaded fonts are left completely alone.
-    if (!familyUsesCartoucheScaleFeatures(family)) return;
+    // The current renderer never selects them, so lazy pages skip the downloads.
+    if (lazyFontLoading || !familyUsesCartoucheScaleFeatures(family)) return;
 
     const variants = [
       ['ss12', CARTOUCHE_SCALE_SS12_ALIAS_SUFFIX],
@@ -1147,6 +1179,12 @@ export function createSitelenFontPairController({
     rememberObjectUrl(presetKey, companionUrl);
     if (literalCartoucheObjectUrl) rememberObjectUrl(presetKey, literalCartoucheObjectUrl);
 
+    return buildDynamicPreset(rec, { baseUrl, companionUrl, literalCartoucheUrl: literalCartoucheObjectUrl, sourceType });
+  }
+
+  // Shared by IndexedDB records (blob: URLs) and manifest pairs (site URLs).
+  function buildDynamicPreset(rec, { baseUrl, companionUrl, literalCartoucheUrl, sourceType }) {
+    const presetKey = rec.fontKey;
     const faces = [
       {
         family: rec.baseFamily,
@@ -1162,10 +1200,10 @@ export function createSitelenFontPairController({
       },
     ];
 
-    if (literalCartoucheObjectUrl && rec.literalCartoucheFamily) {
+    if (literalCartoucheUrl && rec.literalCartoucheFamily) {
       faces.push({
         family: rec.literalCartoucheFamily,
-        url: literalCartoucheObjectUrl,
+        url: literalCartoucheUrl,
         format: rec.literalCartoucheFormat,
         sample: rec.literalCartoucheSample || fontLoadSample,
       });
@@ -1456,6 +1494,10 @@ export function createSitelenFontPairController({
         ),
         baseFilename,
         companionFilename,
+        // Without these the record never matches its manifest pair: it is
+        // hidden from the menu and downloaded again on the next visit.
+        baseUrl,
+        companionUrl,
         literalCartoucheFilename,
         literalCartoucheUrl,
         baseSample: cleanString(pair.baseSample || DEFAULT_FONT_LOAD_SAMPLE, DEFAULT_FONT_LOAD_SAMPLE),
@@ -1857,6 +1899,142 @@ export function createSitelenFontPairController({
     };
   }
 
+  // ---- lazyFontLoading ---------------------------------------------------
+
+  // Same record shape as an installed pair, but with URLs instead of blobs.
+  function storedShapeFromManifestPair(pair, { manifestUrl, manifestSchema }) {
+    const fontKey = cleanString(pair?.fontKey);
+    const rev = cleanString(pair?.rev);
+    const baseUrl = cleanString(pair?.baseUrl);
+    const companionUrl = cleanString(pair?.companionUrl);
+    if (!fontKey || !rev || !baseUrl || !companionUrl) return null;
+
+    const literalCartoucheUrl = cleanString(pair.literalCartoucheUrl || pair.literalCartoucheFontUrl);
+    const fileName = url => cleanString(url.split('/').pop());
+    const baseFamily = cleanString(pair.baseFamily || pair.textFamily || fontKey);
+    const fontRev = cleanString(pair.fontRev || rev);
+    const settingsRev = cleanString(pair.settingsRev || rev);
+    return recordToStoredShape({
+      ...cloneManifestPair(pair),
+      label: cleanString(pair.label || fontKey),
+      baseFamily,
+      companionFamily: cleanString(pair.companionFamily || pair.cartoucheFamily || `${fontKey}-nanpa-linja-n`),
+      literalCartoucheFamily: cleanString(pair.literalCartoucheFamily || pair.literalCartoucheFontFamily || baseFamily),
+      baseUrl,
+      companionUrl,
+      literalCartoucheUrl,
+      baseFilename: cleanString(pair.baseFilename || fileName(baseUrl)),
+      companionFilename: cleanString(pair.companionFilename || fileName(companionUrl)),
+      literalCartoucheFilename: cleanString(
+        pair.literalCartoucheFilename || pair.literalCartoucheFileName || (literalCartoucheUrl ? fileName(literalCartoucheUrl) : '')
+      ),
+      baseFormat: pair.baseFormat || inferFormatFromFilename(baseUrl),
+      companionFormat: pair.companionFormat || inferFormatFromFilename(companionUrl),
+      literalCartoucheFormat: pair.literalCartoucheFormat || inferFormatFromFilename(literalCartoucheUrl),
+      sourceType: 'indexeddb',
+      editable: true,
+      manifestRev: rev,
+      preloadedRev: rev,
+      fontRev,
+      preloadedFontRev: fontRev,
+      settingsRev,
+      preloadedSettingsRev: settingsRev,
+      preloadedManifestUrl: manifestUrl,
+      preloadedManifestSchema: manifestSchema,
+    });
+  }
+
+  let lazyManifestInfo = { manifestUrl: '', manifestSchema: 1 };
+
+  // The destructive schema upgrade without its downloads: obsolete records are
+  // removed, and the replacements are served from the manifest URLs.
+  async function purgeObsoletePairsForManifestSchema(manifest, manifestSchema) {
+    const migration = (manifest?.migration && typeof manifest.migration === 'object') ? manifest.migration : {};
+    if (migration.clearIndexedDbPairsOnUpgrade !== true) return;
+    const preserve = new Set(normalizeManifestFontKeyList(migration.preserveFontKeys));
+    if (!preserve.size) return;
+    if (manifestSchema <= await readAppliedPreloadedManifestSchema(indexedDbName, indexedDbStoreName)) return;
+
+    const db = await getDb();
+    await withStore(db, indexedDbStoreName, 'readwrite', async (store) => {
+      for (const record of await requestToPromise(store.getAll())) {
+        const key = cleanString(record?.fontKey);
+        if (!key) continue;
+        if (!preserve.has(key) && !isProtectedFontMakerPair(record)) {
+          await requestToPromise(store.delete(key));
+          continue;
+        }
+        const parserMode = cleanString(manifestPairMap.get(key)?.parserMode);
+        if (preserve.has(key) && parserMode && parserMode !== cleanString(record.parserMode)) {
+          await requestToPromise(store.put({ ...record, parserMode }));
+        }
+      }
+    });
+    await writeAppliedPreloadedManifestSchema(indexedDbName, indexedDbStoreName, manifestSchema);
+  }
+
+  // Makes every manifest pair selectable without downloading any font file.
+  // Call hydrateDynamicPresetsFromDb() afterwards: cached pairs that still match
+  // the manifest then replace the URL-backed ones, and uploaded pairs are added.
+  async function registerManifestPairs({ manifest, manifestUrl = '' } = {}) {
+    const pairs = Array.isArray(manifest?.pairs) ? manifest.pairs : [];
+    if (!pairs.length) return { registered: 0 };
+    const manifestSchema = normalizeManifestSchema(manifest.schema);
+    lazyManifestInfo = { manifestUrl, manifestSchema };
+    rememberManifestPairs(pairs);
+
+    let registered = 0;
+    for (const pair of pairs) {
+      const rec = storedShapeFromManifestPair(pair, lazyManifestInfo);
+      if (!rec) continue;
+      registerDynamicPreset(rec.fontKey, buildDynamicPreset(rec, {
+        baseUrl: rec.baseUrl,
+        companionUrl: rec.companionUrl,
+        literalCartoucheUrl: rec.literalCartoucheUrl,
+        sourceType: 'manifest',
+      }), { silent: true });
+      registered++;
+    }
+
+    try {
+      await purgeObsoletePairsForManifestSchema(manifest, manifestSchema);
+    } catch (err) {
+      console.warn('[fonts] Could not remove obsolete stored pairs:', err);
+    }
+    return { registered };
+  }
+
+  // Stores one manifest pair in IndexedDB for the next visit, reusing the files
+  // already downloaded in this session. The live presets are left untouched.
+  async function cacheManifestPair(fontKey) {
+    const key = cleanString(fontKey);
+    const pair = manifestPairMap.get(key);
+    const rec = pair ? storedShapeFromManifestPair(pair, lazyManifestInfo) : null;
+    if (!rec) return false;
+
+    const urls = uniq([rec.baseUrl, rec.companionUrl, rec.literalCartoucheUrl]);
+    try {
+      const existing = await getStoredFontPair(key);
+      if (storedRecordMatchesManifestPairMetadata(existing, pair)) return false;
+
+      const toBlob = async (url, format) => url
+        ? new Blob([await fetchSharedFontBytes(url)], { type: format === 'opentype' ? 'font/otf' : 'font/ttf' })
+        : null;
+      const stored = {
+        ...rec,
+        baseBlob: await toBlob(rec.baseUrl, rec.baseFormat),
+        companionBlob: await toBlob(rec.companionUrl, rec.companionFormat),
+        literalCartoucheBlob: await toBlob(rec.literalCartoucheUrl, rec.literalCartoucheFormat),
+        createdAt: cleanString(existing?.createdAt || rec.createdAt),
+      };
+      const db = await getDb();
+      await withStore(db, indexedDbStoreName, 'readwrite', store => requestToPromise(store.put(stored)));
+      return true;
+    } finally {
+      for (const url of urls) fontBytesByUrl.delete(url);
+    }
+  }
+
   async function removeStoredPair(fontKey) {
     const key = cleanString(fontKey);
     if (!key) return false;
@@ -2126,6 +2304,9 @@ export function createSitelenFontPairController({
     buildRendererConfig,
     uniqueConfiguredFontFamilies,
     ensureFamiliesLoaded,
+    ensureFaceLoaded,
+    isFaceLoaded,
+    findFaceByFamily,
     waitForConfiguredFonts,
     fontsReadyForPx,
     warmUpCanvasFonts,
@@ -2148,6 +2329,8 @@ export function createSitelenFontPairController({
     getStoredFontPair,
     saveFontPairToIndexedDb,
     syncPreloadedFontPairsFromManifest,
+    registerManifestPairs,
+    cacheManifestPair,
     removeStoredPair,
     hydrateDynamicPresetsFromDb,
     listDynamicPresets,
