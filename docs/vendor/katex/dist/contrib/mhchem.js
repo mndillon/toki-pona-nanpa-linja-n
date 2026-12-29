@@ -1,3 +1,4 @@
+/* Changed for nanpa-linja-n.com: file renamed and import path adjusted. See ../../NOTICE.txt */
 import katex from '../katex.js';
 
 /* eslint-disable */

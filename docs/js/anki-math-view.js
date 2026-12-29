@@ -2,7 +2,7 @@
  * only when a card has a formula. Until then, or if a formula cannot be drawn,
  * its source text is shown. */
 import {renderCardText} from './anki-card-text-view.js?v=97';
-import {mathParts,hasMath} from './anki-math.js?v=121';
+import {mathParts,hasMath} from './anki-math.js?v=122';
 const BASE=new URL('../vendor/katex/dist/',import.meta.url);
 let library;
 export const mathStyleUrl=new URL('katex.min.css?v=0.19.4',BASE).href;

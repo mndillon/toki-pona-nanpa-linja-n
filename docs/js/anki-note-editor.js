@@ -1,14 +1,14 @@
 /* Edits the fields of one Anki note, or creates a note. A field is shown as
  * plain text; pictures, sounds and links appear as numbered markers so they can
  * be moved or deleted but never altered. Nothing typed here is read as HTML. */
-import {validTokens,tokensHtml} from './anki-study-data.js?v=121';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=121';
-import {renderIdentitySides,noteOrdinals,createdNoteRecipe,recipeTemplate} from './anki-identity.js?v=121';
-import {CREATABLE_NOTE_TYPES,latinToSitelen,parseCloze} from './anki-note-types.js?v=121';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=122';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=122';
+import {renderIdentitySides,noteOrdinals,createdNoteRecipe,recipeTemplate} from './anki-identity.js?v=122';
+import {CREATABLE_NOTE_TYPES,latinToSitelen,parseCloze} from './anki-note-types.js?v=122';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
-import {validateMedia} from './anki-interchange-media.js?v=121';
-import {stopMediaPlayback} from './anki-external-media.js?v=121';
-import {renderSide} from './anki-study.js?v=121';
+import {validateMedia} from './anki-interchange-media.js?v=122';
+import {stopMediaPlayback} from './anki-external-media.js?v=122';
+import {renderSide} from './anki-study.js?v=122';
 
 const SHORT={strong:'b',em:'i',u:'u',sub:'sub',sup:'sup'},LONG=Object.fromEntries(Object.entries(SHORT).map(([k,v])=>[v,k]));
 const markerName=t=>t.kind==='image'?'image '+(t.alt||t.filename):t.kind==='sound'?'audio '+t.filename:t.kind==='url'?'link '+(t.label||t.url):'formatted text';

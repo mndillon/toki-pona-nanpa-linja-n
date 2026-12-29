@@ -1,6 +1,6 @@
 /* How a picture was cut from another card's image: plain numbers, stored with
  * the card so that the piece can be opened and changed again. */
-import {portableName} from './anki-study-data.js?v=121';
+import {portableName} from './anki-study-data.js?v=122';
 export const MAX_CUT_BYTES=200*1024;
 const fail=()=>{throw Error('Invalid image piece data.');},ck=v=>{if(!v)fail();};
 const record=(v,keys)=>{ck(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k)));return v;};

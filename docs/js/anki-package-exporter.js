@@ -1,19 +1,19 @@
-import {approvedAnkiAssets,ANKI_FONT_FILENAME} from './anki-approved-font.js?v=121';
-import {entities} from './anki-interchange-html.js?v=121';
-import {validateMedia} from './anki-interchange-media.js?v=121';
+import {approvedAnkiAssets,ANKI_FONT_FILENAME} from './anki-approved-font.js?v=122';
+import {entities} from './anki-interchange-html.js?v=122';
+import {validateMedia} from './anki-interchange-media.js?v=122';
 import {readMarkdownHtml,MARKDOWN_CSS} from './anki-card-markdown.js?v=97';
 import {hasSitelen,SITELEN_RANGE} from './anki-card-font.js?v=97';
-import {normalizeUrlToken,urlHtml,legacyUrlHtml,externalHostAllowed} from './anki-external-media.js?v=121';
-import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,noteOrdinals} from './anki-identity.js?v=121';
-import {INLINE_TAGS,identityMedia} from './anki-study-data.js?v=121';
-import {withoutMath,mathRefusal} from './anki-math.js?v=121';
-import {validNoteStyles,withFontFallback} from './anki-card-css.js?v=121';
-import {inertFieldHtml} from './anki-field-html.js?v=121';
-import {validAnkiState,cardSchedule,firstDay,zoneAt,lastAnkiEvent} from './anki-history.js?v=121';
-import {extractTextMedia} from './anki-interchange-html.js?v=121';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=121';
-import {readOcclusionHtml} from './anki-note-types.js?v=121';
-import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=121';
+import {normalizeUrlToken,urlHtml,legacyUrlHtml,externalHostAllowed} from './anki-external-media.js?v=122';
+import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,noteOrdinals} from './anki-identity.js?v=122';
+import {INLINE_TAGS,identityMedia} from './anki-study-data.js?v=122';
+import {withoutMath,mathRefusal} from './anki-math.js?v=122';
+import {validNoteStyles,withFontFallback} from './anki-card-css.js?v=122';
+import {inertFieldHtml} from './anki-field-html.js?v=122';
+import {validAnkiState,cardSchedule,firstDay,zoneAt,lastAnkiEvent} from './anki-history.js?v=122';
+import {extractTextMedia} from './anki-interchange-html.js?v=122';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=122';
+import {readOcclusionHtml} from './anki-note-types.js?v=122';
+import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=122';
 /* Standalone browser-local Anki legacy-compatible deck package writer.
  * SQLite is supplied by the locally hosted, MIT-licensed sql.js distribution.
  * The export contains data and media only, not the SQL runtime.
@@ -303,7 +303,9 @@ export async function buildAnkiPackage({ project, cards, media, css = '', attrib
     const bytes=db.export();
     const names=[...required,...staticAssets.map(([name])=>name)].sort();
     const mapping=Object.fromEntries(names.map((name,i)=>[String(i),name]));
-    const blob=await createZipBlob([{name:'collection.anki2',data:bytes},{name:'media',data:JSON.stringify(mapping)},...names.map((name,i)=>({name:String(i),data:exportMedia.get(name)}))]);
+    // An .apkg is a ZIP inside, but must not be labelled as one: some browsers
+    // then rename the download to .zip.
+    const blob=await createZipBlob([{name:'collection.anki2',data:bytes},{name:'media',data:JSON.stringify(mapping)},...names.map((name,i)=>({name:String(i),data:exportMedia.get(name)}))],{mimeType:'application/octet-stream'});
     if(blob.size>128*1024*1024)throw Error('APKG exceeds 128 MiB archive limit');
     return {blob,cardCount:cards.length,mediaCount:names.length,reviewCount,noteIds:[...groups.values()].filter(g=>!g.items.some(x=>x.card.convertedCopy)).map(g=>g.nid)};
   } finally { db.close(); }

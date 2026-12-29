@@ -3,7 +3,7 @@
  * Everything here is data handling: no DOM, no network, no dynamic code. A
  * deck's own scripts, styles and image-occlusion templates are never stored or
  * emitted; image occlusion is exported with the fixed template defined below. */
-import {entities} from './anki-interchange-html.js?v=121';
+import {entities} from './anki-interchange-html.js?v=122';
 
 const fail=message=>{throw Error('Anki note: '+message);};
 const plainName=s=>typeof s==='string'&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}\.(?:png|jpe?g|webp|gif)$/i.test(s)&&!s.includes('..');
@@ -131,6 +131,9 @@ export function occlusionDefinition(model){
   return {occlusion,image,header:front[0]??-1,extra:back[0]??-1};
 }
 export const validOcclusionFields=(o,count)=>!!o&&Object.keys(o).length===4&&['occlusion','image'].every(k=>Number.isInteger(o[k])&&o[k]>=0&&o[k]<count)&&o.occlusion!==o.image&&['header','extra'].every(k=>Number.isInteger(o[k])&&o[k]>=-1&&o[k]<count);
+// The template text below and OCCLUSION_CSS are copied from Anki
+// (https://github.com/ankitects/anki), copyright Ankitects Pty Ltd and
+// contributors, GNU AGPL version 3 or later. Anki needs them to show these notes.
 // Anki's stock template. It is the only script this application ever exports,
 // it is constant, and nothing from a deck is inserted except field names that
 // were already checked for template and HTML characters.

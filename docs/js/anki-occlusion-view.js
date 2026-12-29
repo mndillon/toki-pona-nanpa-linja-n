@@ -1,6 +1,6 @@
 /* Draws image-occlusion masks from validated shape data. Uses its own DOM and
  * canvas calls; the script inside Anki's template is never run here. */
-import {validOcclusion} from './anki-note-types.js?v=121';
+import {validOcclusion} from './anki-note-types.js?v=122';
 const SVG='http://www.w3.org/2000/svg';
 const FILL={active:'#ff8e8e',inactive:'#ffeba2'};
 // Shape coordinates are fractions of the image. Rotation is about the shape's

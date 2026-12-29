@@ -1,19 +1,19 @@
-import {validateCut} from './anki-cut-data.js?v=121';
+import {validateCut} from './anki-cut-data.js?v=122';
 import {validateCardPreferences} from './anki-card-preferences.js?v=114';
-import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=121';
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=121';
-import {validAnkiState,withoutHistory} from './anki-history.js?v=121';
-import {validNoteStyles} from './anki-card-css.js?v=121';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=121';
+import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=122';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=122';
+import {validAnkiState,withoutHistory} from './anki-history.js?v=122';
+import {validNoteStyles} from './anki-card-css.js?v=122';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=122';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName,identityMedia} from './anki-study-data.js?v=121';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=121';
-import {validateMedia} from './anki-interchange-media.js?v=121';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName,identityMedia} from './anki-study-data.js?v=122';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=122';
+import {validateMedia} from './anki-interchange-media.js?v=122';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;
 const UTF8=new TextDecoder('utf-8',{fatal:true}),enc=new TextEncoder();
