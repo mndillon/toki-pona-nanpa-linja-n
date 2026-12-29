@@ -4,26 +4,30 @@ import {inspectCompiledPair} from './font-quality.js?v=0.3.49';
  * A local preview/tracing fallback remains so art can be edited before WASM
  * is built; the app never labels an SVG ZIP as a TTF. */
 import {traceCanvas} from './tracer.js';
-let core=null;let wasmError='Rust/WASM not built';
-export async function initializeGeometry(){
+let core=null;let coreVersion=null;let wasmError='Rust/WASM not built';
+export async function initializeGeometry({version=null}={}){
   try{
     // Fetch an uncached build identity on EVERY page load. The version is
     // stamped by build-wasm.sh *after* successful wasm-pack compilation.
     // Version BOTH the JS glue and the .wasm binary: query-versioning the
     // module alone is insufficient because wasm-bindgen builds its own URL.
-    const manifestResponse=await fetch('./file-maker/wasm/pkg/build-info.json',{cache:'no-store'});
-    if(!manifestResponse.ok)throw Error('WASM build manifest missing; rerun ./bin/build-wasm.sh');
-    const manifest=await manifestResponse.json();
-    if(!/^[a-f0-9]{64}$/.test(manifest?.sha256||''))throw Error('Invalid WASM build identity');
-    const version=manifest.sha256;
+    // A preview worker receives the page's already verified build identity.
+    // The main page still fetches the uncached manifest on each page load.
+    if(version===null){
+      const manifestResponse=await fetch('./file-maker/wasm/pkg/build-info.json',{cache:'no-store'});
+      if(!manifestResponse.ok)throw Error('WASM build manifest missing; rerun ./bin/build-wasm.sh');
+      const manifest=await manifestResponse.json();
+      version=manifest?.sha256;
+    }
+    if(!/^[a-f0-9]{64}$/.test(version||''))throw Error('Invalid WASM build identity');
     const wasm=await import(`../wasm/pkg/sp_font_core.js?v=${version}`);
     await wasm.default(new URL(`../wasm/pkg/sp_font_core_bg.wasm?v=${version}`,import.meta.url));
     if(typeof wasm.compile_project!=='function')throw Error('WASM module has no compile_project()');
-    if(typeof wasm.font_template_profile!=='function'||wasm.font_template_profile()!=='fairfax-v6-html-expanded-tally-fixed')throw Error('Old font compiler: rebuild Font Maker for the tally-fixed expanded Fairfax V6 HTML template.');
-    core=wasm;wasmError='';return true;
+    if(typeof wasm.font_template_profile!=='function'||wasm.font_template_profile()!=='fairfax-v6-automatic-compounds-rc1')throw Error('Old font compiler: rebuild Font Maker for the native-spacing and compound-inheritance update.');
+    core=wasm;coreVersion=version;wasmError='';return true;
   }catch(error){wasmError=String(error?.message||error);console.warn('Rust/WASM not loaded:',error);return false;}
 }
-export function wasmStatus(){return {available:!!core,error:wasmError};}
+export function wasmStatus(){return {available:!!core,error:wasmError,version:coreVersion};}
 export function usingWasm(){return !!core;}
 export function traceGlyph(canvas,threshold,tolerance){
   if(!core)return traceCanvas(canvas,threshold,tolerance);

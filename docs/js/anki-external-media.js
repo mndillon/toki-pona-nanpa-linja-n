@@ -1,4 +1,4 @@
-import {rasterPlaybackInfo} from './anki-interchange-media.js?v=115';
+import {rasterPlaybackInfo} from './anki-interchange-media.js?v=119';
 /* External references are inert data until rendered by trusted code. No fetch, metadata probes or poster caching. */
 const directives=/\[(?:sound\s*:|anki\s*:|\/?latex\s*\]|\/?\${1,2}\s*\])|\\[\[(]/i;
 const fail=()=>{throw Error('Invalid external media reference');};

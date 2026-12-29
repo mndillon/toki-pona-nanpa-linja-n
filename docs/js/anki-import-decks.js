@@ -1,5 +1,5 @@
 /* Partition only fully validated cards. No archive parsing, media decoding or DOM. */
-import {tokenMedia,validTokens} from './anki-study-data.js?v=115';
+import {cardMedia} from './anki-study-data.js?v=119';
 const LIMIT=128*1024*1024, enc=new TextEncoder();
 const source=c=>c.packageDeck||c.sourceDeck||'Unnamed deck';
 export function importDeckGroups(prepared){
@@ -17,7 +17,7 @@ export function planDeckImport(prepared,mode,selected=[],name=prepared.name){
  const byName=new Map(),assets=new Map(prepared.assets.map(a=>[a.filename,a]));
  for(const c of cards){const n=source(c);if(!byName.has(n))byName.set(n,[]);byName.get(n).push(c);}
  let total=0;return Array.from(byName,([n,cs])=>{
-  const refs=new Set(cs.flatMap(c=>[...tokenMedia(validTokens(c.frontTokens)),...tokenMedia(validTokens(c.backTokens))]));
+  const refs=new Set(cs.flatMap(cardMedia));
   const media=[...refs].map(ref=>{const a=assets.get(ref);if(!a)throw Error('Missing validated media');return a;});
   const byteSize=cs.reduce((sum,c)=>sum+enc.encode(JSON.stringify(c)).length,0)+media.reduce((sum,a)=>sum+a.blob.size,0);
   total+=byteSize;if(total>LIMIT)throw Error('Separate decks exceed the 128 MiB combined storage budget because shared media must be stored per deck. Select fewer decks or combine them.');
@@ -35,6 +35,6 @@ export function selectedTemplateImport(prepared,selected=null){
  if(selected===null)return prepared;
  const groups=importTemplateGroups(prepared),keys=new Set(selected);if([...keys].some(k=>!groups.some(g=>g.key===k)))throw Error('Invalid card type selection.');
  const cards=prepared.cards.filter(c=>!c.packageTemplate||keys.has(c.packageTemplate));if(cards.length===prepared.cards.length)return prepared;
- const refs=new Set(cards.flatMap(c=>[...tokenMedia(c.frontTokens),...tokenMedia(c.backTokens)])),assets=prepared.assets.filter(a=>refs.has(a.filename));if(assets.length!==refs.size)throw Error('Missing validated media.');
+ const refs=new Set(cards.flatMap(cardMedia)),assets=prepared.assets.filter(a=>refs.has(a.filename));if(assets.length!==refs.size)throw Error('Missing validated media.');
  const byteSize=cards.reduce((sum,c)=>sum+enc.encode(JSON.stringify(c)).length,0)+assets.reduce((sum,a)=>sum+a.blob.size,0);if(byteSize>LIMIT)throw Error('Selected cards exceed storage budget.');return {...prepared,cards,assets,byteSize};
 }

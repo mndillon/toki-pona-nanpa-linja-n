@@ -1,7 +1,7 @@
 import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';
 export {TP_SOURCE_LIMIT};
 /* Reader-local drafts only; Anki remains authoritative for deck structure. */
-import {firstTpTarget,firstTpKey,transcriptionTargetKey,transcriptionText,transcriptionClock,isTranscriptionPlaceholder,effectiveReaderMarker} from './anki-reader-transcription.js?v=115';
+import {firstTpTarget,firstTpKey,transcriptionTargetKey,transcriptionText,transcriptionClock,isTranscriptionPlaceholder,effectiveReaderMarker} from './anki-reader-transcription.js?v=119';
 export {firstTpTarget,firstTpKey,transcriptionText,transcriptionClock};
 export const targetKey=transcriptionTargetKey;
 // The only target is the first typed block. Raw text is never ambiguous.
@@ -14,10 +14,12 @@ export const freshImage=()=>({state:'open',read:false,flags:null,text:null,doneT
 function adopt(r,c){
  const typed=transcriptionText(c),text=typed??effectiveReaderMarker(c),clock=transcriptionClock(c),previous=r.committed;
  r.target=targetKey(c);r.ankiEditedAt=clock;r.editedAt=clock;r.committed=typed;delete r.resolution;delete r.resolutionBack;
- if(text===null){if(previous!==null&&previous!==undefined)for(const s of r.states){if(s.state==='ignored')continue;s.state='open';s.incoming='';s.text='';s.doneText=null;s.signature=null;s.editedAt=clock;}return r;}
- const active=r.states.flatMap((s,i)=>s.state==='ignored'?[]:[i]);if(!active.length)active.push(0);
- const chunks=text.split('\n\n'),values=active.length===1?[text]:chunks.length===active.length?chunks:[text,...active.slice(1).map(()=> '')];
- active.forEach((i,j)=>{const s=r.states[i],value=values[j];s.incoming=value;s.text=value;s.doneText=s.state==='done'&&value.trim()?value:null;s.editedAt=clock;s.signature=null;if(s.state==='done'&&!value.trim())s.state='open';});
+ if(text===null){if(previous!==null&&previous!==undefined)for(const s of r.states){if(s.state==='ignored')continue;s.state='open';s.saved=false;s.inCard=null;s.incoming='';s.text='';s.doneText=null;s.signature=null;s.editedAt=clock;}return r;}
+ const chunks=text.split('\n\n');let active=r.states.flatMap((s,i)=>s.state==='ignored'?[]:[i]);if(!active.length)active.push(0);
+ // A card can hold the text of only some of its images. Return it to those.
+ const used=active.filter(i=>r.states[i].inCard);if(used.length&&(used.length===1||used.length===chunks.length))active=used;
+ const values=active.length===1?[text]:chunks.length===active.length?chunks:[text,...active.slice(1).map(()=> '')];
+ active.forEach((i,j)=>{const s=r.states[i],value=values[j];s.incoming=value;s.text=value;s.saved=false;s.inCard=value.trim()?value:null;s.doneText=s.state==='done'&&value.trim()?value:null;s.editedAt=clock;s.signature=null;if(s.state==='done'&&!value.trim())s.state='open';});
  return r;
 }
 export const newRecord=c=>adopt({cardId:c.id,names:imageNames(c),source:null,target:targetKey(c),states:c.images.map(freshImage),committed:null},c);
@@ -57,14 +59,29 @@ export function reconcileRecords(deck,previous=[],verified=new Map()){
 }
 export function noteTextEdit(record,state,when=Date.now()){
  const clock=Math.max(when,(record.editedAt||0)+1,(record.ankiEditedAt||0)+1);
- state.editedAt=clock;record.editedAt=clock;return clock;
+ state.editedAt=clock;state.saved=true;record.editedAt=clock;return clock;
+}
+// What one image contributes to its card: every correction as soon as it is made,
+// and a reading marked done. An unchecked reading that nobody touched is not
+// written; the card then keeps what it already holds for that image.
+export function cardText(record,s){
+ if(s.state==='ignored')return null;
+ const usable=t=>typeof t==='string'&&t.trim()?t:null;
+ if(s.state==='done')return usable(s.doneText)??usable(s.text);
+ if(s.saved)return usable(s.text);
+ if(s.inCard!==undefined)return usable(s.inCard);
+ // Drafts kept by earlier versions have neither mark.
+ const inCard=typeof record.committed==='string'&&(record.committed===s.text||record.committed.split('\n\n').includes(s.text));
+ return s.editedAt>0||inCard?usable(s.text):null;
 }
 export function pendingText(record){
- if(!record.source||record.states.some(s=>s.state==='open'))return null;
- const done=record.states.filter(s=>s.state==='done');if(!done.length)return null;
- if(done.some(s=>typeof s.doneText!=='string'||!s.doneText.trim()))throw Error('A completed image has no transcription.');
- const text=done.map(s=>s.doneText).join('\n\n');if(text.length>TP_SOURCE_LIMIT)throw Error(`Transcription exceeds ${TP_SOURCE_LIMIT} characters per Toki Pona block. Draft retained.`);return text===record.committed?null:text;
+ if(!record.source)return null;
+ const parts=record.states.map(s=>cardText(record,s)).filter(t=>t!==null);if(!parts.length)return null;
+ const text=parts.join('\n\n');if(text.length>TP_SOURCE_LIMIT)throw Error(`Transcription exceeds ${TP_SOURCE_LIMIT} characters per Toki Pona block. Draft retained.`);return text===record.committed?null:text;
 }
+// parts: what each image contributed when the card was written.
+export const cardParts=record=>record.states.map(s=>cardText(record,s));
+export function markCommitted(record,value,parts){record.committed=value;record.states.forEach((s,i)=>{if(s.state!=='ignored')s.inCard=parts[i];});}
 export function assertTarget(record,card){if(record.target!==targetKey(card))throw Error('Card back changed in Anki. Review the current back before saving this draft.');}
 export const draftId=id=>'linked-deck:'+id;
 export const scopeKey=(deckId,record,pos)=>JSON.stringify([deckId,record.cardId,record.source,pos]);

@@ -51,7 +51,7 @@ Start here for common problems. Each answer gives the **quick action first**, fo
 | **Stop editing or moving the wrong layer** | Open **Layers**, click the layer you intend to edit, and check its **lock**, **eye**, and **export** switches. Keep a simple single layer until you need more. | [Layers illustration](#layers) |
 | **Reuse a glyph and update copies automatically** | Open **Layers → Linked components (advanced)** and link to the source glyph. Transform the link independently without changing the source. | [Linked components](#layers) |
 | **Preview my newly edited font** | In **Preview**, choose **Build preview fonts**; subsequent text changes reuse the built pair. Geometry changes may require rebuilding. | [Preview, test strings and geometry](#preview) |
-| **Adjust cartouche spacing, rails or tallies** | In **Preview**, use the existing **Rails & spacing**, **Cartouche ends**, **Pi & long-pi**, **Tallies**, or **Alignment** tabs. Their settings apply when the font pair is rebuilt. | [Illustrated Preview settings](#preview) |
+| **Adjust cartouche spacing, rails, tallies or stacks** | In **Preview**, use **Rails & spacing**, **Cartouche ends**, **Pi & long-pi**, **Tallies**, **Alignment**, or **Stacking**. Their settings apply when the font pair is rebuilt. | [Illustrated Preview settings](#preview) |
 | **Adjust the width or kerning of a glyph** | Open **Metrics & kerning**. Select a glyph or pair and watch the live diagrams while changing the numbers. Click **Save spacing** or **Save pair**; **Build font proof** verifies the compiled TTF. | [Typography controls](#typography) |
 | **Save work to another computer** | Use **Save project file** to preserve editable artwork. **Export fonts ZIP** is for installed TTFs; **Use on this site** only installs fonts in this browser. | [Projects and exports](#overview) · [Portable fonts](#export) |
 | **Find why export is failing** | Open **Build & export → Font quality checks**, run **Check project**, follow any glyph links, then rerun the build. Compiler/test failures are not fixed by changing grid settings. | [Validation and build troubleshooting](#export) · [Troubleshooting](#shortcuts) |
@@ -305,6 +305,8 @@ The **grey source silhouette**, **grid** and **Metrics baseline** are all separa
 
 Choose **First glyph**, **Operator** and **Second glyph**. The operators are `&` (generic/font-defined compound), `−` (stacking) and `+` (nesting/scaling). Click **Create / edit override** to edit that specific combination. The two source glyphs are not overwritten.
 
+The initial placement is suggested automatically from the current editable glyphs. `&` tries containment with sampled ink clearance, then stacking if containment is unsuitable. `+` never changes into a stack; if nesting is unsuitable, it shows separate components for manual adjustment. `-` stacks the second component above the first in the suggestion editor. **Suggest from current glyphs** recomputes placement; replacing an existing saved override requires confirmation. Reference-only glyphs use an approximate placement, not a verified cavity. The suggestion is saved only when you create an override or explicitly replace one.
+
 In the preview, click a component and drag to move it. Set **Horizontal offset**, **Vertical offset**, **Scale** and **Rotation (degrees)** in the right-hand controls; **Reset component transform** restores its default placement. **Defined overrides** lets you revisit a saved compound; **Remove override** discards that combination's custom layout.
 
 If a component is only an imported reference outline rather than editable geometry, follow the instruction in the Compounds panel to copy/draw its source first before export.
@@ -312,7 +314,7 @@ If a component is only an imported reference outline rather than editable geomet
 <a id="preview"></a>
 ## 11. Preview — see the actual compiled font pair
 
-![Preview text output and five geometry adjustment groups](./images/08-preview.svg)
+![Preview text output and six geometry adjustment groups](./images/08-preview.svg)
 
 **Show font:** Both fonts, Ligatures only or Literal only. **Font size:** display size in pixels. **Build preview fonts:** compile the pair for preview. **Test text:** enter examples and compare the actual output.
 
@@ -324,6 +326,9 @@ toki pona [jan pona]
 [nanpa½ :½ wan]
 [jan,, telo,,]
 pi(telo lete) pi jan
+toki-pona toki+pona toki&pona
+zz½ zz1/2 |½ |1/2
+[zz½ zz ½ zz 1/2] pi(zz½ zz 1/2)
 ```
 
 The **Ligatures** TTF supports native sitelen pona ligatures, mixed quoted cartouches and external quoted literal text. The **Literal** TTF keeps its existing literal ASCII/quoted behaviour. Both native preview rows test the actual OpenType fonts; the additional **Parsed preview** uses the shared website renderer (including numeric and date/time expressions) with the compiled pair.
@@ -355,6 +360,22 @@ Examples: `["m&Omega;" jan⅓,, wan⅔]`, `"&Omega;"`, `["EUR":½ wan tu seli na
 ### Alignment
 
 **Fraction %** controls fractional glyph vertical alignment; **Baseline** and **Centre** provide quick presets. **Top padding / Bottom padding** reserve clearance outside rails and tallies to prevent font clipping. The clearance gauge visualises the reserved space.
+
+### Stacking
+
+The `-` operator now uses the font's existing two- and three-component stack variants instead of the old precomposed pair ligatures. The contextual stack rules work in ordinary text, cartouches and long-pis. The font's existing `+` scaling and `&`/ZWJ nesting behaviour is unchanged.
+
+| Setting | What it changes |
+|---|---|
+| **Horizontal offset** | Relative horizontal alignment of the upper and lower components. Positive values move the upper component right and the lower component left; the centre remains fixed. |
+| **Vertical separation** | Changes the gap between adjacent stacked components. Positive values move the outer components apart symmetrically; negative values bring them closer. |
+| **Baseline offset** | Moves the complete stack up or down. Positive values move it upward. |
+
+All three settings default to zero and are saved with the project. Cartouche and long-pi rails remain fixed while their enclosed stack artwork moves. For a particular pair, a saved custom override in the **Compounds** tab takes precedence over these global defaults. No new glyph IDs are allocated.
+
+### Fractional zz spaces
+
+In open text, the fraction must be adjacent to `zz`: `zz½`, `zz1/2`, and equivalent quarter/third/two-thirds/three-quarter forms. The `|` alias behaves exactly like `zz`, including `|½` and `|1/2`. A separated suffix such as `zz ½` remains a full-width space in open text. Inside cartouches and long-pis, both adjacent and whitespace-separated suffixes are accepted, for example `[zz½]`, `[zz ½]`, `pi(zz½)` and `pi(zz 1/2)`. These use existing Unicode space glyphs in the Fairfax font; no new spacing glyphs are introduced.
 
 Changes to font geometry cause the compiled preview pair to rebuild after a brief pause. If you are testing final output, confirm the last build completed before exporting.
 
@@ -445,3 +466,7 @@ Click **Check project** to inspect outline and dependency findings. Problems are
 ---
 
 *This guide is shipped as Markdown (`FONT_MAKER_USER_GUIDE.md`), a browsable HTML copy (`guide.html`), and local SVG examples. It requires no network connection or hosted fonts. Help links lead to stable headings in this document.*
+
+### Automatic compound defaults (0.3.64)
+
+In **Preview**, use **Stacking / & fallback** to set the separation and alignment of stacked glyphs. The first input glyph is below the second. Use **Scaling / & nesting** for maximum size, minimum clearance and placement offsets. The compiler tries to fit a smaller current glyph into a closed cavity for a two-part compound; otherwise `&` stacks and explicit `+` uses the existing scaling fallback. A saved individual override takes priority. The preview rebuilds the actual Ligatures and Literal fonts after changes, and the settings are saved with the project. Inspect a test expression in ordinary text, `[cartouche]` and `pi(long-pi)` using the native compiled preview. An editable suggestion is a starting point for an override, not an exact prediction of every OpenType helper size.

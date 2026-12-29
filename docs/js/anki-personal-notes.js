@@ -1,8 +1,8 @@
 /* One annotation dialog for Study and Builder. All authoring and capture are local. */
-import {readPersonalNotes,savePersonalNotes,listDecks,personalCardList,personalCardPreview} from './anki-study-storage.js?v=115';
-import {validatePersonalBlocks,MAX_NOTE_BLOCKS,MAX_NOTE_FILE} from './anki-personal-notes-data.js?v=115';
-import {urlEditor,renderExternalReference,stopMediaPlayback} from './anki-external-media.js?v=115';
-import {validateMedia} from './anki-interchange-media.js?v=115';
+import {readPersonalNotes,savePersonalNotes,listDecks,personalCardList,personalCardPreview} from './anki-study-storage.js?v=119';
+import {validatePersonalBlocks,MAX_NOTE_BLOCKS,MAX_NOTE_FILE} from './anki-personal-notes-data.js?v=119';
+import {urlEditor,renderExternalReference,stopMediaPlayback} from './anki-external-media.js?v=119';
+import {validateMedia} from './anki-interchange-media.js?v=119';
 import {openSketch,isPersonalSketch,newSketchFilename} from './anki-personal-sketch.js?v=114';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};

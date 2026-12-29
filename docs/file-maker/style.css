@@ -456,3 +456,31 @@ body.editor-expanded #pane-glyph .editor-palette-window .inspector{display:flex!
 .installed-site-font-info strong{font-weight:600}
 .installed-site-fonts-help{margin:8px 0 0!important}
 @media(max-width:1100px){.font-export-layout{grid-template-columns:1fr;gap:14px}.installed-site-fonts{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}}
+
+/* Geometry workspace: short native examples alongside their own controls.
+   Free-text preview remains below the adjustment workspace, unchanged. */
+#pane-preview .preview-adjusters{margin-top:4px;container-type:inline-size}
+#pane-preview .preview-adjuster-group{grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:12px;align-items:start;min-height:0}
+#pane-preview .adjustment-examples,#pane-preview .adjustment-controls{min-width:0}
+#pane-preview .adjustment-controls{border-left:1px solid var(--line);padding-left:12px}
+#pane-preview .adjustment-examples h3,#pane-preview .adjustment-controls h3{margin:0 0 7px;font-size:.85rem}
+#pane-preview .adjustment-examples h3 small{font-weight:400;color:var(--muted);margin-left:5px;font-size:.69rem}
+#pane-preview .adjustment-example{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:4px 8px;margin:0 0 4px;background:#fffdf7;border:1px solid var(--line);border-radius:7px;min-width:0}
+#pane-preview .adjustment-example:last-child{margin-bottom:0}
+#pane-preview .adjustment-example code{font-size:.72rem;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+#pane-preview .adjustment-example-ink{font-size:clamp(28px,4.7vh,46px);line-height:normal;font-variant-ligatures:normal;text-rendering:geometricPrecision;white-space:pre;overflow-x:auto;min-width:0;min-height:1.35em}
+#pane-preview .adjustment-example-ink.awaiting-font{font-family:inherit;font-size:.75rem;line-height:1.5;color:var(--muted);min-height:40px;display:flex;align-items:center}
+#pane-preview .adjustment-control-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px 12px;align-items:start}
+#pane-preview .adjustment-control-grid .btn{grid-column:1/-1;justify-self:start;align-self:start;margin:0;padding:5px 10px;min-height:0}
+#pane-preview .adjustment-control-grid .preview-adjuster label{flex-wrap:wrap;row-gap:2px}
+#pane-preview .adjustment-help{margin-top:9px;padding-top:7px;border-top:1px solid var(--line);font-size:.77rem}
+#pane-preview .adjustment-help summary{cursor:pointer;font-weight:600}
+#pane-preview .adjustment-help p{margin:5px 0 0;line-height:1.35}
+@container (min-width: 620px){#pane-preview .adjustment-control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width: 540px){#pane-preview .preview-adjuster-group{grid-template-columns:minmax(0,1fr);gap:10px}#pane-preview .adjustment-controls{border-left:0;border-top:1px solid var(--line);padding:9px 0 0}#pane-preview .adjustment-example-ink{font-size:30px}}
+@media (max-height:850px){#pane-preview .preview-adjuster-tabs{margin-bottom:6px;padding-bottom:5px}#pane-preview .adjustment-example{padding-block:2px}#pane-preview .adjustment-control-grid{row-gap:4px}#pane-preview .adjustment-example-ink{font-size:clamp(28px,4.4vh,40px)}}
+@container (max-width: 720px){#pane-preview .adjustment-example-ink{font-size:clamp(26px,3.7vh,34px)}}
+/* Reserve viewport space for the actual adjustment area rather than headings. */
+#pane-preview{padding-top:12px}
+#pane-preview .pane-title{margin-bottom:8px}
+#pane-preview .preview-controls{margin-bottom:6px!important;gap:6px 12px}

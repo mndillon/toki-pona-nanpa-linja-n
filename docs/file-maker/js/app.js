@@ -21,12 +21,13 @@ import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_A
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
 import {importedGlyphContours} from './imported-outline.js?v=0.3.42.2';
-import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry} from './wasm-bridge.js?v=0.3.62.2';
+import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry,wasmStatus} from './wasm-bridge.js?v=0.3.64-rc.1-ui.2';
+import {compilePreviewInWorker} from './preview-compiler.js?v=0.3.64.2-ui.2';
 import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject} from './storage.js';
 import {makeZip} from './zip.js';
 import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';
 import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.62.1';
-import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.70';
+import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.69';
 import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.62';
 import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.41';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';
@@ -34,6 +35,7 @@ import {inspectProjectQuality} from './font-quality.js?v=0.3.50';
 import {typographyOf,checkTypography,isProtectedSpacingSlot,setGlyphMetrics,setKerningPair,resolveKerningPairs} from './font-typography.js?v=0.3.50';
 import {fontHasCodepoint,registerFont,rasterizeFontGlyph,rasterizeFontGlyphAligned} from './font-import.js';
 import {compoundPreviewKind,compoundPreviewStatus} from './compound-preview.js';
+import {suggestCompound} from './compound-layout.js?v=0.3.64-rc.1';
 import {normalizeImportedFont} from './otf-to-ttf.js';
 import {mapImportedLigaturesToUcsur} from './ucsur-ligature-import.js';
 import {IMPORT_ACK,defaultLicensing,fontNameMetadata,evaluateExport,licenceFiles,readLicenceDocument} from './licensing.js';
@@ -66,7 +68,7 @@ let compiledPreview=null,previewRevision=0,previewBuildSerial=0,previewBusy=fals
 // Adjustment changes retain the previous visible font until replacement faces
 // have loaded; a single build at a time always uses a project snapshot.
 let keepPreviewOnGeometryChange=false;
-let previewAdjusterTimer=0,previewAdjusterNeedsRebuild=false;
+let previewAdjusterTimer=0,previewAdjusterNeedsRebuild=false,previewAdjusterDueAt=0;
 let previewAdjusterStart=null;
 const previewFaces=[];
 let fontActionBusy=false;
@@ -83,6 +85,7 @@ function invalidateCompiledPreview(){
 }
 function clearCompiledPreview(){
   clearTimeout(previewAdjusterTimer);
+  previewAdjusterDueAt=0;
   previewAdjusterStart=null;
   previewAdjusterNeedsRebuild=false;
   keepPreviewOnGeometryChange=false;
@@ -112,7 +115,7 @@ function status(msg,isError=false){$('statusText').textContent=msg;$('statusText
 function saveStatus(msg){$('saveLabel').textContent=msg;}
 function uid(){return globalThis.crypto?.randomUUID?.()||`project-${Date.now()}-${Math.random().toString(36).slice(2)}`;}
 function cloned(v){return v==null?null:structuredClone(v);}
-function recordChange(target,key,before,after,details=null){
+function recordChange(target,key,before,after,details=null,{previewAlreadyInvalidated=false}={}){
   if(['glyph','selectedWidth','selectionFill','selectionErase','selectionSmooth','selectionTransform'].includes(target)&&project?.glyphs?.[key]?.layerStack){
     updateLayerPath(project.glyphs[key],project);after=project.glyphs[key];
   }
@@ -121,7 +124,7 @@ function recordChange(target,key,before,after,details=null){
   if(target!=='selectedWidth'){selectedWidthSession=null;selectedWidthStart=brushWidth();}
   const change={target,key,before:a,after:b,...(details||{})};
   const size=JSON.stringify(change).length*2;
-  if(size>MAX_HISTORY_BYTES){history=[];redoStack=[];status('The operation exceeded the undo-memory budget; it was saved as a new checkpoint.');saveSoon();return;}
+  if(size>MAX_HISTORY_BYTES){history=[];redoStack=[];status('The operation exceeded the undo-memory budget; it was saved as a new checkpoint.');saveSoon({invalidate:!previewAlreadyInvalidated});return;}
   history.push(change);redoStack=[];
   let bytes=history.reduce((n,c)=>n+JSON.stringify(c).length*2,0);
   while(history.length>MAX_HISTORY_ACTIONS||bytes>MAX_HISTORY_BYTES){const old=history.shift();bytes-=JSON.stringify(old).length*2;}
@@ -129,7 +132,8 @@ function recordChange(target,key,before,after,details=null){
     try{resolveLinkedGlyphPaths(project,{commit:true});}
     catch(error){status('Linked component needs attention: '+String(error.message||error),true);}
   }
-  invalidateCompiledPreview();saveSoon();
+  if(!previewAlreadyInvalidated)invalidateCompiledPreview();
+  saveSoon({invalidate:!previewAlreadyInvalidated});
   return change;
 }
 async function applyChange(change,direction){
@@ -260,7 +264,7 @@ function saveAttachmentGeometry(){
   status('Reference attachment positions saved. Exported cartouche/long-pi geometry is controlled by Rails & spacing.');
 }
 function defaultIdentity(name,id){return {family:name,style:'Regular',version:'1.0.0',postScriptName:(name.replace(/[^a-zA-Z0-9-]/g,'').slice(0,47)||'SitelenPona')+'-Regular',projectId:id};}
-function newProject(name='Untitled font'){const id=uid();return {version:1,id,name,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),template:'sp-font-maker-v5',glyphs:{},compounds:{},editorDrafts:{},settings:{drawing:{...DEFAULT_DRAWING_PREFERENCES},fontIdentity:defaultIdentity(name,id),tallyPitch:10,tallyStroke:3,tallyPadding:8,fractionalScales:[1,.75,2/3,.5,1/3,.25],previewAdjustments:{fractionalVerticalAlignment:100,glyphPadding:0,cartoucheTop:1000,cartoucheBottom:-210,cartoucheStroke:80,cartoucheLeftStroke:80,cartoucheRightStroke:80,cartoucheEndHeight:100,cartoucheEndY:0,cartoucheLeftX:0,cartoucheRightX:0,cartoucheEdgePadding:0,cartoucheContentOffset:0,longPiStartHeight:100,longPiStartY:0,longPiStartX:0,ordinaryPiStroke:80,longPiStroke:80,longPiRounded:false,tallyLength:250,tallyY:0,tallySpacing:160,verticalPaddingTop:0,verticalPaddingBottom:0}},sourceFont:null,licensing:defaultLicensing()};}
+function newProject(name='Untitled font'){const id=uid();return {version:1,id,name,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),template:'sp-font-maker-v5',glyphs:{},compounds:{},editorDrafts:{},settings:{drawing:{...DEFAULT_DRAWING_PREFERENCES},fontIdentity:defaultIdentity(name,id),tallyPitch:10,tallyStroke:3,tallyPadding:8,fractionalScales:[1,.75,2/3,.5,1/3,.25],previewAdjustments:{fractionalVerticalAlignment:100,stackHorizontalOffset:0,stackVerticalSeparation:0,stackBaselineOffset:0,compoundSize:100,compoundOffsetX:0,compoundOffsetY:0,compoundClearance:20,glyphPadding:0,cartoucheTop:1000,cartoucheBottom:-210,cartoucheStroke:80,cartoucheLeftStroke:80,cartoucheRightStroke:80,cartoucheEndHeight:100,cartoucheEndY:0,cartoucheLeftX:0,cartoucheRightX:0,cartoucheEdgePadding:0,cartoucheContentOffset:0,longPiStartHeight:100,longPiStartY:0,longPiStartX:0,ordinaryPiStroke:80,longPiStroke:80,longPiRounded:false,tallyLength:250,tallyY:0,tallySpacing:160,verticalPaddingTop:0,verticalPaddingBottom:0}},sourceFont:null,licensing:defaultLicensing()};}
 function identity(){if(!project.settings)project.settings={};if(!project.settings.fontIdentity)project.settings.fontIdentity=defaultIdentity(project.name,project.id);return project.settings.fontIdentity;}
 function refreshIdentity(){if(!project)return;const i=identity();for(const [key,id] of [['family','fontFamily'],['style','fontStyle'],['version','fontVersion'],['postScriptName','fontPostScript'],['projectId','fontProjectId']])$(id).value=i[key]||'';}
 function saveIdentity(){if(!project)return false;
@@ -435,12 +439,15 @@ function setHintMode(mode){
   recordChange('hinting','rasterization',before,project.settings.hinting);
   showPreviewState();
 }
-const DEFAULT_PREVIEW_ADJUSTMENTS=Object.freeze({fractionalVerticalAlignment:100,glyphPadding:0,cartoucheTop:1000,cartoucheBottom:-210,cartoucheStroke:80,cartoucheLeftStroke:80,cartoucheRightStroke:80,cartoucheEndHeight:100,cartoucheEndY:0,cartoucheLeftX:0,cartoucheRightX:0,cartoucheEdgePadding:0,cartoucheContentOffset:0,longPiStartHeight:100,longPiStartY:0,longPiStartX:0,ordinaryPiStroke:80,longPiStroke:80,longPiRounded:false,tallyLength:250,tallyY:0,tallySpacing:160,verticalPaddingTop:0,verticalPaddingBottom:0});
+const DEFAULT_PREVIEW_ADJUSTMENTS=Object.freeze({fractionalVerticalAlignment:100,stackHorizontalOffset:0,stackVerticalSeparation:0,stackBaselineOffset:0,compoundSize:100,compoundOffsetX:0,compoundOffsetY:0,compoundClearance:20,glyphPadding:0,cartoucheTop:1000,cartoucheBottom:-210,cartoucheStroke:80,cartoucheLeftStroke:80,cartoucheRightStroke:80,cartoucheEndHeight:100,cartoucheEndY:0,cartoucheLeftX:0,cartoucheRightX:0,cartoucheEdgePadding:0,cartoucheContentOffset:0,longPiStartHeight:100,longPiStartY:0,longPiStartX:0,ordinaryPiStroke:80,longPiStroke:80,longPiRounded:false,tallyLength:250,tallyY:0,tallySpacing:160,verticalPaddingTop:0,verticalPaddingBottom:0});
 function previewAdjustments(){
   if(!project)return {...DEFAULT_PREVIEW_ADJUSTMENTS};
   project.settings||={};
   const value=project.settings.previewAdjustments||{};
   const alignment=Number(value.fractionalVerticalAlignment);
+  const stackHorizontal=Number(value.stackHorizontalOffset);
+  const stackSeparation=Number(value.stackVerticalSeparation);
+  const stackBaseline=Number(value.stackBaselineOffset);
   const padding=Number(value.glyphPadding);
   const top=Number(value.cartoucheTop),bottom=Number(value.cartoucheBottom),stroke=Number(value.cartoucheStroke);
   const endHeight=Number(value.cartoucheEndHeight),endY=Number(value.cartoucheEndY),leftX=Number(value.cartoucheLeftX),rightX=Number(value.cartoucheRightX);
@@ -452,6 +459,13 @@ function previewAdjustments(){
   const padTop=Number(value.verticalPaddingTop),padBottom=Number(value.verticalPaddingBottom);
   return {
     fractionalVerticalAlignment:Number.isFinite(alignment)?Math.max(0,Math.min(100,alignment)):100,
+    stackHorizontalOffset:Number.isFinite(stackHorizontal)?Math.max(-300,Math.min(300,stackHorizontal)):0,
+    stackVerticalSeparation:Number.isFinite(stackSeparation)?Math.max(-200,Math.min(200,stackSeparation)):0,
+    stackBaselineOffset:Number.isFinite(stackBaseline)?Math.max(-300,Math.min(300,stackBaseline)):0,
+    compoundSize:Number.isFinite(Number(value.compoundSize))?Math.max(40,Math.min(100,Number(value.compoundSize))):100,
+    compoundOffsetX:Number.isFinite(Number(value.compoundOffsetX))?Math.max(-200,Math.min(200,Number(value.compoundOffsetX))):0,
+    compoundOffsetY:Number.isFinite(Number(value.compoundOffsetY))?Math.max(-200,Math.min(200,Number(value.compoundOffsetY))):0,
+    compoundClearance:Number.isFinite(Number(value.compoundClearance))?Math.max(0,Math.min(100,Number(value.compoundClearance))):20,
     glyphPadding:Number.isFinite(padding)?Math.max(0,Math.min(200,padding)):0,
     cartoucheTop:Number.isFinite(top)?Math.max(500,Math.min(1800,top)):1000,
     cartoucheBottom:Number.isFinite(bottom)?Math.max(-900,Math.min(200,bottom)):-210,
@@ -480,13 +494,13 @@ function previewAdjustments(){
 function refreshPreviewAdjusters(){
   const value=previewAdjustments();
   const vertical=$('fractionalVerticalAlignment'),horizontal=$('glyphHorizontalPadding');
-  if(vertical)vertical.value=String(value.fractionalVerticalAlignment);
-  if(horizontal)horizontal.value=String(value.glyphPadding);
+  if(vertical&&vertical.value!==String(value.fractionalVerticalAlignment))vertical.value=String(value.fractionalVerticalAlignment);
+  if(horizontal&&horizontal.value!==String(value.glyphPadding))horizontal.value=String(value.glyphPadding);
   if($('fractionalVerticalAlignmentValue')) $('fractionalVerticalAlignmentValue').textContent=`${value.fractionalVerticalAlignment}%`;
   if($('glyphHorizontalPaddingValue')) $('glyphHorizontalPaddingValue').textContent=`${value.glyphPadding}`;
-  for(const [id,key] of [['cartoucheTop','cartoucheTop'],['cartoucheBottom','cartoucheBottom'],['cartoucheStroke','cartoucheStroke'],['cartoucheLeftStroke','cartoucheLeftStroke'],['cartoucheRightStroke','cartoucheRightStroke'],['cartoucheEndHeight','cartoucheEndHeight'],['cartoucheEndY','cartoucheEndY'],['cartoucheLeftX','cartoucheLeftX'],['cartoucheRightX','cartoucheRightX'],['cartoucheEdgePadding','cartoucheEdgePadding'],['cartoucheContentOffset','cartoucheContentOffset'],['longPiStartHeight','longPiStartHeight'],['longPiStartY','longPiStartY'],['longPiStartX','longPiStartX'],['ordinaryPiStroke','ordinaryPiStroke'],['longPiStroke','longPiStroke'],['tallyLength','tallyLength'],['tallyY','tallyY'],['tallySpacing','tallySpacing'],['verticalPaddingTop','verticalPaddingTop'],['verticalPaddingBottom','verticalPaddingBottom']]){
-    if($(id))$(id).value=String(value[key]);
-    if($(id+'Value'))$(id+'Value').textContent=String(value[key])+(id==='cartoucheEndHeight'||id==='longPiStartHeight'?'%':'');
+  for(const [id,key] of [['stackHorizontalOffset','stackHorizontalOffset'],['stackVerticalSeparation','stackVerticalSeparation'],['stackBaselineOffset','stackBaselineOffset'],['compoundSize','compoundSize'],['compoundOffsetX','compoundOffsetX'],['compoundOffsetY','compoundOffsetY'],['compoundClearance','compoundClearance'],['cartoucheTop','cartoucheTop'],['cartoucheBottom','cartoucheBottom'],['cartoucheStroke','cartoucheStroke'],['cartoucheLeftStroke','cartoucheLeftStroke'],['cartoucheRightStroke','cartoucheRightStroke'],['cartoucheEndHeight','cartoucheEndHeight'],['cartoucheEndY','cartoucheEndY'],['cartoucheLeftX','cartoucheLeftX'],['cartoucheRightX','cartoucheRightX'],['cartoucheEdgePadding','cartoucheEdgePadding'],['cartoucheContentOffset','cartoucheContentOffset'],['longPiStartHeight','longPiStartHeight'],['longPiStartY','longPiStartY'],['longPiStartX','longPiStartX'],['ordinaryPiStroke','ordinaryPiStroke'],['longPiStroke','longPiStroke'],['tallyLength','tallyLength'],['tallyY','tallyY'],['tallySpacing','tallySpacing'],['verticalPaddingTop','verticalPaddingTop'],['verticalPaddingBottom','verticalPaddingBottom']]){
+    if($(id)&&$(id).value!==String(value[key]))$(id).value=String(value[key]);
+    if($(id+'Value'))$(id+'Value').textContent=String(value[key])+(id==='compoundSize'||id==='cartoucheEndHeight'||id==='longPiStartHeight'?'%':'');
   }
   if($('longPiRounded'))$('longPiRounded').checked=value.longPiRounded;
   refreshVerticalPaddingGauge(value);
@@ -524,24 +538,25 @@ function refreshVerticalPaddingGauge(p){
   if($('verticalPaddingClearanceBottom'))$('verticalPaddingClearanceBottom').textContent=`${Math.round(actualBottom)} u`;
 }
 function geometryBuildMessage(message){if($('previewAdjusterStatus'))$('previewAdjusterStatus').textContent=message;}
-function scheduleGeometryRebuild(){
+const GEOMETRY_REBUILD_DELAY=600;
+function armGeometryRebuild(){
   clearTimeout(previewAdjusterTimer);
-  previewAdjusterNeedsRebuild=true;
-  geometryBuildMessage('Settings updated; rebuilding both TTFs 600 ms after the last change…');
-  previewAdjusterTimer=setTimeout(async()=>{
+  if(!previewAdjusterNeedsRebuild||previewBusy)return;
+  previewAdjusterTimer=setTimeout(()=>{
+    if(!previewAdjusterNeedsRebuild||previewBusy)return;
     if(!project||!usingWasm()){
       geometryBuildMessage('Adjustments saved. Build WASM and load it to generate preview fonts.');
       return;
     }
-    if(previewBusy){
-      // The existing build cannot be cancelled. Discard its stale result
-      // (revision check) and run ONE further build with the latest values.
-      return;
-    }
-    previewAdjusterNeedsRebuild=false;
     geometryBuildMessage('Building Ligatures and Literal fonts with adjusted geometry…');
-    await buildPreviewFonts();
-  },600);
+    void buildPreviewFonts();
+  },Math.max(0,previewAdjusterDueAt-performance.now()));
+}
+function scheduleGeometryRebuild(){
+  previewAdjusterNeedsRebuild=true;
+  previewAdjusterDueAt=performance.now()+GEOMETRY_REBUILD_DELAY;
+  geometryBuildMessage(`Settings updated; rebuilding both TTFs ${GEOMETRY_REBUILD_DELAY} ms after the last change…`);
+  armGeometryRebuild();
 }
 function applyPreviewAdjusterValue(key,value){
   if(!project)return;
@@ -559,9 +574,10 @@ function finishPreviewAdjustment(){
   if(!project||!previewAdjusterStart)return;
   const before=previewAdjusterStart,after=previewAdjustments();
   previewAdjusterStart=null;
-  keepPreviewOnGeometryChange=true;
-  recordChange('previewAdjustments','previewAdjustments',before,after);
-  scheduleGeometryRebuild();
+  // Input has already saved, invalidated and scheduled the latest value.
+  // Releasing a slider only records undo; it must not invalidate an identical
+  // in-flight snapshot or restart the debounce.
+  recordChange('previewAdjustments','previewAdjustments',before,after,null,{previewAlreadyInvalidated:true});
 }
 
 // Selecting a control group is presentation-only: no project mutation, save,
@@ -601,11 +617,13 @@ function wirePreviewAdjusters(){
     applyPreviewAdjusterValue('longPiRounded',rounded.checked);
     finishPreviewAdjustment();
   });
-  for(const [id,key] of [['fractionalVerticalAlignment','fractionalVerticalAlignment'],['glyphHorizontalPadding','glyphPadding'],['cartoucheTop','cartoucheTop'],['cartoucheBottom','cartoucheBottom'],['cartoucheStroke','cartoucheStroke'],['cartoucheLeftStroke','cartoucheLeftStroke'],['cartoucheRightStroke','cartoucheRightStroke'],['cartoucheEndHeight','cartoucheEndHeight'],['cartoucheEndY','cartoucheEndY'],['cartoucheLeftX','cartoucheLeftX'],['cartoucheRightX','cartoucheRightX'],['cartoucheEdgePadding','cartoucheEdgePadding'],['cartoucheContentOffset','cartoucheContentOffset'],['longPiStartHeight','longPiStartHeight'],['longPiStartY','longPiStartY'],['longPiStartX','longPiStartX'],['ordinaryPiStroke','ordinaryPiStroke'],['longPiStroke','longPiStroke'],['tallyLength','tallyLength'],['tallyY','tallyY'],['tallySpacing','tallySpacing'],['verticalPaddingTop','verticalPaddingTop'],['verticalPaddingBottom','verticalPaddingBottom']]){
+  for(const [id,key] of [['fractionalVerticalAlignment','fractionalVerticalAlignment'],['glyphHorizontalPadding','glyphPadding'],['stackHorizontalOffset','stackHorizontalOffset'],['stackVerticalSeparation','stackVerticalSeparation'],['stackBaselineOffset','stackBaselineOffset'],['compoundSize','compoundSize'],['compoundOffsetX','compoundOffsetX'],['compoundOffsetY','compoundOffsetY'],['compoundClearance','compoundClearance'],['cartoucheTop','cartoucheTop'],['cartoucheBottom','cartoucheBottom'],['cartoucheStroke','cartoucheStroke'],['cartoucheLeftStroke','cartoucheLeftStroke'],['cartoucheRightStroke','cartoucheRightStroke'],['cartoucheEndHeight','cartoucheEndHeight'],['cartoucheEndY','cartoucheEndY'],['cartoucheLeftX','cartoucheLeftX'],['cartoucheRightX','cartoucheRightX'],['cartoucheEdgePadding','cartoucheEdgePadding'],['cartoucheContentOffset','cartoucheContentOffset'],['longPiStartHeight','longPiStartHeight'],['longPiStartY','longPiStartY'],['longPiStartX','longPiStartX'],['ordinaryPiStroke','ordinaryPiStroke'],['longPiStroke','longPiStroke'],['tallyLength','tallyLength'],['tallyY','tallyY'],['tallySpacing','tallySpacing'],['verticalPaddingTop','verticalPaddingTop'],['verticalPaddingBottom','verticalPaddingBottom']]){
     const element=$(id);
     element.addEventListener('input',()=>applyPreviewAdjusterValue(key,Number(element.value)));
     element.addEventListener('change',finishPreviewAdjustment);
   }
+  $('btnResetCompoundDefaults').onclick=()=>{for(const key of ['compoundSize','compoundOffsetX','compoundOffsetY','compoundClearance'])applyPreviewAdjusterValue(key,DEFAULT_PREVIEW_ADJUSTMENTS[key]);finishPreviewAdjustment();};
+  $('btnResetStackDefaults').onclick=()=>{for(const key of ['stackHorizontalOffset','stackVerticalSeparation','stackBaselineOffset'])applyPreviewAdjusterValue(key,0);finishPreviewAdjustment();};
   $('btnFractionBaseline').onclick=()=>{applyPreviewAdjusterValue('fractionalVerticalAlignment',0);finishPreviewAdjustment();};
   $('btnFractionCentre').onclick=()=>{applyPreviewAdjusterValue('fractionalVerticalAlignment',100);finishPreviewAdjustment();};
   refreshPreviewAdjusters();
@@ -614,7 +632,7 @@ function showPreviewState(message){
   const el=$('previewBuildStatus');if(!el)return;
   el.textContent=message||(!usingWasm()?'Rust/WASM is missing. Run ./bin/build-wasm.sh and reload.':previewBusy?'Compiling fonts…':compiledPreview?.revision===previewRevision?'Preview fonts are built and current.':'Preview fonts are not built, or your project changed. Select Build preview fonts.');
   $('btnPreviewBuild').disabled=!usingWasm()||previewBusy;
-  renderCompiledPreview();
+  if(lastRenderedPreview!==compiledPreview)renderCompiledPreview();
 }
 async function buildPreviewFonts(){
   if(previewBusy)return;
@@ -628,8 +646,8 @@ async function buildPreviewFonts(){
   try{
     // Snapshot protects against later edits and an in-flight project switch.
     const snapshot=structuredClone(project),snapshotId=project.id;
-    const result=await compileBoth(snapshot,slots);
-    if(serial!==previewBuildSerial||snapshotId!==project.id||rev!==previewRevision){showPreviewState('Project changed while compiling. Build preview fonts again.');return;}
+    const result=await compilePreviewInWorker(snapshot,slots,wasmStatus().version);
+    if(serial!==previewBuildSerial||snapshotId!==project?.id||rev!==previewRevision){showPreviewState('Project changed while compiling. Build preview fonts again.');return;}
     const faces=[];
     try{
       for(const [kind,bytes] of [['normal',result.normal],['literal',result.literal]]){
@@ -639,7 +657,7 @@ async function buildPreviewFonts(){
         await face.load();document.fonts.add(face);faces.push({face,family});
       }
     }catch(e){for(const item of faces)document.fonts.delete(item.face);throw e;}
-    if(serial!==previewBuildSerial||snapshotId!==project.id||rev!==previewRevision){for(const item of faces)document.fonts.delete(item.face);showPreviewState('Project changed while loading fonts. Rebuild the preview.');return;}
+    if(serial!==previewBuildSerial||snapshotId!==project?.id||rev!==previewRevision){for(const item of faces)document.fonts.delete(item.face);showPreviewState('Project changed while loading fonts. Rebuild the preview.');return;}
     while(previewFaces.length)document.fonts.delete(previewFaces.pop());
     previewFaces.push(...faces.map(x=>x.face));
     compiledPreview={revision:rev,normal:faces[0].family,literal:faces[1].family,result};
@@ -654,16 +672,30 @@ async function buildPreviewFonts(){
   finally{
     previewBusy=false;
     showPreviewState();
-    if(previewAdjusterNeedsRebuild){
-      // One more (debounced) compile for changes made during the previous run.
-      scheduleGeometryRebuild();
-    }
+    // Honour the last INPUT deadline, not another 600 ms after compilation.
+    // If it elapsed while the worker was busy, start the latest snapshot now.
+    armGeometryRebuild();
   }
 }
 // Native OpenType preview of the actual TTFs compiled by Rust/WASM.
 // Text, visibility and display size are UI-only changes, never a rebuild.
-let parsedPreviewTimer,parsedPreviewSerial=0;
+let parsedPreviewTimer,parsedPreviewSerial=0,lastRenderedPreview;
+// The adjustment examples are direct native text from the same loaded normal
+// FontFace as export preview. They never use the editable free-text field or
+// request another compile. Keep the existing DOM while a replacement builds.
+function renderGeometryExamples(){
+  const family=compiledPreview?.normal||'';
+  for(const example of document.querySelectorAll('#previewAdjusters [data-geometry-example]')){
+    if(example.dataset.loadedFamily===family)continue;
+    example.dataset.loadedFamily=family;
+    example.style.fontFamily=family?`"${family}"`:'';
+    example.textContent=family?example.dataset.geometryExample:'Build preview fonts';
+    example.classList.toggle('awaiting-font',!family);
+  }
+}
 function renderCompiledPreview(){
+  lastRenderedPreview=compiledPreview;
+  renderGeometryExamples();
   clearTimeout(parsedPreviewTimer);
   const parsedSerial=++parsedPreviewSerial;
   const out=$('compiledPreviewOutput');if(!out)return;
@@ -689,6 +721,9 @@ function renderCompiledPreview(){
     display.style.fontFamily=`"${compiledPreview[kind]}"`;
     display.style.fontSize=`${fontSize}px`;
     display.style.fontVariantLigatures=kind==='normal'?'normal':'none';
+    // Native cartouche/long-pi substitutions need a continuous shaping run.
+    // Chromium's default word-at-a-time path can otherwise break rails at spaces.
+    if(kind==='normal')display.style.textRendering='geometricPrecision';
     display.textContent=text;wrapper.appendChild(display);
     out.appendChild(wrapper);
   }
@@ -948,7 +983,7 @@ function commitGlyph(){
   saveSoon();updateProgress();updateTrace();
 }
 function scheduleTrace(){clearTimeout(traceTimer);traceTimer=setTimeout(()=>{traceTimer=0;commitGlyph();},140);}
-function saveSoon(){if(!project||deletingProject)return;invalidateCompiledPreview();saveStatus('Unsaved changes…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,420);}
+function saveSoon({invalidate=true}={}){if(!project||deletingProject)return;if(invalidate)invalidateCompiledPreview();saveStatus('Unsaved changes…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,420);}
 async function saveNow(){if(!project||deletingProject)return;
   if(hasLinkedComponents(project))resolveLinkedGlyphPaths(project,{commit:true});
   else for(const g of Object.values(project.glyphs||{}))if(g?.layerStack)updateLayerPath(g);const snapshot=structuredClone(project);snapshot.updatedAt=new Date().toISOString();project.updatedAt=snapshot.updatedAt;
@@ -3290,7 +3325,21 @@ function switchTab(id){activeTab=id;document.querySelectorAll('.tab').forEach(b=
 // Compound editor: symbolic composition with user-owned override geometry.
 function compoundValue(){return `${$('compoundLeft').value}${$('compoundOperator').value}${$('compoundRight').value}`;}
 function refreshCompoundChoices(){for(const id of ['compoundLeft','compoundRight']){const select=$(id),last=select.value;select.textContent='';slots.filter(s=>s.kind!=='ascii'&&(slotMeta(s.index).word||s.word)&&!(slotMeta(s.index).word||s.word).startsWith('custom-')).forEach(s=>{const o=document.createElement('option');o.value=slotMeta(s.index).word||s.word;o.textContent=slotMeta(s.index).word||s.word;select.appendChild(o);});select.value=last|| (id==='compoundLeft'?'toki':'pona');if(!select.value)select.selectedIndex=0;}}
-function defaultCompound(left,op,right){const a={word:left,x:op==='-'?170:105,y:op==='-'?220:95,scale:op==='-'?.6:.78,rotation:0};const b={word:right,x:op==='-'?170:op==='+'?205:280,y:op==='-'?35:op==='+'?180:95,scale:op==='-'?.6:op==='+'?.38:.78,rotation:0};return {name:`${left}${op}${right}`,left,operator:op,right,parts:[a,b],type:'custom-override'};}
+// Read actual editable artwork in the same coordinate system as the compound SVG.
+// Missing outlines remain reference-only; an explicitly empty glyph is not ink.
+function compoundLayoutSource(word){
+ const idx=findGlyphIndex(word),glyph=idx>=0?project.glyphs[idx]:null;
+ if(compoundPreviewKind(glyph)!=='edited')return null;
+ const svg=$('compoundSvg');const probe=document.createElementNS('http://www.w3.org/2000/svg','path');
+ probe.setAttribute('d',glyph.path);probe.setAttribute('visibility','hidden');svg.appendChild(probe);
+ try{
+   const b=probe.getBBox();if(!(b.width>0&&b.height>0))return null;
+   const path=new Path2D(glyph.path),context=document.createElement('canvas').getContext('2d');
+   return {bounds:[b.x,b.y,b.x+b.width,b.y+b.height],contains:(x,y)=>context.isPointInPath(path,x,y,'nonzero')};
+ }catch(error){console.warn('Compound suggestion outline unavailable:',word,error);return null;}
+ finally{probe.remove();}
+}
+function defaultCompound(left,op,right){return suggestCompound(left,op,right,compoundLayoutSource(left),compoundLayoutSource(right),previewAdjustments());}
 function getCompound(){if(!project)return null;const left=$('compoundLeft').value,right=$('compoundRight').value,op=$('compoundOperator').value;compoundKey=`${left}${op}${right}`;return project.compounds[compoundKey]||defaultCompound(left,op,right);}
 function setOverride(){const c=getCompound(),before=cloned(project.compounds[compoundKey]);project.compounds[compoundKey]=structuredClone(c);recordChange('compound',compoundKey,before,project.compounds[compoundKey]);saveSoon();renderCompound();renderOverrideList();status(`Override saved: ${compoundKey}`);}
 function resetOverride(){const key=compoundValue(),before=cloned(project.compounds[key]);delete project.compounds[key];recordChange('compound',key,before,null);saveSoon();renderCompound();renderOverrideList();status(`Override removed: ${key}`);}
@@ -3356,7 +3405,7 @@ function renderCompound(){if(!project)return;const c=getCompound(),svg=$('compou
    // Keep the selection indication above the asynchronously loaded image.
    if(i===compoundSelection)addSvg('rect',{x:0,y:0,width:256,height:256,fill:'none',stroke:'#8462b9','stroke-width':2,'stroke-dasharray':'8 5'},g);
  });
- $('compoundStatus').textContent=compoundPreviewStatus(!!project.compounds[compoundKey],referenceWords);
+ $('compoundStatus').textContent=compoundPreviewStatus(!!project.compounds[compoundKey],referenceWords)+(!project.compounds[compoundKey]&&c.suggestionNote?' · '+c.suggestionNote:'');
  updateComponentControls(c);
 }
 function updateComponentControls(c){const p=c.parts[compoundSelection];if(!p)return;$('compX').value=p.x;$('compY').value=p.y;$('compScale').value=p.scale;$('compScaleLabel').textContent=Number(p.scale).toFixed(2);$('compRotation').value=p.rotation||0;}
@@ -3445,6 +3494,13 @@ function initEvents(){
  $('modalClose').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal();};
  for(const id of ['compoundLeft','compoundRight','compoundOperator'])$(id).onchange=()=>{compoundSelection=0;renderCompound();};
  $('btnCreateCompound').onclick=setOverride;$('btnResetCompound').onclick=resetOverride;
+ $('btnSuggestCompound').onclick=()=>{
+   const c=getCompound(),before=cloned(project.compounds[compoundKey]);
+   if(before&&!confirm('Replace this saved override with a new automatic suggestion based on the current glyphs?'))return;
+   const suggested=defaultCompound(c.left,c.operator,c.right);
+   if(before){project.compounds[compoundKey]=suggested;recordChange('compound',compoundKey,before,suggested);saveSoon();renderOverrideList();}
+   renderCompound();status(suggested.suggestionNote);
+ };
  for(const [id,key] of [['compX','x'],['compY','y'],['compRotation','rotation']])$(id).onchange=()=>updateComponent(key,Number($(id).value)||0);
  $('compScale').oninput=()=>updateComponent('scale',Number($('compScale').value));
  $('btnResetComponent').onclick=()=>{const c=getCompound(),before=cloned(project.compounds[compoundKey]);const def=defaultCompound(c.left,c.operator,c.right);c.parts[compoundSelection]=def.parts[compoundSelection];project.compounds[compoundKey]=c;recordChange('compound',compoundKey,before,c);saveSoon();renderCompound();};

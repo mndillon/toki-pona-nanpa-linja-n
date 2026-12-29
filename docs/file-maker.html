@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>nanpa-linja-n sitelen pona Font Maker v0.3.53</title>
-  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.62.1">
+  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.64.2">
 </head>
 <body>
 <header class="masthead">
@@ -174,11 +174,11 @@
       <div class="pane-title"><div><h1>Custom compounds</h1><p>Override one combination without altering its source glyphs.</p></div><span class="tag">Separate from fractional scaling</span></div>
       <div class="compound-controls panel">
         <div class="fields-3"><div><label for="compoundLeft">First glyph</label><select id="compoundLeft"></select></div><div><label for="compoundOperator">Operator</label><select id="compoundOperator"><option value="&">& — generic</option><option value="-">− — stacking</option><option value="+">+ — nesting</option></select></div><div><label for="compoundRight">Second glyph</label><select id="compoundRight"></select></div></div>
-        <div class="wrap-row"><button id="btnCreateCompound" class="btn primary">Create / edit override</button><button id="btnResetCompound" class="btn">Remove override</button><span id="compoundStatus" class="small muted"></span></div>
+        <div class="wrap-row"><button id="btnCreateCompound" class="btn primary">Create / edit override</button><button id="btnSuggestCompound" class="btn">Suggest from current glyphs</button><button id="btnResetCompound" class="btn">Remove override</button><span id="compoundStatus" class="small muted"></span></div>
       </div>
       <div class="editor-layout">
-        <div class="canvas-card"><div class="canvas-bar"><strong id="compoundName">toki&pona</strong><span class="small muted">Drag components to position them</span></div><div class="compound-viewport"><svg id="compoundSvg" viewBox="0 0 600 460" role="img" aria-label="Compound composition editor"><rect width="600" height="460" fill="#fffdf7"/></svg></div><p class="canvas-help">Select either component, drag to move it, then use the controls to scale and rotate. Unedited glyphs display the original font artwork as a reference; to export a custom override, first copy or draw both component glyphs. These overrides do not change the source glyphs.</p></div>
-        <div class="inspector"><div class="panel"><h3>Selected component</h3><label for="compX">Horizontal offset</label><input id="compX" type="number" step="1"><label for="compY">Vertical offset</label><input id="compY" type="number" step="1"><label for="compScale">Scale <output id="compScaleLabel">1.00</output></label><input id="compScale" type="range" min="0.1" max="2.5" step="0.05"><label for="compRotation">Rotation (degrees)</label><input id="compRotation" type="number" step="5"><button id="btnResetComponent" class="btn compact">Reset component transform</button></div><div class="panel"><h3>Defined overrides</h3><div id="overrideList" class="override-list"></div></div></div>
+        <div class="canvas-card"><div class="canvas-bar"><strong id="compoundName">toki&pona</strong><span class="small muted">Drag components to position them</span></div><div class="compound-viewport"><svg id="compoundSvg" viewBox="0 0 600 460" role="img" aria-label="Compound composition editor"><rect width="600" height="460" fill="#fffdf7"/></svg></div><p class="canvas-help">Inherited compounds with provable source transforms use the current glyph outlines. Flattened base artwork with an unresolved layout is retained until a custom override is saved. Automatic suggestions use the current glyph bounds and check nesting clearance against drawn outer artwork. The suggestion is not saved until you create an override. Select either component, drag to move it, then use the controls to scale and rotate. Unedited glyphs display the original font artwork as a reference; to export a custom override, first copy or draw both component glyphs. These overrides do not change the source glyphs.</p></div>
+        <div class="inspector"><div class="panel"><h3>Selected component</h3><label for="compX">Horizontal offset</label><input id="compX" type="number" step="1"><label for="compY">Vertical offset</label><input id="compY" type="number" step="1"><label for="compScale">Scale <output id="compScaleLabel">1.00</output></label><input id="compScale" type="range" min="0.01" max="2" step="0.01"><label for="compRotation">Rotation (degrees)</label><input id="compRotation" type="number" step="5"><button id="btnResetComponent" class="btn compact">Reset component transform</button></div><div class="panel"><h3>Defined overrides</h3><div id="overrideList" class="override-list"></div></div></div>
       </div>
     </section>
     <section id="pane-preview" class="pane" hidden>
@@ -194,22 +194,6 @@
           <button type="button" class="btn primary" id="btnPreviewBuild">Build preview fonts</button>
           <span id="previewBuildStatus" class="small muted" role="status">Preview fonts not built yet.</span>
         </div>
-        <label class="preview-test-label" for="previewTestText">Test text (type anything)</label>
-        <textarea id="previewTestText" class="preview-test-text" rows="8" spellcheck="false" aria-label="Arbitrary text to shape using the compiled font">toki pona [jan pona]
-["ABC"]
-[nanpa1/2 :½ wan nanpa½]
-[jan¼ pona⅓ telo½ lili⅔ suli¾]
-[jan 1/4 pona 1/3 telo 1/2 lili 2/3 suli 3/4]
-[.½ :1/2 lipu lipu zz⅓ lipu zz 2/3 lipu zz lipu lipu]
-[jan,, telo,,] [jan½,,]
-[jan, toki, pona] [jan, toki½, pona]
-[mun,, poki⅔, tenpo½,,,]
-pi(telo lete) pi jan
-[&quot;m&amp;Omega;&quot; jan⅓,, wan⅔] &quot;&amp;Omega;&quot;[seli]
-[&quot;EUR&quot; :½ wan tu seli nanpa½]
-[&quot;&amp;sung;&amp;sharp;&quot; jan &quot;&amp;NotEqualTilde;&quot;] &quot;&amp;flat;&amp;natural;&quot;</textarea>
-        <label class="small"><input id="previewParsed" type="checkbox" checked> Show parsed preview (in addition to native font preview)</label>
-        <div id="compiledPreviewOutput" class="compiled-preview-output" aria-label="Compiled font preview" aria-live="polite"></div>
         <div class="preview-adjusters" id="previewAdjusters" aria-label="Font geometry adjustments">
           <div class="preview-adjuster-tabs" role="tablist" aria-label="Geometry control groups">
             <button type="button" class="preview-adjuster-tab active" id="adjusterTabCartouches" data-adjuster-tab="cartouches" role="tab" aria-controls="adjusterPanelCartouches" aria-selected="true" tabindex="0">Rails &amp; spacing</button>
@@ -217,8 +201,19 @@ pi(telo lete) pi jan
             <button type="button" class="preview-adjuster-tab" id="adjusterTabPi" data-adjuster-tab="pi" role="tab" aria-controls="adjusterPanelPi" aria-selected="false" tabindex="-1">Pi &amp; long-pi</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabTallies" data-adjuster-tab="tallies" role="tab" aria-controls="adjusterPanelTallies" aria-selected="false" tabindex="-1">Tallies</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabAlignment" data-adjuster-tab="alignment" role="tab" aria-controls="adjusterPanelAlignment" aria-selected="false" tabindex="-1">Alignment</button>
+            <button type="button" class="preview-adjuster-tab" id="adjusterTabStacking" data-adjuster-tab="stacking" role="tab" aria-controls="adjusterPanelStacking" aria-selected="false" tabindex="-1">Stacking / &amp; fallback</button>
+            <button type="button" class="preview-adjuster-tab" id="adjusterTabScaling" data-adjuster-tab="scaling" role="tab" aria-controls="adjusterPanelScaling" aria-selected="false" tabindex="-1">Scaling / &amp; nesting</button>
           </div>
           <section class="preview-adjuster-group" id="adjusterPanelCartouches" role="tabpanel" aria-labelledby="adjusterTabCartouches" data-adjuster-group="cartouches">
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>[jan pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan pona]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[mun,, poki⅔,]</code><div class="adjustment-example-ink" data-geometry-example="[mun,, poki⅔,]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan½ pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan½ pona]" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
           <div class="preview-adjuster" title="Space between adjacent glyphs inside a cartouche. Adds padding on both sides of each glyph cell (0–200 editor units per side).">
             <label for="glyphHorizontalPadding">Cartouche glyph spacing <output id="glyphHorizontalPaddingValue">0</output></label>
             <input id="glyphHorizontalPadding" type="range" min="0" max="200" value="0" step="5">
@@ -243,8 +238,20 @@ pi(telo lete) pi jan
             <label for="cartoucheContentOffset">Content X offset <output id="cartoucheContentOffsetValue">0</output></label>
             <input id="cartoucheContentOffset" type="range" min="-300" max="300" value="0" step="5">
           </div>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Glyph spacing changes the space on both sides of each cell. Top and bottom rails, rail thickness and start/end padding control the frame; Content X offset shifts the ink within it.</p></details>
+            </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelCaps" role="tabpanel" aria-labelledby="adjusterTabCaps" data-adjuster-group="caps" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>[jan]</code><div class="adjustment-example-ink" data-geometry-example="[jan]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[toki pona]</code><div class="adjustment-example-ink" data-geometry-example="[toki pona]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan½] [pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan½] [pona]" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
           <div class="preview-adjuster" title="Shape the opening and closing cap curves; 100% uses the Fairfax reference curve. The upper and lower flanges stay joined to the horizontal rails.">
             <label for="cartoucheEndHeight">End shape <output id="cartoucheEndHeightValue">100%</output></label>
             <input id="cartoucheEndHeight" type="range" min="50" max="190" value="100" step="1">
@@ -269,8 +276,20 @@ pi(telo lete) pi jan
             <label for="cartoucheRightX">Right X <output id="cartoucheRightXValue">0</output></label>
             <input id="cartoucheRightX" type="range" min="-500" max="500" value="0" step="5">
           </div>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The left and right cap strokes and offsets are independent. End shape and curve Y adjust the rounded ends while the terminal bands remain joined to the rails.</p></details>
+            </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelPi" role="tabpanel" aria-labelledby="adjusterTabPi" data-adjuster-group="pi" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>pi telo</code><div class="adjustment-example-ink" data-geometry-example="pi telo" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(telo lete)</code><div class="adjustment-example-ink" data-geometry-example="pi(telo lete)" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(jan½ pona)</code><div class="adjustment-example-ink" data-geometry-example="pi(jan½ pona)" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
           <div class="preview-adjuster" title="Vertical size of the native long-pi start, independent of both rails.">
             <label for="longPiStartHeight">Pi height <output id="longPiStartHeightValue">100%</output></label>
             <input id="longPiStartHeight" type="range" min="35" max="220" value="100" step="1">
@@ -294,8 +313,20 @@ pi(telo lete) pi jan
           <div class="preview-adjuster" title="Round the upright top, exposed horizontal tip and bottom-left corner of the long-pi outline. Internal joins stay continuous; advances do not change.">
             <label for="longPiRounded">Round Pi tips <input id="longPiRounded" type="checkbox"></label>
           </div>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Pi stroke affects ordinary pi. Long-pi stroke and the height, X/Y and rounded tips control the native extended pi.</p></details>
+            </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelTallies" role="tabpanel" aria-labelledby="adjusterTabTallies" data-adjuster-group="tallies" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>[jan, jan,,]</code><div class="adjustment-example-ink" data-geometry-example="[jan, jan,,]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[mun,, poki⅔, tenpo½,,,]</code><div class="adjustment-example-ink" data-geometry-example="[mun,, poki⅔, tenpo½,,,]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan,,,,,,,,]</code><div class="adjustment-example-ink" data-geometry-example="[jan,,,,,,,,]" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
           <div class="preview-adjuster" title="Length of tally marks in 1200-UPM font units.">
             <label for="tallyLength">Tally length <output id="tallyLengthValue">250</output></label>
             <input id="tallyLength" type="range" min="40" max="700" value="250" step="5">
@@ -308,8 +339,21 @@ pi(telo lete) pi jan
             <label for="tallySpacing">Tally spacing <output id="tallySpacingValue">160</output></label>
             <input id="tallySpacing" type="range" min="35" max="400" value="160" step="5">
           </div>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Adjust the length, vertical position and pitch of the tally marks. Large pitch values can overhang the cell.</p></details>
+            </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelAlignment" role="tabpanel" aria-labelledby="adjusterTabAlignment" data-adjuster-group="alignment" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>jan½ pona¼</code><div class="adjustment-example-ink" data-geometry-example="jan½ pona¼" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan½ pona⅔,]</code><div class="adjustment-example-ink" data-geometry-example="[jan½ pona⅔,]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(jan½ pona)
+[jan,]</code><div class="adjustment-example-ink" data-geometry-example="pi(jan½ pona)&#10;[jan,]" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
           <div class="preview-adjuster" title="Fractional glyph vertical placement; 100% retains native alignment.">
             <label for="fractionalVerticalAlignment">Fraction % <output id="fractionalVerticalAlignmentValue">100%</output></label>
             <input id="fractionalVerticalAlignment" type="range" min="0" max="100" value="100" step="1">
@@ -336,9 +380,80 @@ pi(telo lete) pi jan
               <small>Space beyond rails, ends, pi and tally ink · font-wide line metrics</small>
             </div>
           </div>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Fraction % adjusts vertical placement of fractional glyphs; Baseline and Centre are presets. Top and bottom padding reserve font-wide line space without moving the outlines.</p></details>
+            </div>
           </section>
-          <p id="previewAdjusterStatus" class="small muted" role="status">Changes rebuild both fonts after a short pause.</p>
+          <section class="preview-adjuster-group" id="adjusterPanelStacking" role="tabpanel" aria-labelledby="adjusterTabStacking" data-adjuster-group="stacking" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>jan-kule jan-pona-kule</code><div class="adjustment-example-ink" data-geometry-example="jan-kule jan-pona-kule" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan-kule jan&amp;kule]</code><div class="adjustment-example-ink" data-geometry-example="[jan-kule jan&amp;kule]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(jan-kule jan&amp;kule)</code><div class="adjustment-example-ink" data-geometry-example="pi(jan-kule jan&amp;kule)" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
+            <div class="preview-adjuster" title="Relative horizontal alignment of stacked components. Positive values move the upper component right and the lower component left; the centre remains fixed.">
+              <label for="stackHorizontalOffset">Horizontal offset <output id="stackHorizontalOffsetValue">0</output></label>
+              <input id="stackHorizontalOffset" type="range" min="-300" max="300" value="0" step="5">
+            </div>
+            <div class="preview-adjuster" title="Adjust the default 40-unit gap between stacked components. The compiler prevents negative clearance and clamps to the available rail height.">
+              <label for="stackVerticalSeparation">Vertical separation <output id="stackVerticalSeparationValue">0</output></label>
+              <input id="stackVerticalSeparation" type="range" min="-200" max="200" value="0" step="5">
+            </div>
+            <div class="preview-adjuster" title="Move the entire stacked artwork up or down relative to the baseline. Positive values move it upward.">
+              <label for="stackBaselineOffset">Baseline offset <output id="stackBaselineOffsetValue">0</output></label>
+              <input id="stackBaselineOffset" type="range" min="-300" max="300" value="0" step="5">
+            </div>
+            
+            <button type="button" class="btn compact" id="btnResetStackDefaults">Reset stacking defaults</button>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">These settings affect automatic two- and three-component stacks in open text, cartouches and long-pis, including undefined &amp; compounds and custom glyphs. The first glyph is at the bottom. A saved custom compound override for an exact pair takes precedence. The compiler fits artwork within the available rail area.</p></details>
+            </div>
+          </section>
+          <section class="preview-adjuster-group" id="adjusterPanelScaling" role="tabpanel" aria-labelledby="adjusterTabScaling" data-adjuster-group="scaling" hidden>
+            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
+              <h3>Live examples <small>Ligatures font</small></h3>
+              <div class="adjustment-example"><code>jan+kule toki+pona</code><div class="adjustment-example-ink" data-geometry-example="jan+kule toki+pona" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>[jan+kule jan&amp;kule]</code><div class="adjustment-example-ink" data-geometry-example="[jan+kule jan&amp;kule]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(ijo+jan ijo&amp;jan)</code><div class="adjustment-example-ink" data-geometry-example="pi(ijo+jan ijo&amp;jan)" aria-hidden="true"></div></div>
+            </div>
+            <div class="adjustment-controls">
+              <h3>Controls</h3>
+              <div class="adjustment-control-grid">
+            
+            <div class="preview-adjuster"><label for="compoundSize">Maximum inner size <output id="compoundSizeValue">100%</output></label><input id="compoundSize" type="range" min="40" max="100" value="100" step="5"></div>
+            <div class="preview-adjuster"><label for="compoundClearance">Minimum ink clearance <output id="compoundClearanceValue">20</output></label><input id="compoundClearance" type="range" min="0" max="100" value="20" step="5"></div>
+            <div class="preview-adjuster"><label for="compoundOffsetX">Horizontal offset <output id="compoundOffsetXValue">0</output></label><input id="compoundOffsetX" type="range" min="-200" max="200" value="0" step="5"></div>
+            <div class="preview-adjuster"><label for="compoundOffsetY">Vertical offset (positive = up) <output id="compoundOffsetYValue">0</output></label><input id="compoundOffsetY" type="range" min="-200" max="200" value="0" step="5"></div>
+            <button type="button" class="btn compact" id="btnResetCompoundDefaults">Reset scaling and nesting defaults</button>
+              </div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Automatic scaling and containment use your current glyph artwork. The compiler chooses a safe available inner size, or stacks an undefined &amp; pair. Saved compound overrides and unchanged inherited artwork take priority. Offsets are limited to available space; use Build preview fonts to inspect the actual exported layout.</p></details>
+            </div>
+          </section>
+          <p id="previewAdjusterStatus" class="small muted" role="status">Build preview fonts to see the examples. Changes rebuild both fonts after a short pause.</p>
         </div>
+        <label class="preview-test-label" for="previewTestText">Test text (type anything)</label>
+        <textarea id="previewTestText" class="preview-test-text" rows="8" spellcheck="false" aria-label="Arbitrary text to shape using the compiled font">toki pona [jan pona]
+["ABC"]
+[nanpa1/2 :½ wan nanpa½]
+[jan¼ pona⅓ telo½ lili⅔ suli¾]
+[jan 1/4 pona 1/3 telo 1/2 lili 2/3 suli 3/4]
+[.½ :1/2 lipu lipu zz⅓ lipu zz 2/3 lipu zz lipu lipu]
+[jan,, telo,,] [jan½,,]
+[jan, toki, pona] [jan, toki½, pona]
+toki-pona toki+pona toki&amp;pona
+[jan-kule jan+kule jan&amp;kule] pi(jan-kule jan+kule jan&amp;kule)
+zz¼ zz⅓ zz½ zz⅔ zz¾ zz1/4 zz1/3 zz1/2 zz2/3 zz3/4 |½ |1/2
+[zz½ zz ½ zz 1/2] pi(zz½ zz 1/2)
+[mun,, poki⅔, tenpo½,,,]
+pi(telo lete) pi jan
+[&quot;m&amp;Omega;&quot; jan⅓,, wan⅔] &quot;&amp;Omega;&quot;[seli]
+[&quot;EUR&quot; :½ wan tu seli nanpa½]
+[&quot;&amp;sung;&amp;sharp;&quot; jan &quot;&amp;NotEqualTilde;&quot;] &quot;&amp;flat;&amp;natural;&quot;</textarea>
+        <label class="small"><input id="previewParsed" type="checkbox" checked> Show parsed preview (in addition to native font preview)</label>
+        <div id="compiledPreviewOutput" class="compiled-preview-output" aria-label="Compiled font preview" aria-live="polite"></div>
       </div>
     </section>
     <section id="pane-typography" class="pane" hidden>
@@ -454,7 +569,7 @@ pi(telo lete) pi jan
 <input type="file" id="fileImportFont" accept=".ttf,.otf,font/ttf,font/otf" hidden>
 <input type="file" id="fileImportProjectFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="fileImportFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-<script type="module" src="./file-maker/js/app.js?v=0.3.62.12"></script>
+<script type="module" src="./file-maker/js/app.js?v=0.3.64.2-ui.2"></script>
 <script>
   const productionHosts = new Set([
         'nanpa-linja-n.com',

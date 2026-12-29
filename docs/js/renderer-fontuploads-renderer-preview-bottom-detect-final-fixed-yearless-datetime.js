@@ -359,10 +359,6 @@ const SitelenRenderer = (() => {
   function readConventionalLiteralTail(s) {
     const m = CONVENTIONAL_LITERAL_TAIL_RE.exec(s);
     if (!m || /^[kMBT]$/.test(m[2]) || /[,_-]$/.test(m[1])) return null;
-
-     // A signed scientific exponent is not a literal e/E unit followed by a number.
-    if (/^[eE]$/.test(m[2]) && /^[+\-\u2212\u2012\u2013\u2014]\d/.test(s.slice(m[0].length))) return null;
-
     // Do not repurpose reserved radix notation, or silently truncate an
     // unquoted compound unit. Use explicit quoted tails for these cases.
     if (/^[+\-−]?0(?:[xX][0-9A-Fa-f]+|[bB][01]+)(?![\p{L}\p{N}])/u.test(s) ||
@@ -3068,8 +3064,45 @@ const SitelenRenderer = (() => {
   }
 
 
+  function fractionalSpaceCodepointsFromSuffix(value) {
+    const key = String(value ?? '').trim().toLowerCase();
+    if (key === '¼' || key === '1/4') return [0x2005];       // four-per-em space
+    if (key === '⅓' || key === '1/3') return [0x2004];       // three-per-em space
+    if (key === '½' || key === '1/2') return [0x2002];       // en space
+    if (key === '⅔' || key === '2/3') return [0x2004, 0x2004];
+    if (key === '¾' || key === '3/4') return [0x2002, 0x2005];
+    return null;
+  }
+
+  function sskZzFractionalSpaceExpressionToCps(expression) {
+    const match = /^(zz|\|)(¼|⅓|½|⅔|¾|1\/4|1\/3|1\/2|2\/3|3\/4)$/i.exec(String(expression ?? '').trim());
+    return match ? fractionalSpaceCodepointsFromSuffix(match[2]) : null;
+  }
+
+  function parseOpenZzFractionalSpaceToken(token) {
+    const match = /^(zz|\|)(¼|⅓|½|⅔|¾|1\/4|1\/3|1\/2|2\/3|3\/4)([)\]}.,;:!?]*)$/i.exec(String(token ?? ''));
+    if (!match) return null;
+    const codepoints = fractionalSpaceCodepointsFromSuffix(match[2]);
+    if (!codepoints || !codepoints.length) return null;
+    return { alias: match[1], fraction: match[2], codepoints, sourceText: match[1] + match[2], trailing: match[3] || '' };
+  }
+
+  function replaceZzSpaceWithFractionalCodepoints(cps, manualTallies, scaleMarkers, index, markerCp) {
+    const at = Number(index);
+    if (!Array.isArray(cps) || !Array.isArray(manualTallies) || !Array.isArray(scaleMarkers) ||
+        !Number.isInteger(at) || at < 0 || cps[at] !== 0x3000) return false;
+    const replacement = fractionalSpaceCodepointsFromSuffix(String.fromCodePoint(Number(markerCp)));
+    if (!replacement || !replacement.length) return false;
+    cps.splice(at, 1, ...replacement);
+    manualTallies.splice(at, 1, ...replacement.map(() => 0));
+    scaleMarkers.splice(at, 1, ...replacement.map(() => null));
+    return true;
+  }
+
   function sskWordToCp(word) {
-    const key = __bridgeNormalizeTpGlyphKey ? __bridgeNormalizeTpGlyphKey(String(word ?? '')) : String(word ?? '').trim().toLowerCase();
+    const raw = String(word ?? '').trim();
+    if (raw === '|') return 0x3000;
+    const key = __bridgeNormalizeTpGlyphKey ? __bridgeNormalizeTpGlyphKey(raw) : raw.toLowerCase();
     if (!key) return null;
     return (__bridgeWordToUcsurCp && __bridgeWordToUcsurCp[key] != null) ? __bridgeWordToUcsurCp[key] : null;
   }
@@ -3095,6 +3128,11 @@ const SitelenRenderer = (() => {
     for (let i = 0; i < pieces.length; i++) {
       if ((i % 2) === 0) {
         if (!pieces[i]) return null;
+        const fractionalSpaceCps = sskZzFractionalSpaceExpressionToCps(pieces[i]);
+        if (fractionalSpaceCps && fractionalSpaceCps.length) {
+          cps.push(...fractionalSpaceCps);
+          continue;
+        }
         const cp = sskWordToCp(pieces[i]);
         if (cp == null) return null;
         cps.push(cp);
@@ -3111,7 +3149,25 @@ const SitelenRenderer = (() => {
     const expressions = String(text ?? '').trim().split(/\s+/).filter(Boolean);
     if (!expressions.length) return null;
     const cps = [];
-    for (const expression of expressions) {
+    for (let i = 0; i < expressions.length; i++) {
+      const expression = expressions[i];
+      const adjacentFractionalSpace = sskZzFractionalSpaceExpressionToCps(expression);
+      if (adjacentFractionalSpace && adjacentFractionalSpace.length) {
+        cps.push(...adjacentFractionalSpace);
+        continue;
+      }
+
+      // Long-pis accept a separated fractional suffix after zz (or its | alias).
+      // Open text deliberately does not: its suffix must be adjacent to zz.
+      if ((String(expression).toLowerCase() === 'zz' || expression === '|') && i + 1 < expressions.length) {
+        const separatedFractionalSpace = fractionalSpaceCodepointsFromSuffix(expressions[i + 1]);
+        if (separatedFractionalSpace && separatedFractionalSpace.length) {
+          cps.push(...separatedFractionalSpace);
+          i++;
+          continue;
+        }
+      }
+
       const expressionCps = sskGlyphExpressionToCps(expression);
       if (!expressionCps || !expressionCps.length) return null;
       cps.push(...expressionCps);
@@ -3541,13 +3597,27 @@ const SitelenRenderer = (() => {
     return true;
   }
 
-  function emitStandardSitelenPonaAsciiCoreFullWidthSpace(elements, fontPx, sourceBaseStart = 0, sourceKind = 'text', sourceSegmentIndex = null) {
+  function emitStandardSitelenPonaAsciiCoreFullWidthSpace(elements, fontPx, matchText = '|', sourceBaseStart = 0, sourceKind = 'text', sourceSegmentIndex = null) {
+    const fractional = parseOpenZzFractionalSpaceToken(matchText);
+    if (fractional) {
+      makeLiteralTextElement(elements, String.fromCodePoint(...fractional.codepoints), {
+        fontPx,
+        fontFamily: FONT_FAMILY_TEXT,
+        sourceText: fractional.sourceText,
+        sourceStart: sourceBaseStart,
+        sourceEnd: sourceBaseStart + fractional.sourceText.length,
+        sourceKind,
+        sourceSegmentIndex,
+        addLeadingGap: true
+      });
+      return;
+    }
     __bridgeMakeRunElementFromCodepoints(elements, [0x3000], {
       fontPx,
       fontFamily: FONT_FAMILY_LITERAL,
-      sourceText: '|',
+      sourceText: String(matchText || '|'),
       sourceStart: sourceBaseStart,
-      sourceEnd: sourceBaseStart + 1,
+      sourceEnd: sourceBaseStart + String(matchText || '|').length,
       sourceKind,
       sourceSegmentIndex
     });
@@ -3652,8 +3722,9 @@ const SitelenRenderer = (() => {
     // deliberately excluded. Compound chains are accepted, as required by
     // standard examples such as luka&luka&luka&luka.
     const glyphToken = String.raw`[A-Za-z][A-Za-z0-9_^<>]*`;
+    const fractionSuffix = String.raw`(?:¼|⅓|½|⅔|¾|1\/4|1\/3|1\/2|2\/3|3\/4)`;
     const tokenRe = new RegExp(
-      String.raw`pi\(([^()]+)\)|(${glyphToken}(?:[&+-]${glyphToken})+)|(\|)|(pi\s+\{[^{}]*\})`,
+      String.raw`pi\(([^()]+)\)|(${glyphToken}(?:[&+-]${glyphToken})+)|(\|(?:(?:${fractionSuffix})(?![0-9/]))?)|(pi\s+\{[^{}]*\})`,
       'gi'
     );
 
@@ -3685,7 +3756,7 @@ const SitelenRenderer = (() => {
         );
       } else if (m[3] != null) {
         emitStandardSitelenPonaAsciiCoreFullWidthSpace(
-          elements, fontPx,
+          elements, fontPx, m[3],
           sourceBaseStart + start, sourceKind, sourceSegmentIndex
         );
         handled = true;
@@ -5470,30 +5541,6 @@ const SitelenRenderer = (() => {
     return { kind: "binary", index, end: i, binarySemantic: semantic };
   }
 
-  function findMalformedBinaryDigitSequences(text) {
-    const s = String(text ?? "");
-    const out = [];
-    for (let i = 0; i + 1 < s.length; i++) {
-      if (!s.startsWith("0b", i) || (i > 0 && /[A-Za-z0-9_]/.test(s[i - 1]))) continue;
-      const hit = parseBinaryPrefixAt(s, i);
-      const stop = hit ? hit.end : i + 2;
-      const next = s[stop] || "";
-      let end = stop;
-      if (/[2-9]/.test(next)) {
-        // A non-binary decimal digit invalidates this reserved digit run;
-        // don't render the valid prefix and the invalid digit separately.
-        const suffix = /^\d+(?:[,:_-]\d+)*/.exec(s.slice(stop));
-        end += suffix[0].length;
-      } else if (!hit && (!next || /[\s.,;:!?()[\]{}]/.test(next))) {
-        // An empty standalone 0b prefix is also incomplete.
-        end = i + 2;
-      } else continue;
-      out.push({ index: i, end });
-      i = end - 1;
-    }
-    return out;
-  }
-
   function findBinaryPrefixSequences(text) {
     const s = String(text ?? "");
     if (!s) return [];
@@ -6786,11 +6833,27 @@ function wireHaloControls() {
         const expressionCps = sskGlyphExpressionToCps(expression);
         if (!expressionCps || !expressionCps.length) return false;
         for (let i = 0; i < expressionCps.length; i++) {
-          pushCp(expressionCps[i], 0, {
-            scalable: i === expressionCps.length - 1,
-            tallyTarget: i === expressionCps.length - 1
+          const cp = expressionCps[i];
+          const isZzSpace = cp === 0x3000 || cp === 0x2002 || cp === 0x2004 || cp === 0x2005;
+          const isLast = i === expressionCps.length - 1;
+          pushCp(cp, 0, {
+            // A plain zz remains the target for a following postfix fraction.
+            // A fractional zz is already expanded into blank space glyphs and
+            // must not itself become another scale/tally target.
+            scalable: isLast && (cp === 0x3000 || !isZzSpace),
+            tallyTarget: isLast && !isZzSpace
           });
         }
+        return true;
+      }
+
+      function replaceLastZzSpaceWithFractionalWidth(markerCp) {
+        const index = lastScalableGlyphIndex;
+        if (index < 0 || cps[index] !== 0x3000 || tallyStartedForGlyph || scaleMarkers[index] != null) return false;
+        if (!replaceZzSpaceWithFractionalCodepoints(cps, manualTallies, scaleMarkers, index, markerCp)) return false;
+        if (lastTallyTargetIndex === index) lastTallyTargetIndex = index - 1;
+        lastScalableGlyphIndex = -1;
+        tallyStartedForGlyph = false;
         return true;
       }
 
@@ -6803,19 +6866,27 @@ function wireHaloControls() {
         }
 
         const vulgarScaleCp = cartoucheVulgarScaleMarkerCpFromChar(ch);
-        if (vulgarScaleCp != null && getCartoucheVulgarFractions()) {
+        if (vulgarScaleCp != null) {
           if (!flushCur()) return null;
-          // Scale controls are postfix modifiers: glyph [spaces] scale
-          // [spaces] optional tallies. They cannot stand alone, repeat, or
-          // appear after a tally for the same glyph.
-          if (
-            lastScalableGlyphIndex < 0 ||
-            tallyStartedForGlyph ||
-            scaleMarkers[lastScalableGlyphIndex] != null
-          ) return null;
-          scaleMarkers[lastScalableGlyphIndex] = vulgarScaleCp;
-          scaleMarkerSourceIndices.push(sourceIndex);
-          continue;
+          // Fractional zz spacing is independent of the ordinary cartouche
+          // glyph-scaling preference. A plain zz is replaced by blank space
+          // glyphs even when ordinary glyph scaling is disabled.
+          if (replaceLastZzSpaceWithFractionalWidth(vulgarScaleCp)) {
+            continue;
+          }
+          if (getCartoucheVulgarFractions()) {
+            // Scale controls are postfix modifiers: glyph [spaces] scale
+            // [spaces] optional tallies. They cannot stand alone, repeat, or
+            // appear after a tally for the same glyph.
+            if (
+              lastScalableGlyphIndex < 0 ||
+              tallyStartedForGlyph ||
+              scaleMarkers[lastScalableGlyphIndex] != null
+            ) return null;
+            scaleMarkers[lastScalableGlyphIndex] = vulgarScaleCp;
+            scaleMarkerSourceIndices.push(sourceIndex);
+            continue;
+          }
         }
 
         // Inside cartouches only, accept the approved ASCII vulgar-fraction
@@ -6823,14 +6894,16 @@ function wireHaloControls() {
         // is insignificant because a preceding glyph remains the active scale
         // target after flushCur(). A bare fraction such as [1/2] has no active
         // glyph target and therefore remains available to normal numeric parsing.
-        const asciiVulgarScaleCp = getCartoucheVulgarFractions()
-          ? cartoucheAsciiVulgarScaleMarkerCpAt(s, sourceIndex)
-          : null;
+        const asciiVulgarScaleCp = cartoucheAsciiVulgarScaleMarkerCpAt(s, sourceIndex);
         if (asciiVulgarScaleCp != null) {
           const hadPendingExpression = String(cur ?? "").trim().length > 0;
           if (hadPendingExpression && !flushCur()) return null;
 
-          if (lastScalableGlyphIndex >= 0) {
+          if (replaceLastZzSpaceWithFractionalWidth(asciiVulgarScaleCp)) {
+            sourceIndex += 2;
+            continue;
+          }
+          if (getCartoucheVulgarFractions() && lastScalableGlyphIndex >= 0) {
             if (
               tallyStartedForGlyph ||
               scaleMarkers[lastScalableGlyphIndex] != null
@@ -11863,6 +11936,26 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
         const tok = tokMeta.text;
         const normTok = normalizeTpWord(tok);
 
+        // In open text the fractional suffix must be adjacent to zz. A space
+        // separates tokens and therefore leaves the preceding zz full-width.
+        const fractionalZz = parseOpenZzFractionalSpaceToken(tok);
+        if (fractionalZz) {
+          makeLiteralTextElement(elements, String.fromCodePoint(...fractionalZz.codepoints), {
+            fontPx,
+            fontFamily: FONT_FAMILY_TEXT,
+            sourceText: fractionalZz.sourceText,
+            sourceStart: sourceBaseStart + tokMeta.start,
+            sourceEnd: sourceBaseStart + tokMeta.start + fractionalZz.sourceText.length,
+            sourceKind,
+            sourceSegmentIndex,
+            addLeadingGap: true
+          });
+          for (let j = 0; j < fractionalZz.trailing.length; j++) {
+            emitPunctGlyph(fractionalZz.trailing[j], tokMeta.start + fractionalZz.sourceText.length + j, tokMeta.start + fractionalZz.sourceText.length + j + 1);
+          }
+          continue;
+        }
+
         if (normTok === "pi") {
           const nextTok = rawTokens[i + 1]?.text;
           if (nextTok != null && tokenHasOpenCurly(nextTok)) {
@@ -12340,29 +12433,6 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           });
         }
         return;
-      }
-
-      // Invalid reserved binary digit runs must not fall through to decimal,
-      // glyph-suffix, or literal-unit recognition. Keep surrounding text and
-      // ordinary punctuation on the existing rendering path.
-      if (getEnableBinaryParsing()) {
-        const malformed = findMalformedBinaryDigitSequences(s);
-        if (malformed.length) {
-          let pos = 0;
-          for (const hit of malformed) {
-            if (hit.index > pos) parseTextSegmentToElements(s.slice(pos, hit.index), elements, {
-              fontPx, sourceBaseStart: sourceBaseStart + pos, sourceKind, sourceSegmentIndex, mixedStyle, allowRawCodepoints: false
-            });
-            emitUnknownTextElement(elements, s.slice(hit.index, hit.end), {
-              fontPx, sourceStart: sourceBaseStart + hit.index, sourceEnd: sourceBaseStart + hit.end, sourceKind, sourceSegmentIndex
-            });
-            pos = hit.end;
-          }
-          if (pos < s.length) parseTextSegmentToElements(s.slice(pos), elements, {
-            fontPx, sourceBaseStart: sourceBaseStart + pos, sourceKind, sourceSegmentIndex, mixedStyle, allowRawCodepoints: false
-          });
-          return;
-        }
       }
 
       // Protect the six exact digit-bearing alternative-glyph aliases from
@@ -14997,12 +15067,12 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
 
   function _npCapsForOutputRendering(caps, opts = {}) {
     const canonical = _npCanonicalizeScientificCaps(caps);
-    const relaxed = _npRelaxedRenderingFromOpts(opts);
+    if (!_npRelaxedRenderingFromOpts(opts)) return canonical;
     const tokens = _npTokenizeNanpaCaps(canonical, {
       ...opts,
       relaxedNanpaLinjanParsing: true
     });
-    return tokens.map(token => (relaxed ? _NP_STRICT_TO_RELAXED_OUTPUT_TOKEN[token] : _NP_RELAXED_TOKEN_TO_STRICT_TOKEN[token]) || token).join("");
+    return tokens.map(token => _NP_STRICT_TO_RELAXED_OUTPUT_TOKEN[token] || token).join("");
   }
 
   function _npNanpaColonRenderingFromOpts(opts = {}) {
@@ -16791,7 +16861,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           (opts.enableTemporalNumericHeads !== false && TEMPORAL_NUMERIC_POSITION_HEADS.has(tokens[0]))) ||
         tokens[tokens.length - 1] !== "nanpa") return null;
     const head = tokens[0];
-    const hasColon = tokens[1] === ":" || tokens[1] === "kolon";
+    const hasColon = tokens[1] === ":";
     if (!hasColon && head !== "suno") return null;
     const body = tokens.slice(hasColon ? 2 : 1, -1);
     if (!body.length || body.includes("nanpa") || body.includes("nasin")) return null;
@@ -16842,8 +16912,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       } catch { return null; }
     };
 
-    const preferAbbreviated = _npAbbreviateNumericCartouchesFromOpts(opts) &&
-      !(head !== "nanpa" && (body.at(-1) === "e" || body.includes("nena")));
+    const preferAbbreviated = _npAbbreviateNumericCartouchesFromOpts(opts);
     let parsedForm = null;
     const parseAbbreviated = () => {
       const value = tryAbbreviated();
@@ -16855,7 +16924,9 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       if (value) parsedForm = "full";
       return value;
     };
-    let caps = preferAbbreviated ? (parseAbbreviated() || parseFull()) : (parseFull() || parseAbbreviated());
+    let caps = head === "sitelen" && preferAbbreviated
+      ? parseAbbreviated()
+      : (preferAbbreviated ? (parseAbbreviated() || parseFull()) : (parseFull() || parseAbbreviated()));
     if (!caps) return null;
 
     if (head === "suno") {
@@ -17133,7 +17204,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     if (!_npNanpaColonParsingFromOpts(opts)) return null;
     const tokens = _npTokenizeNanpaColonCartoucheSource(raw);
     if (!tokens || tokens.length < 5 || !_npCoordinateHeadIsValid(tokens[0]) ||
-        ![":", "kolon"].includes(tokens[1]) || tokens[tokens.length - 1] !== "nanpa") return null;
+        tokens[1] !== ":" || tokens[tokens.length - 1] !== "nanpa") return null;
 
     const head = tokens[0];
     const split = _npSplitCoordinateCartoucheBody(tokens.slice(2, -1));
@@ -17144,10 +17215,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const scalarSource = `[nanpa: ${words.join(" ")} nanpa]`;
       const parsed = _npTryParseTypedNanpaColonCartouche(scalarSource, {
         ...opts,
-        nanpaColonParsing: true,
-        abbreviateNumericCartouches: split.form === "abbreviated",
-        numericCartoucheAbbreviation: false,
-        abbreviatedNumericCartouches: false
+        nanpaColonParsing: true
       });
       if (!parsed?.caps || parsed.semanticKind) return null;
       const uniqueCode = _npCapsToCanonicalUniqueCodeForCoordinate(parsed.caps, opts);
@@ -17336,7 +17404,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     }
     const titled = words.map(word => word ? word[0].toUpperCase() + word.slice(1) : "").filter(Boolean);
     const semanticHead = normalizeNumericCartoucheStartGlyph(semanticStartGlyph);
-    const properNameHead = semanticHead ? semanticHead[0].toUpperCase() + semanticHead.slice(1) : "Nanpa";
+    const properNameHead = semanticHead === "toki" ? "Toki" : (semanticHead === "suno" ? "Suno" : "Nanpa");
     return titled.length ? `${properNameHead} ${titled.join(" ")}` : "";
   }
 
@@ -17382,7 +17450,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       semanticStartGlyph: wrapper.head,
       headGlyph: wrapper.head,
       uniqueCode: numericHeadCodeFromLegacy(parsed.uniqueCode, wrapper.head, parsed.semanticKind),
-      properName: String(parsed.properName || "").replace(/^(?:Nanpa|Suno|Tenpo)\b/, wrapper.head[0].toUpperCase() + wrapper.head.slice(1)),
+      properName: String(parsed.properName || "").replace(/^Nanpa\b/, wrapper.head[0].toUpperCase() + wrapper.head.slice(1)),
       renderStartGlyph: wrapper.head,
       genericNumericStartGlyph: wrapper.head,
       ucsurCodepoints: innerCodepoints.slice(),
@@ -17633,19 +17701,14 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
     }
     // A numeric export may also be supplied as its ordinary UCSUR stream.
     // Translate complete glyph runs, never arbitrary quoted or Latin text.
-    if (!s.includes('"')) {
-      const firstCp = marked ? s.codePointAt(2) : s.codePointAt(0);
-      const firstWord = _npCodepointsToWords([firstCp])[0];
-      const recognizedHead = ALLOWED_NUMERIC_CARTOUCHE_START_GLYPHS.has(firstWord) ||
-        TEMPORAL_NUMERIC_POSITION_HEADS.has(firstWord) || ["nasa", "noka", "ma", "lon"].includes(firstWord);
-      if (recognizedHead) {
-        const words=mixedBodyWords(marked ? s.slice(2,-2) : s);
-        if (words) s='['+stripMixedBodyScales(words.join(' '))+']';
+    if (!s.includes('"') && (marked || s.codePointAt(0)===_NP_WORD_TO_UCSUR_CP.nanpa)) {
+      const words=mixedBodyWords(marked ? s.slice(2,-2) : s);
+      if (words && /^nanpa$/i.test(words[0].replace(/[¼⅓½⅔¾]$/u,''))) {
+        s='['+words.join(' ')+']';
       }
     }
     if (opts.enableLiteralNumericHeads !== false && _npNanpaColonParsingFromOpts(opts)) {
-      const reservedBinary = (opts.enableBinaryParsing === true || opts.enableBinaryRendering === true) && /^0b(?:[0-9]|$)/.test(s);
-      const syntax = reservedBinary ? null : readLiteralNumericSyntax(s);
+      const syntax = readLiteralNumericSyntax(s);
       if (syntax) {
         // An existing complete scalar, scientific notation, date or enabled
         // binary/hex form has priority over the new conventional suffix grammar.
@@ -17750,17 +17813,11 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const wrapperValue = genericStartGlyphWrapper.inner.trim();
       if (wrapperHead === "sitelen" && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(wrapperValue)) return null;
       if (wrapperHead === "ilo" && /^[-+]?\d{2}:\d{2}$/.test(wrapperValue)) {
-        // Typed offsets/timestamps have always required Nanpa-format output.
-        // Keep the historical legacy-mode boundary rather than creating a
-        // composite timestamp with untyped legacy date/time cartouches.
-        if (!_npNanpaColonRenderingFromOpts(opts)) return null;
         const offsetCaps = _npIloOffsetStringToCaps(wrapperValue, opts);
         if (!offsetCaps) return null;
-        // The intermediate code is mode-independent. Re-parsing a generated
-        // proper name would fail when strict recognition and relaxed output
-        // are independently selected.
-        const typedCode = numericHeadCodeFromLegacy(capsToCanonicalUniqueCode(offsetCaps, opts), "ilo", "time");
-        const typed = this.parseNumber(typedCode, opts);
+        const plain = this.parseNumber(offsetCaps, opts);
+        if (!plain?.properName) return null;
+        const typed = this.parseNumber(plain.properName.replace(/^Nanpa /, "Ilo "), opts);
         if (!typed || typed.semanticKind !== "time") return null;
         return { ...typed, input: s, wrappedNumericInput: wrapperValue,
           renderStartGlyph: "ilo", genericNumericStartGlyph: "ilo" };
@@ -17799,8 +17856,6 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
         };
       }
     }
-
-    if ((opts.enableBinaryParsing === true || opts.enableBinaryRendering === true) && /^0b(?:[0-9]|$)/.test(s)) return null;
 
     if (opts.enableHexParsing === true) {
       const hexSemantic = parseCompleteHexInput(s, {
@@ -18319,10 +18374,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const legacyProperNameRaw = _npSplitFinalHundredIninWords(splitCapsLetters(properNameCaps), {
         relaxedNanpaLinjanParsing: relaxedParsing || relaxedRendering
       });
-      const inferredHead = semanticKind === "date" ? "suno" : (semanticKind === "time" ? "tenpo" : "nanpa");
-      const headGlyph = explicitHead || semanticStartGlyph || inferredHead;
       let properName = (semanticStartGlyph === "toki" || _npNanpaColonRenderingFromOpts(opts))
-        ? _npNanpaColonProperNameFromLegacy(legacyProperNameRaw, { semanticStartGlyph: headGlyph })
+        ? _npNanpaColonProperNameFromLegacy(legacyProperNameRaw, { semanticStartGlyph })
         : titleCaseCapsLabel(legacyProperNameRaw);
       // New typed scalar proper names retain their opening head in output.
       if (explicitHead && explicitHead !== "nanpa" &&
@@ -18330,6 +18383,8 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
           !(explicitHead === "tenpo" && semanticKind === "time")) {
         properName = properName.replace(/^Nanpa\b/, explicitHead[0].toUpperCase() + explicitHead.slice(1));
       }
+      const inferredHead = semanticKind === "date" ? "suno" : (semanticKind === "time" ? "tenpo" : "nanpa");
+      const headGlyph = explicitHead || semanticStartGlyph || inferredHead;
       const uniqueCode = numericHeadCodeFromLegacy(capsToCanonicalUniqueCode(caps, opts, structuredKind), headGlyph, semanticKind);
       const hexCodepoints = codepointsToHexString(ucsurCodepoints);
       const hexWithCartouche = codepointsToHexString(withCartoucheMarkers(ucsurCodepoints));
@@ -18337,10 +18392,7 @@ function repairQuotedCartoucheLeftEdgeWithLipuDonor(canvas, cps, { fontPx, padPx
       const iloOffset = explicitHead === "ilo" && isTime ? _npDecodeIloOffsetCaps(caps, opts) : null;
       const displayValue = yearlessParts
         ? `--${yearlessParts.mmStr}-${yearlessParts.ddStr}`
-        : iloOffset ? iloOffset.displayValue : isDate
-          ? decodeCapsToDisplayValue(caps, { ...opts, intGroupSep: "-" })
-          : isTime ? decodeCapsToDisplayValue(caps, { ...opts, intGroupSep: ":" })
-          : decodeCapsToDisplayValue(caps, opts);
+        : iloOffset ? iloOffset.displayValue : decodeCapsToDisplayValue(caps, opts);
 
       return {
         input: s,
