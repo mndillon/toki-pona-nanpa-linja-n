@@ -907,7 +907,7 @@
 
     <label class="controlBox" for="nanpaFormatToggle">
       <span class="controlLabel">Nanpa format</span>
-      <input id="nanpaFormatToggle" type="checkbox" aria-label="Nanpa format" />
+      <input id="nanpaFormatToggle" type="checkbox" checked aria-label="Nanpa format" />
     </label>
 
     <label class="controlBox hidden">
@@ -1284,7 +1284,7 @@
       kind:"mixed",
       questionCount:20,
       properNameMode:"relaxed",
-      nanpaFormat:false,
+      nanpaFormat:true,
       audioPauseScale:2.25,
       requireDecimalAfterProperName:false,
       acceptEquivalentPunctuation:true,
@@ -2020,13 +2020,26 @@
           };
         }
 
-        const strictParsed = NanpaParser.parseNumber(item.parserInput,{ mode:"uniform", mixedStyle:"short" });
+        // The shared parser defaults may change independently of this page.
+        // Explicitly select Ne format for both answer generation and rendering.
+        const legacyFormatOptions = { nanpaColonParsing:false, nanpaColonRendering:false };
+        const strictParsed = NanpaParser.parseNumber(item.parserInput,{
+          mode:"uniform", mixedStyle:"short",
+          ...legacyFormatOptions,
+          relaxedNanpaLinjanParsing:false,
+          relaxedNanpaLinjanRendering:false
+        });
         if (!strictParsed?.properName || !strictParsed?.caps) throw new Error(`Could not encode quiz value: ${item.parserInput}`);
 
         const relaxedCaps = capsForProperNameMode(strictParsed.caps,"relaxed");
-        const relaxedProperName = NanpaParser.splitCapsToProperName(relaxedCaps,{ titleCase:true, relaxedNanpaLinjanParsing:true });
+        const relaxedProperName = NanpaParser.splitCapsToProperName(relaxedCaps,{
+          titleCase:true,
+          ...legacyFormatOptions,
+          relaxedNanpaLinjanParsing:true
+        });
         const parsedRelaxedCaps = NanpaParser.capsToCodepoints(relaxedCaps,{
           mode:"uniform", mixedStyle:"short",
+          ...legacyFormatOptions,
           relaxedNanpaLinjanParsing:true,
           relaxedNanpaLinjanRendering:true
         });
