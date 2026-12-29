@@ -1,4 +1,4 @@
-import {inspectWebpInfo,inspectGifInfo,inspectOgg,webpFrameBytes} from './anki-media-formats.js?v=119';
+import {inspectWebpInfo,inspectGifInfo,inspectOgg,webpFrameBytes} from './anki-media-formats.js?v=121';
 import {inspectMp4} from './anki-mp4.js?v=95';
 import {crc32,canvasToPngBlob} from './simple-zip.js';
 import {inflateBounded} from './anki-interchange-zip.js';

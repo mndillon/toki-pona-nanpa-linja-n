@@ -1,6 +1,6 @@
 import {validateMarkdown,markdownHtml} from './anki-card-markdown.js?v=97';
-import {normalizeUrlToken,urlHtml,legacyUrlHtml} from './anki-external-media.js?v=119';
-import {validOcclusion,occlusionHtml} from './anki-note-types.js?v=119';
+import {normalizeUrlToken,urlHtml,legacyUrlHtml} from './anki-external-media.js?v=121';
+import {validOcclusion,occlusionHtml} from './anki-note-types.js?v=121';
 /* Data-only card token vocabulary; all DOM nodes are constructed by trusted code. */
 const classes=new Set(['','prompt','customAnswer','answerNumber','properName','properName answer','cartouche','nnp','extra','context','sourceNumber','pronunciation']);
 // Inline formatting kept from imported notes. No attributes are ever allowed.

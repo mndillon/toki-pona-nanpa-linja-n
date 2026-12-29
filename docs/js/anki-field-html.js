@@ -6,9 +6,9 @@
  * scripts, event handlers, forms, frames, SVG, embedded or remote media, CSS
  * that can load or position anything, old LaTeX, and maths with commands that
  * are not on the list in anki-math.js. */
-import {flattenMathTags,mathParts} from './anki-math.js?v=119';
-import {entities} from './anki-interchange-html.js?v=119';
-import {safeExternalUrl,externalHostAllowed} from './anki-external-media.js?v=119';
+import {flattenMathTags,mathParts} from './anki-math.js?v=121';
+import {entities} from './anki-interchange-html.js?v=121';
+import {safeExternalUrl,externalHostAllowed} from './anki-external-media.js?v=121';
 const TAGS=new Set('div span p br hr b strong i em u s strike del ins mark small big font center blockquote ul ol li dl dt dd table thead tbody tfoot tr td th caption h1 h2 h3 h4 h5 h6 sub sup code pre kbd ruby rt rp img a'.split(' '));
 const SIMPLE=new Set('class id dir lang align valign width height colspan rowspan start size color face border cellpadding cellspacing'.split(' '));
 const STYLES=new Set('color background-color font-size font-weight font-style font-family font-variant text-align text-decoration text-decoration-line text-indent text-transform vertical-align line-height letter-spacing word-spacing white-space list-style-type direction width height max-width max-height margin margin-left margin-right margin-top margin-bottom padding padding-left padding-right padding-top padding-bottom border border-width border-style border-color border-collapse'.split(' '));

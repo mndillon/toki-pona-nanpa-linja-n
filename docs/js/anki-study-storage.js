@@ -1,16 +1,17 @@
-import {patchReaderTranscription,stampTranscription,transcriptionClock} from './anki-reader-transcription.js?v=119';
-import {validateCardEditor} from './anki-card-editor-data.js?v=119';
+import {patchReaderTranscription,stampTranscription,transcriptionClock} from './anki-reader-transcription.js?v=121';
+import {validateCardEditor} from './anki-card-editor-data.js?v=121';
 import {cardPreference,preferenceMap,isPaused,changeCardPreference,validateCardPreferences,noteMatches} from './anki-card-preferences.js?v=114';
-import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=119';
+import {validatePersonalBlocks,validatePersonalRecords,noteBytes,MAX_DECK_NOTE_BYTES,validNoteCardId} from './anki-personal-notes-data.js?v=121';
 import {assertBundleActive} from './anki-bundle-availability.js?v=96';
-import {validNoteStyles} from './anki-card-css.js?v=119';
-import {validAnkiState,mergeAnkiStates,progressFromAnki,lastAnkiEvent,hasHistory,withoutHistory,reviewCount} from './anki-history.js?v=119';
-import {validateAnkiIdentity,identityWithFields,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId,noteOrdinals,recipeTemplate,createdNoteRecipe} from './anki-identity.js?v=119';
-import {APPLICATION_URL,localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=119';
+import {validateCut} from './anki-cut-data.js?v=121';
+import {validNoteStyles} from './anki-card-css.js?v=121';
+import {validAnkiState,mergeAnkiStates,progressFromAnki,lastAnkiEvent,hasHistory,withoutHistory,reviewCount} from './anki-history.js?v=121';
+import {validateAnkiIdentity,identityWithFields,renderIdentitySides,validCardId,assertIdentityPairs,independentId,importedAnkiCardId,noteOrdinals,recipeTemplate,createdNoteRecipe} from './anki-identity.js?v=121';
+import {APPLICATION_URL,localProvenance,validateProvenance,storedProvenance,SITE_BUNDLES,isSiteBundle} from './anki-provenance.js?v=121';
 /* Builder-only study repository. No third-party package or HTML import. */
-import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=119';
-import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=119';
-import {validTokens,tokenMedia,cardMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=119';
+import {parseGeneratedCardHtml, referencedMedia, studyCardIdForLogicalId, ankiGuidForCardId} from './anki-package-exporter.js?v=121';
+import {validateMedia,DECODED_MEDIA_LIMIT} from './anki-interchange-media.js?v=121';
+import {validTokens,tokenMedia,cardMedia,tokensHtml,contentful,portableName} from './anki-study-data.js?v=121';
 import {newProgress,reviewCard,selectQueue,localDay,MODEL,moduleForCurriculumId,moduleForTags,normalizeNewOrder} from './anki-study-fsrs.js?v=5';
 export const DB_NAME='tp-nln-anki-study-v1';
 const CACHE_META=''; // Reserved key; portable filenames cannot be empty.
@@ -67,7 +68,7 @@ export async function prepareBuiltDeck(project,cards,media,attribution=''){
 // before any transaction. Stored data is independently revalidated on rendering.
 function assertImportedDeck(prepared,deferred=false){
   validNoteStyles(prepared?.noteStyles);
-  assertIdentityPairs(prepared?.cards||[]);for(const c of prepared?.cards||[]){if(c.tpEditor!==undefined)validateCardEditor(c.tpEditor,{front:validTokens(c.frontTokens),back:validTokens(c.backTokens)});if(c.provenance!==undefined)validateProvenance(c.provenance);if(c.ankiIdentity!==undefined)validateAnkiIdentity(c.ankiIdentity);if(c.ankiState!==undefined)validAnkiState(c.ankiState);if(c.modifiedAt!==undefined&&(!Number.isSafeInteger(c.modifiedAt)||c.modifiedAt<0))throw Error('Invalid card modification timestamp.');if(c.transcriptionEditedAt!==undefined&&(!Number.isSafeInteger(c.transcriptionEditedAt)||c.transcriptionEditedAt<0))throw Error('Invalid transcription edit timestamp.');}
+  assertIdentityPairs(prepared?.cards||[]);for(const c of prepared?.cards||[]){if(c.tpEditor!==undefined)validateCardEditor(c.tpEditor,{front:validTokens(c.frontTokens),back:validTokens(c.backTokens)});if(c.provenance!==undefined)validateProvenance(c.provenance);if(c.ankiIdentity!==undefined)validateAnkiIdentity(c.ankiIdentity);if(c.ankiState!==undefined)validAnkiState(c.ankiState);if(c.cut!==undefined)validateCut(c.cut);if(c.modifiedAt!==undefined&&(!Number.isSafeInteger(c.modifiedAt)||c.modifiedAt<0))throw Error('Invalid card modification timestamp.');if(c.transcriptionEditedAt!==undefined&&(!Number.isSafeInteger(c.transcriptionEditedAt)||c.transcriptionEditedAt<0))throw Error('Invalid transcription edit timestamp.');}
   if(!prepared?.cards?.some(c=>c.frontTokens||c.backTokens))return;
   if(!Array.isArray(prepared.cards)||prepared.cards.length>MAX_CARDS||!Array.isArray(prepared.assets)||typeof prepared.name!=='string'||!prepared.name.trim()||prepared.name.length>240||/[\x00-\x1f\x7f]/.test(prepared.name)||!Number.isSafeInteger(prepared.byteSize)||prepared.byteSize>MAX_DECK_BYTES)throw Error('Invalid imported deck record.');
   const ids=new Set(),refs=new Set();for(const c of prepared.cards){if(!/^[a-f0-9]{64}$/.test(c.id)||ids.has(c.id)||typeof c.logicalId!=='string'||typeof c.siblingId!=='string')throw Error('Invalid imported card identity.');ids.add(c.id);for(const t of [validTokens(c.frontTokens),validTokens(c.backTokens)])if(!contentful(t))throw Error('Empty imported card side.');for(const name of cardMedia(c))refs.add(name);}
@@ -175,8 +176,8 @@ async function commitPreparedDeck(prepared,target,bundle,review=null,retainLogic
     const priorById=new Map((old?.cards||[]).map(c=>[c.id,c.logicalId]));
     if(old&&priorByLogical.size!==old.cards.length)throw Error('Existing deck has duplicate logical identities.');
     const oldRows=new Map((old?.cards||[]).map(c=>[c.id,c]));
-    const cards=prepared.cards.map(c=>{const id=(retainLogicalIdentity?priorByLogical.get(c.logicalId):null)||c.id,prior=oldRows.get(id);const content=x=>JSON.stringify([x.frontTokens?tokensHtml(x.frontTokens):x.front,x.backTokens?tokensHtml(x.backTokens):x.back,x.tags||'']);const previousMod=prior?.modifiedAt??prior?.ankiIdentity?.mod??Math.floor((old?.updatedAt||now)/1000);let modifiedAt=c.modifiedAt??c.ankiIdentity?.mod??Math.floor(now/1000);if(prior)modifiedAt=content(prior)===content(c)?previousMod:Math.max(Math.floor(now/1000),previousMod+1,modifiedAt);const ankiState=prepared.ignoreStudyHistory&&prior?.ankiState||mergeAnkiStates(prior?.ankiState,c.ankiState);return stampTranscription(prior,{...c,...(ankiState?{ankiState}:{}),id,modifiedAt},prepared.transcriptionEditTime??now);});
-    const syncBytes=c=>new TextEncoder().encode(JSON.stringify({readerTranscription:c.readerTranscription,transcriptionEditedAt:c.transcriptionEditedAt})).length;
+    const cards=prepared.cards.map(c=>{const id=(retainLogicalIdentity?priorByLogical.get(c.logicalId):null)||c.id,prior=oldRows.get(id);const content=x=>JSON.stringify([x.frontTokens?tokensHtml(x.frontTokens):x.front,x.backTokens?tokensHtml(x.backTokens):x.back,x.tags||'']);const previousMod=prior?.modifiedAt??prior?.ankiIdentity?.mod??Math.floor((old?.updatedAt||now)/1000);let modifiedAt=c.modifiedAt??c.ankiIdentity?.mod??Math.floor(now/1000);if(prior)modifiedAt=content(prior)===content(c)?previousMod:Math.max(Math.floor(now/1000),previousMod+1,modifiedAt);const ankiState=prepared.ignoreStudyHistory&&prior?.ankiState||mergeAnkiStates(prior?.ankiState,c.ankiState);const cut=c.cut??(prior?.cut&&(c.frontTokens?tokensHtml(c.frontTokens):c.front).includes(`"${prior.cut.result}"`)?prior.cut:null);return stampTranscription(prior,{...c,...(cut?{cut}:{}),...(ankiState?{ankiState}:{}),id,modifiedAt},prepared.transcriptionEditTime??now);});
+    const syncBytes=c=>new TextEncoder().encode(JSON.stringify({readerTranscription:c.readerTranscription,transcriptionEditedAt:c.transcriptionEditedAt,cut:c.cut})).length;
     const byteSize=prepared.byteSize+cards.reduce((n,c,i)=>n+(syncBytes(c)>syncBytes(prepared.cards[i])?syncBytes(c)-syncBytes(prepared.cards[i])+2:0),0);
     if(byteSize>MAX_DECK_BYTES)throw Error('Deck exceeds storage budget.');
     const newIds=new Set(cards.map(c=>c.id));
@@ -223,7 +224,7 @@ async function fetchCachedMedia(deck,name){assertBundleActive(deck.id);
   const key=JSON.stringify([deck.id,deck.revision,name]);if(inFlightMedia.has(key))return inFlightMedia.get(key);
   const task=mediaSlot(async()=>{
     const cached=await transaction(['media'],'readonly',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');return req(ms.get([deck.id,name]));});if(cached?.blob)return cached.blob;
-    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=119');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
+    const {downloadHostedMedia}=await import('./anki-study-bundles.js?v=121');const v=await downloadHostedMedia(deck.bundle,name);assertBundleActive(deck.id);
     // The small cache accounting record lives in the existing media store.
     // Do not rewrite the entire multi-megabyte deck for each downloaded asset.
     return transaction(['media'],'readwrite',async tx=>{const ms=store(tx,'media'),meta=await req(ms.get([deck.id,CACHE_META]));if(meta?.revision!==deck.revision)throw Error('Deck changed. Refresh the session.');const existing=await req(ms.get([deck.id,name]));if(existing?.blob)return existing.blob;const total=meta.bytes+v.blob.size,decoded=meta.decoded+v.decoded;if(meta.definitionBytes+total>MAX_DECK_BYTES||decoded>2*1024*1024*1024)throw Error('Bundled media exceeds storage budget.');ms.put({deckId:deck.id,filename:name,blob:v.blob,decoded:v.decoded,...(v.sha256?{sha256:v.sha256}:{})});ms.put({...meta,bytes:total,decoded,count:meta.count+1});return v.blob;});
@@ -312,9 +313,9 @@ export function rebuildNoteCards(cards,guid,fields,now=Date.now()){
  const wanted=ords.map(ord=>{
   const prior=byOrd.get(ord),like=prior||mine[0],[front,back]=renderIdentitySides(recipe,ord,fields).map(html=>validTokens(parseGeneratedCardHtml(html)));
   if(!contentful(front)||!contentful(back))throw Error('Both the question and the answer need content.');
-  const {tpEditor,readerTranscription,transcriptionEditedAt,...rest}=like,type=prior?like.type:`anki-ordinal-${ord}`;
+  const {tpEditor,readerTranscription,transcriptionEditedAt,cut,...rest}=like,type=prior?like.type:`anki-ordinal-${ord}`;
   const same=prior&&tokensHtml(front)===tokensHtml(validTokens(prior.frontTokens||parseGeneratedCardHtml(prior.front)))&&tokensHtml(back)===tokensHtml(validTokens(prior.backTokens||parseGeneratedCardHtml(prior.back)));
-  const row={...rest,...(same&&tpEditor!==undefined?{tpEditor}:{}),...(prior&&readerTranscription!==undefined?{readerTranscription,transcriptionEditedAt}:{}),type,logicalId:prior?like.logicalId:JSON.stringify([like.siblingId,type]),label:prior?like.label:recipeTemplate(recipe,ord).name,frontTokens:front,backTokens:back,modifiedAt:mod,ankiIdentity:identityWithFields(like.ankiIdentity,fields,{ord,mod})};
+  const row={...rest,...(same&&tpEditor!==undefined?{tpEditor}:{}),...(prior&&cut?{cut}:{}),...(prior&&readerTranscription!==undefined?{readerTranscription,transcriptionEditedAt}:{}),type,logicalId:prior?like.logicalId:JSON.stringify([like.siblingId,type]),label:prior?like.label:recipeTemplate(recipe,ord).name,frontTokens:front,backTokens:back,modifiedAt:mod,ankiIdentity:identityWithFields(like.ankiIdentity,fields,{ord,mod})};
   if(!prior){delete row.id;delete row.ankiState;delete row.sourceCardId;if(row.packageTemplateName)row.packageTemplateName=recipeTemplate(recipe,ord).name;}
   return row;
  });

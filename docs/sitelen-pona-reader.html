@@ -1231,7 +1231,7 @@ addEventListener('reader-text',()=>{if(drawn){clearTimeout(timer);timer=setTimeo
 // so the two tools can never disagree about it. Nothing here runs until a deck is opened.
 // Each card image is opened through the same load() as a single image, so its reading and corrections are
 // kept per image exactly as they are now.
-const BV=119,$=id=>document.getElementById(id);
+const BV=121,$=id=>document.getElementById(id);
 const isPlaceholder=t=>typeof t==='string'&&['Transcription pending','Transcription pending.'].includes(t.trim());
 const SOURCE_TAG=/(^|\s)sp_source_image(\s|$)/,KEEPID='deck';
 const NEEDS_BUILDER='Open it in the Anki deck builder, export it from there, and try again.';
@@ -1248,7 +1248,7 @@ let linkedApi=null,linkedSession=null,linkedUnsub=null,linkedQueued=false,linked
 const LINKACTIVE='linked-active';
 // Corrections are written to the Anki deck one after another, as soon as each is made.
 let liveQueue=new Set(),liveRunning=false,liveChain=Promise.resolve(),liveError=null,linkedReread=false;
-async function linkedModules(){linkedApi??=await import('./js/anki-reader-bridge.js?v=119');linkedSession??=await import('./js/anki-reader-session.js?v=119');}
+async function linkedModules(){linkedApi??=await import('./js/anki-reader-bridge.js?v=121');linkedSession??=await import('./js/anki-reader-session.js?v=121');}
 const isZip=f=>/\.zip$/i.test(f.name||'')||/zip/.test(f.type||'');
 const dec=b=>new TextDecoder().decode(b);
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);

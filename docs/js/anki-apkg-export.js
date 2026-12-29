@@ -1,9 +1,9 @@
 /* Turns a stored deck into an .apkg. Used by the library screen and the tests. */
-import {storedProvenance} from './anki-provenance.js?v=119';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=119';
-import {convertedCardId,renderIdentitySides,needsFieldEditor} from './anki-identity.js?v=119';
-import {parseGeneratedCardHtml,buildAnkiPackage,exportIssues} from './anki-package-exporter.js?v=119';
-import {validateExportedApkg} from './anki-interchange.js?v=119';
+import {storedProvenance} from './anki-provenance.js?v=121';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=121';
+import {convertedCardId,renderIdentitySides,needsFieldEditor} from './anki-identity.js?v=121';
+import {parseGeneratedCardHtml,buildAnkiPackage,exportIssues} from './anki-package-exporter.js?v=121';
+import {validateExportedApkg} from './anki-interchange.js?v=121';
 
 const side=(c,s)=>tokensHtml(validTokens(c[s+'Tokens']||parseGeneratedCardHtml(c[s])));
 const compact=html=>html.replace(/\s+/g,'');

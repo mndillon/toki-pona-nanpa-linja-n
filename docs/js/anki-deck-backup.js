@@ -1,18 +1,19 @@
+import {validateCut} from './anki-cut-data.js?v=121';
 import {validateCardPreferences} from './anki-card-preferences.js?v=114';
-import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=119';
-import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=119';
-import {validAnkiState,withoutHistory} from './anki-history.js?v=119';
-import {validNoteStyles} from './anki-card-css.js?v=119';
-import {validateProvenance,storedProvenance} from './anki-provenance.js?v=119';
+import {encodePersonalBackup,decodePersonalBackup} from './anki-personal-notes-data.js?v=121';
+import {validateAnkiIdentity,assertIdentityPairs} from './anki-identity.js?v=121';
+import {validAnkiState,withoutHistory} from './anki-history.js?v=121';
+import {validNoteStyles} from './anki-card-css.js?v=121';
+import {validateProvenance,storedProvenance} from './anki-provenance.js?v=121';
 /* Versioned, data-only editable deck backup. No imported HTML/CSS/JS execution.
  * ZIP reader, token rules, and binary media checks are shared with interchange.
  * Source project and media-generation settings are validated by the builder
  * before storage. No partial deck is committed on a failed restore. */
 import {inspectZip,ZIP_LIMIT,TOTAL_LIMIT} from './anki-interchange-zip.js';
 import {createZipBlob} from './simple-zip.js';
-import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName,identityMedia} from './anki-study-data.js?v=119';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=119';
-import {validateMedia} from './anki-interchange-media.js?v=119';
+import {validTokens,tokenMedia,tokensHtml,tokenText,contentful,portableName,identityMedia} from './anki-study-data.js?v=121';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=121';
+import {validateMedia} from './anki-interchange-media.js?v=121';
 import {MODEL,reviewCard} from './anki-study-fsrs.js?v=5';
 const MiB=1024*1024, MAX_CARDS=22000, MAX_ENTRIES=12000, MAX_HISTORY=250000;
 const UTF8=new TextDecoder('utf-8',{fatal:true}),enc=new TextEncoder();
@@ -22,12 +23,13 @@ const str=(v,max,label,empty=true)=>{ck(typeof v==='string'&&v.length<=max&&(emp
 const id=v=>{ck(typeof v==='string'&&/^[a-f0-9]{64}$/.test(v),'invalid card ID');return v;};
 const integer=(v,min,max,label)=>{ck(Number.isSafeInteger(v)&&v>=min&&v<=max,'invalid '+label);return v;};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const cardKeys=['id','logicalId','siblingId','moduleId','type','label','front','back','frontTokens','backTokens','tags','sourceDeck','sourceNoteId','sourceCardId','packageDeck','packageTemplate','packageTemplateName','tpEditor','provenance','ankiIdentity','ankiState','modifiedAt','legacyAnkiIdentity','readerTranscription','transcriptionEditedAt'];
+const cardKeys=['id','logicalId','siblingId','moduleId','type','label','front','back','frontTokens','backTokens','tags','sourceDeck','sourceNoteId','sourceCardId','packageDeck','packageTemplate','packageTemplateName','tpEditor','provenance','ankiIdentity','ankiState','modifiedAt','legacyAnkiIdentity','readerTranscription','transcriptionEditedAt','cut'];
 function validatedCard(c,validateEditor){
  obj(c,cardKeys,'card');const result={id:id(c.id),logicalId:str(c.logicalId,4096,'logical ID',false),siblingId:str(c.siblingId,4096,'sibling ID',false),type:str(c.type,256,'card type',false),label:str(c.label,256,'card label',false)};
  for(const [key,max] of [['moduleId',240],['tags',8192],['sourceDeck',240],['sourceNoteId',240],['sourceCardId',240],['packageDeck',240],['packageTemplate',256],['packageTemplateName',100]])if(Object.hasOwn(c,key))result[key]=str(c[key],max,key);
  if(Object.hasOwn(c,'legacyAnkiIdentity')){ck(c.legacyAnkiIdentity===true,'invalid legacy identity marker');result.legacyAnkiIdentity=true;}
  if(Object.hasOwn(c,'modifiedAt'))result.modifiedAt=integer(c.modifiedAt,0,Number.MAX_SAFE_INTEGER,'card modification timestamp');
+ if(Object.hasOwn(c,'cut'))result.cut=validateCut(c.cut);
  if(Object.hasOwn(c,'transcriptionEditedAt'))result.transcriptionEditedAt=integer(c.transcriptionEditedAt,0,Number.MAX_SAFE_INTEGER,'transcription edit timestamp');
  if(Object.hasOwn(c,'ankiIdentity'))result.ankiIdentity=validateAnkiIdentity(c.ankiIdentity);
  if(Object.hasOwn(c,'ankiState'))result.ankiState=validAnkiState(c.ankiState);

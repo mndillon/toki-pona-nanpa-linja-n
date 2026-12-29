@@ -40,6 +40,15 @@
       "mediaBase": "sitelen-pona-image-reader-example/media/",
       "name": "Sitelen Pona OCR Reader Example",
       "cardCount": 6
+    },
+    {
+      "id": "kili-sewi-cartoon-strip-for-ocr",
+      "version": 17,
+      "format": "tsv",
+      "file": "kili-sewi-cartoon-strip-for-OCR/cards.tsv",
+      "mediaBase": "kili-sewi-cartoon-strip-for-OCR/media/",
+      "name": "Cartoon Strip for OCR, Make an editable copy",
+      "cardCount": 3
     }
   ]
 }

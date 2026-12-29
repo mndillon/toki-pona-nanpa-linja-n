@@ -1,19 +1,19 @@
-import {approvedAnkiAssets,ANKI_FONT_FILENAME} from './anki-approved-font.js?v=119';
-import {entities} from './anki-interchange-html.js?v=119';
-import {validateMedia} from './anki-interchange-media.js?v=119';
+import {approvedAnkiAssets,ANKI_FONT_FILENAME} from './anki-approved-font.js?v=121';
+import {entities} from './anki-interchange-html.js?v=121';
+import {validateMedia} from './anki-interchange-media.js?v=121';
 import {readMarkdownHtml,MARKDOWN_CSS} from './anki-card-markdown.js?v=97';
 import {hasSitelen,SITELEN_RANGE} from './anki-card-font.js?v=97';
-import {normalizeUrlToken,urlHtml,legacyUrlHtml,externalHostAllowed} from './anki-external-media.js?v=119';
-import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,noteOrdinals} from './anki-identity.js?v=119';
-import {INLINE_TAGS,identityMedia} from './anki-study-data.js?v=119';
-import {withoutMath,mathRefusal} from './anki-math.js?v=119';
-import {validNoteStyles,withFontFallback} from './anki-card-css.js?v=119';
-import {inertFieldHtml} from './anki-field-html.js?v=119';
-import {validAnkiState,cardSchedule,firstDay,zoneAt,lastAnkiEvent} from './anki-history.js?v=119';
-import {extractTextMedia} from './anki-interchange-html.js?v=119';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=119';
-import {readOcclusionHtml} from './anki-note-types.js?v=119';
-import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=119';
+import {normalizeUrlToken,urlHtml,legacyUrlHtml,externalHostAllowed} from './anki-external-media.js?v=121';
+import {validateAnkiIdentity,modelFromRecipe,renderIdentitySides,recipeTemplate,noteOrdinals} from './anki-identity.js?v=121';
+import {INLINE_TAGS,identityMedia} from './anki-study-data.js?v=121';
+import {withoutMath,mathRefusal} from './anki-math.js?v=121';
+import {validNoteStyles,withFontFallback} from './anki-card-css.js?v=121';
+import {inertFieldHtml} from './anki-field-html.js?v=121';
+import {validAnkiState,cardSchedule,firstDay,zoneAt,lastAnkiEvent} from './anki-history.js?v=121';
+import {extractTextMedia} from './anki-interchange-html.js?v=121';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=121';
+import {readOcclusionHtml} from './anki-note-types.js?v=121';
+import {PROVENANCE_COLUMNS,exportProvenance,exportTags,apkgMetadataValues} from './anki-provenance.js?v=121';
 /* Standalone browser-local Anki legacy-compatible deck package writer.
  * SQLite is supplied by the locally hosted, MIT-licensed sql.js distribution.
  * The export contains data and media only, not the SQL runtime.

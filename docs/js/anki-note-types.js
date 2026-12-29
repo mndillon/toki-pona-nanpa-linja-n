@@ -3,7 +3,7 @@
  * Everything here is data handling: no DOM, no network, no dynamic code. A
  * deck's own scripts, styles and image-occlusion templates are never stored or
  * emitted; image occlusion is exported with the fixed template defined below. */
-import {entities} from './anki-interchange-html.js?v=119';
+import {entities} from './anki-interchange-html.js?v=121';
 
 const fail=message=>{throw Error('Anki note: '+message);};
 const plainName=s=>typeof s==='string'&&/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}\.(?:png|jpe?g|webp|gif)$/i.test(s)&&!s.includes('..');
