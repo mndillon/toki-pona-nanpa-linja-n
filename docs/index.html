@@ -1381,6 +1381,42 @@
         display: none !important;
       }
     }
+
+    .pageHeadingRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+    .pageHomeLink {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -4px;
+  color: #111;
+  opacity: 0.58;
+  text-decoration: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  transition:
+    opacity 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pageHomeLink:hover {
+  opacity: 0.9;
+  background: rgba(17, 17, 17, 0.06);
+}
+
+.pageHomeLink:focus-visible {
+  opacity: 1;
+  outline: 2px solid rgba(17, 17, 17, 0.65);
+  outline-offset: 2px;
+}
   </style>
 </head>
 <body>
@@ -1392,12 +1428,37 @@
 
   <!-- Main landmark for assistive tech -->
   <main class="card" id="main" role="main" aria-labelledby="pageTitle">
+ <div class="pageHeadingRow">
+    <a
+  class="pageHomeLink"
+  href="./feedback.html?app=general"
+  target="_blank"
+  rel="noopener"
+  aria-label="Send feedback"
+  title="Send feedback"
+>
+  <svg
+    class="pageHomeIcon"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path
+      d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2.5-4A8.5 8.5 0 1 1 21 11.5Z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</a>
 
     <h1 style="margin:0 0 6px;font-size:18px;">
       Toki Pona nanpa-linja-n decimal number system
       <span class="tpLine">ilo pi pana nanpa</span>
     </h1>
-
+  </div>
      <div class="help">&nbsp;</div>
       <img class="portrait" style="display:block; margin-left:0; margin-right:auto;" src="./images/nanpa-linja-n-digits-v2.png?v=3" />
       <div class="help">&nbsp;</div>

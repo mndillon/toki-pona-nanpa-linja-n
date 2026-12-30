@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Feedback — nanpa-linja-n</title>
+  <link rel="icon" href="/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/favicon-180x180.png">
+  <style>
+    :root {
+      --pad: 14px;
+      --gap: 12px;
+      --border: #d0d7de;
+      --bg: #F3DFC0;
+      --muted: #3f4750;
+      --rule: rgba(63, 71, 80, 0.14);
+    }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 24px;
+      background: var(--bg);
+    }
+    .card {
+      box-sizing: border-box;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      max-width: 640px;
+    }
+    h1 { margin: 0 0 6px; font-size: 18px; }
+    .tpLine { display: block; margin-top: 2px; font-size: 10pt; color: var(--muted); line-height: 1.25; }
+    .help, .feedback-privacy { font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .help { margin: 6px 0 18px; }
+    .form-group { margin: 0 0 16px; }
+    label, legend { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    label[for], legend { font-weight: 600; }
+    select, textarea, input[type="email"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    textarea::placeholder, input::placeholder { color: var(--muted); opacity: 1; }
+    fieldset.form-group { min-width: 0; border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px 10px; }
+    fieldset label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 0; font-size: 14px; cursor: pointer; }
+    fieldset input { flex: 0 0 auto; margin: 0; }
+    .form-actions { display: flex; gap: var(--gap); flex-wrap: wrap; margin-top: 16px; }
+    button, .homeLink {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: inherit;
+    }
+    button:hover, .homeLink:hover { background: rgba(255,255,255,.18); }
+    button:disabled { cursor: progress; opacity: .65; }
+    :focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+    .pageHeader { display: flex; align-items: flex-start; gap: 12px; }
+    .homeLink { display: inline-flex; align-items: center; justify-content: center; padding: 8px; flex-shrink: 0; }
+    .homeLink svg { width: 20px; height: 20px; }
+    .feedback-privacy { margin: 0; }
+    #feedback-status:not(:empty) { margin-top: 14px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+    #feedback-status[data-error="true"] { color: #5a1f1f; }
+    #feedback-form[hidden], #feedback-confirmation[hidden] { display: none; }
+    .confirmation { text-align: center; padding: 18px 4px 4px; }
+    .confirmationIcon { width: 48px; height: 48px; color: #27623c; margin-bottom: 12px; }
+    .confirmation h2 { font-size: 20px; margin: 0 0 8px; }
+    .confirmation p { line-height: 1.5; margin: 10px 0; }
+    .confirmation .form-actions { justify-content: center; }
+    .confirmation .form-actions button { min-width: 120px; }
+    .homeLink, button { min-height: 44px; box-sizing: border-box; }
+    .homeLink { min-width: 44px; }
+    fieldset label { min-height: 44px; box-sizing: border-box; }
+    .skipLink { position: absolute; left: -9999px; top: 0; background: #fff; border: 2px solid #111; padding: 8px 10px; border-radius: 8px; color: #111; text-decoration: none; }
+    .skipLink:focus { left: 24px; top: 24px; z-index: 9999; }
+    @media (max-width: 620px) {
+      body { margin: 12px; }
+      .card { padding: 14px; }
+      .form-actions button { flex: 1 1 auto; }
+      select, textarea, input[type="email"] { font-size: 16px; }
+      .confirmation .form-actions button { flex: 1 1 100%; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skipLink">Skip to content<span class="tpLine" lang="tok">o tawa lipu ni</span></a>
+  <main class="card" id="main" aria-labelledby="pageTitle">
+    <header class="pageHeader">
+      <a class="homeLink" href="./index.html" title="Home" aria-label="Home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/></svg>
+      </a>
+      <h1 id="pageTitle">Send feedback<span class="tpLine" lang="tok">o pana e toki sina</span></h1>
+    </header>
+    <p class="help">Help improve nanpa-linja-n and its applications.</p>
+
+    <form id="feedback-form" action="https://api.web3forms.com/submit" method="POST">
+      <input type="hidden" name="access_key" value="2c973cfa-4184-4bee-a869-bd2d6d6251b9">
+      <div class="form-group">
+        <label for="application">Application</label>
+        
+        <select id="application" name="application" required>
+
+    <option value="general" selected>General website</option>
+    <option value="nanpa-linja-n">nanpa-linja-n Number System</option>
+
+    <optgroup label="Applications and Tools">
+        <option value="font-maker">Sitelen Pona Font Maker</option>
+        <option value="text-to-sitelen">Text to Sitelen Pona Converter</option>
+        <option value="reader">Sitelen Pona OCR Reader</option>
+        <option value="renderer">Decimal Number Renderer</option>
+        <option value="anki">Anki Study &amp; Deck Builder</option>
+        <option value="tokiponizer">English Proper Names Tokiponizer</option>
+        <option value="cartouche-db">Proper Name Rendering Preferences</option>
+        <option value="video-caption-overlay">Video Caption Overlay Editor</option>
+        <option value="scrapbook">Scrapbook Editor</option>
+        <option value="layout-editor">Layout Editor</option>
+        <option value="calculator">nanpa-linja-n Cartouche Calculator</option>
+        <option value="colour">nanpa-linja-n Colour Picker</option>
+        <option value="calendar">nanpa-linja-n Calendar</option>
+    </optgroup>
+
+    <optgroup label="Learning and Practice">
+        <option value="render-to-audio">Number-to-Proper-Name Learning</option>
+        <option value="cartouche-practice">Abbreviated Cartouche Reading Practice</option>
+        <option value="listening-practice">Listening and Pronunciation Practice</option>
+        <option value="anki-nanpa-linja-n-deck">Anki nanpa-linja-n Deck</option>
+        <option value="anki-toki-pona-vocabulary-deck">Anki Toki Pona Vocabulary Deck</option>
+    </optgroup>
+
+    <optgroup label="Games">
+        <option value="glyph-collection">Collect All 120 pu Glyphs</option>
+        <option value="crossword">Country Name Cartouche Crossword</option>
+        <option value="solitaire">Solitaire</option>
+        <option value="memory">Memory Cards</option>
+        <option value="arithmetic-duel">Arithmetic Duel</option>
+        <option value="cartouche-spelling">Cartouche Spelling Game</option>
+        <option value="15-puzzle">15 Puzzle</option>
+        <option value="2048">2048</option>
+        <option value="guess-number">Guess the Number</option>
+        <option value="maze">Maze Game</option>
+    </optgroup>
+
+    <optgroup label="Sitelen Pona Proposals">
+        <option value="fractional-scaling">Fractional Glyph Scaling</option>
+        <option value="mixed-literal">Mixed Literal Cartouches</option>
+    </optgroup>
+
+    <option value="other">Other</option>
+
+</select>
+
+      </div>
+      <fieldset class="form-group">
+        <legend>Feedback type</legend>
+        <label><input type="radio" name="feedback_type" value="bug" required>Report a problem</label>
+        <label><input type="radio" name="feedback_type" value="suggestion">Suggest an improvement</label>
+        <label><input type="radio" name="feedback_type" value="positive">Something I find useful</label>
+        <label><input type="radio" name="feedback_type" value="general" checked>General feedback</label>
+      </fieldset>
+      <div class="form-group">
+        <label for="message">Your feedback</label>
+        <textarea id="message" name="message" rows="6" placeholder="What would you like me to know?" maxlength="10000" required></textarea>
+      </div>
+      <div class="form-group">
+        <label for="email">Email address (optional)</label>
+        <input type="email" id="email" name="email" placeholder="Only if you would like a reply" autocomplete="email">
+      </div>
+      <input type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off">
+      <p class="feedback-privacy">Feedback is private and is not published on the website. No account is required. Submissions are processed by Web3Forms.</p>
+      <div class="form-actions">
+        <button type="submit" id="send-feedback">Send feedback</button>
+        <button type="button" id="cancel-feedback">Cancel</button>
+      </div>
+      <div id="feedback-status" role="status" aria-live="polite"></div>
+    </form>
+    <section id="feedback-confirmation" class="confirmation" aria-labelledby="confirmation-title" hidden>
+      <svg class="confirmationIcon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="m14 24 7 7 13-14"/></svg>
+      <h2 id="confirmation-title" tabindex="-1">Thank you for your feedback<span class="tpLine" lang="tok">sina pona tan toki sina</span></h2>
+      <p>Your feedback has been sent successfully.</p>
+      <p class="help">Thank you for helping improve nanpa-linja-n and its applications.</p>
+      <div class="form-actions">
+        <button type="button" id="close-feedback">Close</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const form = document.getElementById('feedback-form');
+      const select = document.getElementById('application');
+      const send = document.getElementById('send-feedback');
+      const cancel = document.getElementById('cancel-feedback');
+      const status = document.getElementById('feedback-status');
+      const confirmation = document.getElementById('feedback-confirmation');
+      const confirmationTitle = document.getElementById('confirmation-title');
+      const close = document.getElementById('close-feedback');
+      const app = new URLSearchParams(location.search).get('app');
+      if (Array.from(select.options).some(option => option.value === app)) {
+        select.value = app;
+      }
+      function closeFeedback() {
+        window.close();
+        // If a manually opened tab cannot be closed, return to the homepage.
+        window.setTimeout(() => { if (!window.closed) location.replace('./index.html'); }, 150);
+      }
+      cancel.addEventListener('click', closeFeedback);
+      close.addEventListener('click', closeFeedback);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (send.disabled || form.hidden) return;
+        const message = form.elements.message;
+        if (!message.value.trim()) {
+          message.setCustomValidity('Please enter your feedback.');
+          message.reportValidity();
+          return;
+        }
+        const data = new FormData(form);
+        const selectedApp = select.value;
+        send.disabled = true;
+        send.textContent = 'Sending…';
+        status.dataset.error = 'false';
+        status.textContent = 'Sending feedback…';
+        try {
+          const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json' },
+            body: data
+          });
+          const result = await response.json();
+          if (!response.ok || result.success !== true) throw new Error('Submission failed');
+          form.reset();
+          select.value = selectedApp;
+          status.textContent = '';
+          form.hidden = true;
+          confirmation.hidden = false;
+          confirmationTitle.focus();
+          // Analytics must not affect the confirmed submission or its UI.
+          try {
+            if (typeof trackUsage === 'function') {
+              trackUsage(`feedback-submitted-${selectedApp}`);
+            }
+          } catch (analyticsError) {
+            console.warn('Feedback analytics unavailable.', analyticsError);
+          }
+        } catch (error) {
+          status.dataset.error = 'true';
+          status.textContent = 'Unable to confirm submission. Please check your internet connection and try again. Your feedback has been retained.';
+        } finally {
+          send.disabled = false;
+          send.textContent = 'Send feedback';
+        }
+      });
+      form.elements.message.addEventListener('input', () => {
+        form.elements.message.setCustomValidity('');
+        status.textContent = '';
+        status.dataset.error = 'false';
+      });
+    })();
+  </script>
+
+
+<script>
+  const productionHosts = new Set([
+    'nanpa-linja-n.com',
+    'www.nanpa-linja-n.com'
+  ]);
+
+  if (!productionHosts.has(window.location.hostname)) {
+      window.goatcounter = { no_onload: true };
+  }
+ 
+
+  const pendingDownloadEvents = [];
+  let pendingDownloadEventsTimer = null;
+  let pendingDownloadEventsDeadline = 0;
+
+  function sendDownloadEvent(eventName) {
+    window.goatcounter.count({
+      path: eventName,
+      title: eventName,
+      event: true,
+      no_session: true
+    });
+  }
+
+  function flushPendingDownloadEvents() {
+    if (
+      !window.goatcounter ||
+      typeof window.goatcounter.count !== 'function'
+    ) {
+      if (Date.now() >= pendingDownloadEventsDeadline) {
+        pendingDownloadEvents.length = 0;
+        clearInterval(pendingDownloadEventsTimer);
+        pendingDownloadEventsTimer = null;
+      }
+      return;
+    }
+
+    while (pendingDownloadEvents.length) {
+      sendDownloadEvent(pendingDownloadEvents.shift());
+    }
+
+    if (pendingDownloadEventsTimer !== null) {
+      clearInterval(pendingDownloadEventsTimer);
+      pendingDownloadEventsTimer = null;
+    }
+  }
+
+  function trackUsage(eventName) {
+    if (!productionHosts.has(window.location.hostname)) {
+      return;
+    }
+
+    if (
+      window.goatcounter &&
+      typeof window.goatcounter.count === 'function'
+    ) {
+      sendDownloadEvent(eventName);
+      return;
+    }
+
+    pendingDownloadEvents.push(eventName);
+
+    if (pendingDownloadEventsTimer === null) {
+      pendingDownloadEventsDeadline = Date.now() + 10000;
+      pendingDownloadEventsTimer = setInterval(flushPendingDownloadEvents, 100);
+    }
+  }
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest(
+      'a[data-download-track-type][data-download-track-name]'
+    );
+
+    if (!link) return;
+
+    const type = link.dataset.downloadTrackType;
+    const name = link.dataset.downloadTrackName;
+    trackUsage(`download-file-${type}-${name}`);
+  });
+</script>
+
+<script data-goatcounter="https://nanpalinjan.goatcounter.com/count" async src="./js/goatcounter-count.js">
+</script>
+</body>
+</html>

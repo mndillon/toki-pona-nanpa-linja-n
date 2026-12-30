@@ -72,7 +72,37 @@ body.deck .cols>section{height:calc(100vh - 20px);max-height:none}
 /* Ignored deck images are preview-only; the standalone image workspace is unchanged. */
 body.deck-ignored #rl,body.deck-ignored #rr,body.deck-ignored #cr,body.deck-ignored #cok,body.deck-ignored #cno,body.deck-ignored #un,body.deck-ignored #re,body.deck-ignored #okall,body.deck-ignored #gol,body.deck-ignored #dknw,body.deck-ignored #nx,body.deck-ignored #ed,body.deck-ignored #spb{display:none!important}
 </style></head><body><main>
-<div class="pageHeadingRow"><a class="pageHomeLink" href="./index.html" aria-label="Home" title="Home"><svg class="pageHomeIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 10.5 12 3.75l8.5 6.75M5.75 9.25V20h12.5V9.25M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1>sitelen pona page reader</h1></div><div class="sub">ilo li lukin e lipu pi sitelen pona, li pana e sitelen Lasina</div>
+<div class="pageHeadingRow"><a class="pageHomeLink" href="./index.html" aria-label="Home" title="Home"><svg class="pageHomeIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 10.5 12 3.75l8.5 6.75M5.75 9.25V20h12.5V9.25M9.5 20v-6h5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  
+  
+<a
+  class="pageHomeLink"
+  href="./feedback.html?app=reader"
+  target="_blank"
+  rel="noopener"
+  aria-label="Send feedback"
+  title="Send feedback"
+>
+  <svg
+    class="pageHomeIcon"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path
+      d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2.5-4A8.5 8.5 0 1 1 21 11.5Z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</a>
+
+  
+  
+  <h1>sitelen pona page reader</h1></div><div class="sub">ilo li lukin e lipu pi sitelen pona, li pana e sitelen Lasina</div>
 <p>Give it a photo, scan or screenshot of sitelen pona. It writes out the glyphs in Latin letters and highlights the ones it isn’t sure of, so you can settle those yourself.</p>
 <div id="drop"><label class="btn pri" for="file">Choose an image or deck</label> <button id="demo">Try the example</button><p>or drop an image or deck here, or paste an image (PNG, JPEG or SVG)</p><p class="note">The image stays on your device.</p><p class="note">To read several images together, make a deck in the <a href="./anki-deck-builder.html">Anki deck builder</a> and open it here.</p><div id="linkedEmpty" hidden><p id="linkedEmptyText" class="note"></p><button id="linkedEmptyOpen">Open Anki Deck</button> <button id="linkedEmptyRefresh">Refresh deck</button> <button id="linkedEmptyClose">Close deck</button></div><button id="linkedResumePrevious" hidden>Resume previous Reader work</button><p id="dkerr0" class="note" role="alert" hidden></p><input id="file" type="file" accept="image/*,.svg,image/svg+xml,.zip,application/zip" style="position:absolute;opacity:0;width:1px;height:1px"></div>
 <div id="work" hidden>
