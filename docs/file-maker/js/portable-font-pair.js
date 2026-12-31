@@ -3,7 +3,7 @@
  * Digests detect alteration/corruption; they are NOT a publisher signature.
  * Import is strictly local and never imports an editable Font Maker project.
  */
-import {makeZip,readZipStore} from './zip.js';
+import {makeZipCompressed,readZip} from './zip.js?v=0.3.65-dev.1';
 
 export const FONT_PAIR_PACKAGE_TYPE='sitelen-pona-font-maker-font-pair';
 export const FONT_PAIR_PACKAGE_VERSION=1;
@@ -29,6 +29,11 @@ function ttf(bytes,what){
     throw new Error(`Invalid font package: ${what} is not a valid-sized TrueType font file.`);
   }
 }
+function assertWoff2(bytes,what){
+ if(!(bytes instanceof Uint8Array)||bytes.length<48||bytes.length>MAX_FONT_BYTES)throw Error(`Invalid WOFF2: ${what}.`);
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ if(d.getUint32(0)!==0x774f4632||d.getUint32(4)!==0x00010000||d.getUint32(8)!==bytes.length)throw Error(`Invalid WOFF2: ${what}.`);
+}
 async function digestHex(bytes){
   if(!globalThis.crypto?.subtle?.digest)throw new Error('SHA-256 verification requires a secure browser context (HTTPS or localhost).');
   const hash=await globalThis.crypto.subtle.digest('SHA-256',bytes);
@@ -42,7 +47,7 @@ function fileEntry(path,data){
 }
 
 /** Add the manifest to all files already included by ordinary font export. */
-export async function createPortableFontPairZip({project,normal,literal,filename,otherFiles=[]}){
+export async function createPortableFontPairZip({project,normal,literal,filename,otherFiles=[],profiles=null,onProgress}){
   if(!project||typeof project!=='object')throw new Error('A saved project is required for portable font export.');
   const id=requireText(project.id,'source project ID');
   const name=requireText(project.name||'Font Maker font','source project name');
@@ -50,8 +55,32 @@ export async function createPortableFontPairZip({project,normal,literal,filename
   const family=requireText(identity.family||name,'font family');
   const postScriptName=requireText(filename||identity.postScriptName||'FontMaker','font name',200);
   ttf(normal,'Ligatures');ttf(literal,'Literal');
-  const ligaturesPath=`${postScriptName}-Ligatures.ttf`,literalPath=`${postScriptName}-Literal.ttf`;
-  const entries=[fileEntry(ligaturesPath,normal),fileEntry(literalPath,literal),...otherFiles.map(([path,data])=>fileEntry(path,data))];
+  let ligaturesPath=`${postScriptName}-Ligatures.ttf`,literalPath=`${postScriptName}-Literal.ttf`;
+  let profilePaths,selectedProfile;
+  const entries=[];
+  if(profiles){
+    profilePaths={};
+    const keys=Object.keys(profiles);
+    if(!keys.length||keys.some(k=>!['compact','extended'].includes(k)))throw Error('Invalid font export profile selection.');
+    selectedProfile=keys.length===1?keys[0]:undefined;
+    for(const [key,folder] of [['compact','Compact'],['extended','Extended']]){
+      const p=profiles[key];if(!Object.hasOwn(profiles,key))continue;if(!p)throw Error(`Missing ${folder} font profile.`);
+      profilePaths[key]={};
+      for(const [kind,role] of [['normal','Ligatures'],['literal','Literal']]){
+        const stem=`${folder}/${postScriptName}-${folder}-${role}`;
+        ttf(p[kind],`${folder} ${role}`);
+        assertWoff2(p[`${kind}Woff2`],`${folder} ${role}`);
+        const paths={ttf:stem+'.ttf',woff2:stem+'.woff2'};
+        profilePaths[key][role.toLowerCase()]=paths;
+        entries.push(fileEntry(paths.ttf,p[kind]),fileEntry(paths.woff2,p[`${kind}Woff2`]));
+      }
+    }
+    const canonical=selectedProfile||'extended';
+    if(profiles[canonical].normal!==normal||profiles[canonical].literal!==literal)throw Error('The canonical TTF pair must match the selected profile.');
+    ligaturesPath=profilePaths[canonical].ligatures.ttf;literalPath=profilePaths[canonical].literal.ttf;
+  }else entries.push(fileEntry(ligaturesPath,normal),fileEntry(literalPath,literal));
+  if(profiles&&otherFiles.some(([path])=>/\.(?:ttf|woff2|otf|woff)$/i.test(path)))throw Error('Unexpected extra font file in profile package.');
+  entries.push(...otherFiles.map(([path,data])=>fileEntry(path,data)));
   if(entries.length>MAX_PACKAGE_FILES)throw new Error('Too many font package files.');
   const seen=new Set();
   for(const entry of entries){if(seen.has(entry.path))throw new Error(`Duplicate font package file: ${entry.path}.`);seen.add(entry.path);}
@@ -63,6 +92,8 @@ export async function createPortableFontPairZip({project,normal,literal,filename
     createdAt:new Date().toISOString(),
     project:{id,name,family,style:String(identity.style||'Regular').slice(0,100),postScriptName},
     fonts:{ligatures:ligaturesPath,literal:literalPath},
+    ...(profilePaths?{profiles:profilePaths}:{}),
+    ...(selectedProfile?{selectedProfile}:{}),
     // The exported package already carries the original imported licence
     // documents (if any), Fairfax's OFL/notice, and its licence manifest.
     // Paths are cross-checked against the SHA-256-verified file inventory on
@@ -78,17 +109,17 @@ export async function createPortableFontPairZip({project,normal,literal,filename
     },
     renderer:{parserMode:'sitelen-pona-ascii-extended',renderAdapterId:'identity',
       cartoucheTallyMode:'ucsur',cartoucheVulgarFractions:true,literalCartoucheEncoding:'ascii-quoted',
-      mixedCartouches:true,htmlCartoucheReferences:true,htmlQuotedLiterals:true,textRendering:'geometricPrecision'},
+      mixedCartouches:true,htmlCartoucheReferences:selectedProfile!=='compact',htmlQuotedLiterals:selectedProfile!=='compact',textRendering:'geometricPrecision'},
     files,
   };
-  return {manifest,blob:makeZip([...entries.map(({path,bytes})=>[path,bytes]),['manifest.json',JSON.stringify(manifest,null,2)+'\n']])};
+  return {manifest,blob:await makeZipCompressed([...entries.map(({path,bytes})=>[path,bytes]),['manifest.json',JSON.stringify(manifest,null,2)+'\n']],{onProgress})};
 }
 
 /** Parse and fully validate a Font Maker package before returning its fonts. */
 export async function readPortableFontPairZip(file){
   if(!file||typeof file.arrayBuffer!=='function')throw new Error('Choose a Font Maker font-pair ZIP file.');
   if(file.size>96*1024*1024)throw new Error('The font-pair ZIP is larger than 96 MiB.');
-  const entries=readZipStore(new Uint8Array(await file.arrayBuffer()));
+  const entries=await readZip(new Uint8Array(await file.arrayBuffer()));
   const manifestBytes=entries.get('manifest.json');
   if(!manifestBytes||manifestBytes.length>MAX_MANIFEST_BYTES)throw new Error('Invalid font package: manifest.json is missing or too large.');
   let manifest;
@@ -132,6 +163,27 @@ export async function readPortableFontPairZip(file){
   const normal=filesByPath.get(ligaturesPath),literal=filesByPath.get(literalPath);
   if(!normal||!literal)throw new Error('Invalid font package: both compiled fonts must be included.');
   ttf(normal,'Ligatures');ttf(literal,'Literal');
+  if(manifest.selectedProfile!==undefined&&!['compact','extended'].includes(manifest.selectedProfile))throw Error('Invalid font package profile selection.');
+  if(manifest.selectedProfile!==undefined&&manifest.profiles===undefined)throw Error('Missing selected font package profile.');
+  if(manifest.profiles!==undefined){
+    const selected=manifest.selectedProfile;
+    const expected=selected?[selected]:['compact','extended'];
+    const declared=Object.keys(manifest.profiles??{});
+    if(declared.length!==expected.length||expected.some(key=>!Object.hasOwn(manifest.profiles??{},key)))throw Error('Invalid font package profile file inventory.');
+    const used=new Set();
+    for(const key of expected)for(const role of ['ligatures','literal']){
+      const p=manifest.profiles?.[key]?.[role];
+      for(const format of ['ttf','woff2']){
+        const path=p?.[format];
+        if(!safePath(path)||!path.endsWith('.'+format)||used.has(path)||!filesByPath.has(path))throw Error('Invalid font package profile file inventory.');
+        used.add(path);
+        if(format==='ttf')ttf(filesByPath.get(path),`${key} ${role}`);else assertWoff2(filesByPath.get(path),`${key} ${role}`);
+      }
+    }
+    const canonical=selected||'extended';
+    if(manifest.profiles[canonical].ligatures.ttf!==ligaturesPath||manifest.profiles[canonical].literal.ttf!==literalPath)throw Error('Invalid font package: canonical fonts must be the selected TTF pair.');
+    if([...filesByPath.keys()].some(path=>/\.(?:ttf|woff2|otf|woff)$/i.test(path)&&!used.has(path)))throw Error('Invalid font package: unexpected additional font file.');
+  }
   const parser=manifest.renderer;
   if(!parser||parser.parserMode!=='sitelen-pona-ascii-extended'||parser.renderAdapterId!=='identity'||
     parser.cartoucheTallyMode!=='ucsur'||parser.cartoucheVulgarFractions!==true||parser.literalCartoucheEncoding!=='ascii-quoted'){
@@ -141,9 +193,11 @@ export async function readPortableFontPairZip(file){
   // advertise V6 support for an already-compiled legacy pair.
   const capabilities=['mixedCartouches','htmlCartoucheReferences','htmlQuotedLiterals'];
   if(capabilities.some(k=>parser[k]!=null&&typeof parser[k]!=='boolean'))throw new Error('Invalid font package: renderer capabilities must be boolean.');
+  if(manifest.selectedProfile==='compact'&&(parser.htmlCartoucheReferences===true||parser.htmlQuotedLiterals===true))throw Error('Invalid Compact font package: Extended HTML capability declared.');
   const rendererCapabilities=Object.fromEntries(capabilities.map(k=>[k,parser[k]===true]));
   const packageInfo={
     rendererCapabilities,
+    profile:manifest.selectedProfile||(manifest.profiles?'extended':'legacy'),
     manifestVersion:FONT_PAIR_PACKAGE_VERSION,
     licenceFiles:[...filesByPath.keys()].filter(p=>p.startsWith('LICENSES/')||p==='licence-manifest.json'||p==='FONT-INFORMATION.txt'),
     exportedAt:typeof manifest.createdAt==='string'?manifest.createdAt.slice(0,40):'',
@@ -151,4 +205,10 @@ export async function readPortableFontPairZip(file){
   // The map is already CRC32- and SHA-256-verified. Keep it available for
   // trusted local project import, without rereading and rehashing a large ZIP.
   return {project,normal,literal,manifest,packageInfo,verifiedFiles:filesByPath};
+}
+
+/** Site installation must not mistake a new Compact archive for Extended.
+ * Legacy unprofiled pairs remain installable for backward compatibility. */
+export function requireSiteFontProfile(packageInfo){
+  if(packageInfo?.profile==='compact')throw Error('This is a Compact font package. Export or import the Extended package to use these fonts across this site.');
 }

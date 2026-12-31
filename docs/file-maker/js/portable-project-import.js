@@ -3,7 +3,7 @@
  * licensing assertions as proof of legal permission. All payloads have first
  * passed the strict ZIP/CRC32/SHA-256 checks in portable-font-pair.js.
  */
-import {readPortableFontPairZip} from './portable-font-pair.js';
+import {readPortableFontPairZip} from './portable-font-pair.js?v=0.3.65-profile-selection';
 import {safeDocName,MAX_DOC_BYTES} from './licensing.js';
 
 const decoder=new TextDecoder('utf-8',{fatal:true});

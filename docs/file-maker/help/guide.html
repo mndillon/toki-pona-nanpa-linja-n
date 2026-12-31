@@ -27,7 +27,7 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 @media(max-width:680px){.chapter-toc ol{columns:1}}
 @media print{.chapter-toc{break-inside:avoid}}
 </style></head><body><header><strong>nanpa-linja-n Font Maker · Illustrated User Guide</strong><span><a href="#faq">FAQ</a> · <a href="#overview">↑ Guide start</a> · <a href="./FONT_MAKER_USER_GUIDE.md">Markdown source</a></span><div class="help-search" role="search" aria-label="Search user guide"><label for="helpSearch">Search Help</label><input id="helpSearch" type="search" placeholder="e.g. kerning, metrics" autocomplete="off" aria-controls="helpSearchCount"><button id="helpSearchPrev" type="button" title="Previous match" aria-label="Previous search match" disabled>↑</button><button id="helpSearchNext" type="button" title="Next match" aria-label="Next search match" disabled>↓</button><output id="helpSearchCount" role="status" aria-live="polite"> </output></div></header><main><h1>Font Maker — Illustrated User Guide</h1>
-<p>Version 0.3.56 · For the nanpa-linja-n sitelen pona Font Maker · Works offline when included in the deployed site.</p>
+<p>Version 0.3.66 · For the nanpa-linja-n sitelen pona Font Maker · Works offline when included in the deployed site.</p>
 <p>This is the <strong>complete guide to the visible controls</strong>. The screenshots are <strong>schematic illustrations based on the current controls</strong>, not photographs of a particular saved glyph. Purple indicates selected/editable controls; black indicates final glyph ink; pale grey indicates a reference or alignment guide.</p>
 <nav class="chapter-toc" aria-label="Guide chapters">
 <strong>Chapters</strong>
@@ -41,10 +41,10 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 <li><a href="#repair">7. Paths → Inspect &amp; repair outlines (advanced)</a></li>
 <li><a href="#layers">8. Layers palette — independent drawings and live components</a></li>
 <li><a href="#inspect">9. Inspect palette — grid, glyph data and the original outline</a></li>
-<li><a href="#compounds">10. Compounds tab — combining source glyphs</a></li>
-<li><a href="#preview">11. Preview — see the actual compiled font pair</a></li>
+<li><a href="#compounds">10. Compounds — two signs joined by &amp;, - or +</a></li>
+<li><a href="#preview">11. Preview — see and adjust the font</a></li>
 <li><a href="#typography">12. Metrics &amp; kerning — editing font spacing</a></li>
-<li><a href="#export">13. Build &amp; export — names, validation and portable files</a></li>
+<li><a href="#export">13. Build &amp; export — fonts, font sheet and files</a></li>
 <li><a href="#shortcuts">14. Handy gestures and troubleshooting</a></li>
 </ol>
 </nav>
@@ -149,28 +149,28 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 </tr>
 <tr>
   <td><strong>Preview my newly edited font</strong></td>
-  <td>In <strong>Preview</strong>, choose <strong>Build preview fonts</strong>; subsequent text changes reuse the built pair. Geometry changes may require rebuilding.</td>
-  <td><a href="#preview">Preview, test strings and geometry</a></td>
+  <td>Open <strong>Preview</strong> and type. It redraws by itself after every change; there is nothing to build.</td>
+  <td><a href="#preview">Preview</a></td>
 </tr>
 <tr>
-  <td><strong>Adjust cartouche spacing, rails or tallies</strong></td>
-  <td>In <strong>Preview</strong>, use the existing <strong>Rails &amp; spacing</strong>, <strong>Cartouche ends</strong>, <strong>Pi &amp; long-pi</strong>, <strong>Tallies</strong>, or <strong>Alignment</strong> tabs. Their settings apply when the font pair is rebuilt.</td>
-  <td><a href="#preview">Illustrated Preview settings</a></td>
+  <td><strong>Adjust cartouche lines, tallies or stacks</strong></td>
+  <td>In <strong>Preview</strong>, use the tabs <strong>Ends</strong>, <strong>Lines &amp; spacing</strong>, <strong>Heights</strong> and <strong>All - and +</strong>. The exported font uses the same settings.</td>
+  <td><a href="#preview">Preview</a></td>
 </tr>
 <tr>
   <td><strong>Adjust the width or kerning of a glyph</strong></td>
-  <td>Open <strong>Metrics &amp; kerning</strong>. Select a glyph or pair and watch the live diagrams while changing the numbers. Click <strong>Save spacing</strong> or <strong>Save pair</strong>; <strong>Build font proof</strong> verifies the compiled TTF.</td>
+  <td>Open <strong>Metrics &amp; kerning</strong>. Select a glyph or pair and watch the live diagrams while changing the numbers. Click <strong>Save spacing</strong> or <strong>Save pair</strong>.</td>
   <td><a href="#typography">Typography controls</a></td>
 </tr>
 <tr>
   <td><strong>Save work to another computer</strong></td>
-  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export fonts ZIP</strong> is for installed TTFs; <strong>Use on this site</strong> only installs fonts in this browser.</td>
+  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export Compact fonts</strong> or <strong>Export Extended fonts</strong> produces TTF and WOFF2 fonts; <strong>Use on this site</strong> only installs fonts in this browser.</td>
   <td><a href="#overview">Projects and exports</a> · <a href="#export">Portable fonts</a></td>
 </tr>
 <tr>
   <td><strong>Find why export is failing</strong></td>
-  <td>Open <strong>Build &amp; export → Font quality checks</strong>, run <strong>Check project</strong>, follow any glyph links, then rerun the build. Compiler/test failures are not fixed by changing grid settings.</td>
-  <td><a href="#export">Validation and build troubleshooting</a> · <a href="#shortcuts">Troubleshooting</a></td>
+  <td>Read the message in the status line. <strong>Build &amp; export → Font quality checks → Check project</strong> lists problems in drawings, with links to them.</td>
+  <td><a href="#export">Build &amp; export</a> · <a href="#shortcuts">Troubleshooting</a></td>
 </tr>
 </tbody>
 </table>
@@ -181,13 +181,12 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 <p><img src="./images/01-workspace.svg" alt="Font Maker tabs, glyph library, drawing canvas and floating tool palettes" /></p>
 <ul>
 <li><strong>Draw glyph</strong> is where you make and edit individual shapes. The glyph catalogue is on the left, the canvas is central, and optional floating palettes overlay it only while open.</li>
-<li><strong>Compounds</strong> combines glyphs into an override without altering their sources.</li>
 <li><strong>Metrics &amp; kerning</strong> edits advance widths, left side bearings, glyph-pair spacing and optional kerning classes, with immediate schematic diagrams.</li>
-<li><strong>Preview</strong> shapes test strings using the two compiled font faces and changes cartouche/long-<em>pi</em> geometry.</li>
-<li><strong>Build &amp; export</strong> gives the font its identity, validates it and exports the font pair.</li>
+<li><strong>Preview</strong> draws any text from your project at once, and holds the controls for compounds, cartouches, long <em>pi</em>, tallies and characters.</li>
+<li><strong>Build &amp; export</strong> names the font, exports it, puts it on this site and makes the font sheet PDF.</li>
 <li><strong>FAQ</strong> (immediately beside <strong>Inspect</strong>) opens quick solutions. <strong>ⓘ Help</strong> beside it opens this complete guide. The <strong>?</strong> in a floating palette jumps to its relevant illustrated section.</li>
 </ul>
-<p><strong>Basic workflow:</strong> select <strong>jan</strong> or another glyph from the left → choose <strong>Pencil</strong> → draw on white canvas → optionally edit with Select or Curve → open <strong>Preview</strong> and click <strong>Build preview fonts</strong> → use <strong>Build &amp; export → Export fonts ZIP</strong>.</p>
+<p><strong>Basic workflow:</strong> select <strong>jan</strong> or another glyph from the left → choose <strong>Pencil</strong> → draw on white canvas → optionally edit with Select or Curve → open <strong>Preview</strong> and type some text → use <strong>Build &amp; export → Export Compact fonts</strong> or <strong>Export Extended fonts</strong>.</p>
 <h3>Project and file buttons (at the top)</h3>
 <table>
 <thead>
@@ -227,6 +226,11 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
   <td><strong>Import ZIP</strong></td>
   <td>Restore a compatible exported <em>editable</em> project/font ZIP</td>
   <td>The verified ZIP carries its licence manifest.</td>
+</tr>
+<tr>
+  <td><strong>Import sheet</strong></td>
+  <td>Make a font from a filled-in drawing sheet (PDF)</td>
+  <td>The sheet's own licence box is used.</td>
 </tr>
 <tr>
   <td><strong>Save project file</strong></td>
@@ -703,78 +707,156 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 </table>
 <p>The <strong>grey source silhouette</strong>, <strong>grid</strong> and <strong>Metrics baseline</strong> are all separate visual layers, not font ink. Hiding them does not delete a glyph; using Eraser on the grey reference does not remove it.</p>
 <p><a id="compounds"></a></p>
-<h2>10. Compounds tab — combining source glyphs</h2>
-<p><img src="./images/07-compounds.svg" alt="Compound editor selection and transformed component preview" /></p>
-<p>Choose <strong>First glyph</strong>, <strong>Operator</strong> and <strong>Second glyph</strong>. The operators are <code>&amp;</code> (generic/font-defined compound), <code>−</code> (stacking) and <code>+</code> (nesting/scaling). Click <strong>Create / edit override</strong> to edit that specific combination. The two source glyphs are not overwritten.</p>
-<p>In the preview, click a component and drag to move it. Set <strong>Horizontal offset</strong>, <strong>Vertical offset</strong>, <strong>Scale</strong> and <strong>Rotation (degrees)</strong> in the right-hand controls; <strong>Reset component transform</strong> restores its default placement. <strong>Defined overrides</strong> lets you revisit a saved compound; <strong>Remove override</strong> discards that combination's custom layout.</p>
-<p>If a component is only an imported reference outline rather than editable geometry, follow the instruction in the Compounds panel to copy/draw its source first before export.</p>
+<h2>10. Compounds — two signs joined by &amp;, - or +</h2>
+<p>Three characters join signs:</p>
+<table>
+<thead>
+<tr>
+  <th>Typed</th>
+  <th>Called</th>
+  <th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>jan-pona</code></td>
+  <td>stacking</td>
+  <td>The second sign goes above the first.</td>
+</tr>
+<tr>
+  <td><code>jan+pona</code></td>
+  <td>nesting</td>
+  <td>The second sign goes inside the first.</td>
+</tr>
+<tr>
+  <td><code>jan&amp;pona</code></td>
+  <td>the font decides</td>
+  <td>Nests in signs with clear space inside, such as jan and tomo. Otherwise stacks.</td>
+</tr>
+</tbody>
+</table>
+<p>Everything about compounds is in <strong>Preview</strong>.</p>
+<p><strong>Change one pair.</strong> Click the compound in the preview, or choose the two signs under <strong>Two signs</strong>. Drag a sign to move it. Drag its round handle to resize it. Arrow keys move it by 10 units, or by 50 with Shift. Sizes snap to the ones that the font already has, so a placement uses no extra room in the font.</p>
+<p><strong>Use one placement for every pair.</strong> Tick <strong>Use this placement for every jan&amp;…</strong>. Every other <code>jan&amp;</code> pair then copies it. A pair with a placement of its own never changes.</p>
+<p><strong>Change every stack or nest.</strong> Use the tab <strong>All - and +</strong>.</p>
+<p><strong>Draw a pair by hand.</strong> Click <strong>Draw this one myself</strong>. The pair opens in Draw glyph, starting from how it looks now. A font can hold 500 of these.</p>
+<p><strong>Which one is used?</strong> Your drawing or placement of that exact pair comes first. Then an imported font's own drawing, then a &quot;for every&quot; placement, then the settings for all stacks and nests.</p>
+<p><strong>Pairs from an imported font.</strong> The font's own drawing is shown. Click <strong>Place the signs myself</strong> to replace it.</p>
 <p><a id="preview"></a></p>
-<h2>11. Preview — see the actual compiled font pair</h2>
-<p><img src="./images/08-preview.svg" alt="Preview text output and five geometry adjustment groups" /></p>
-<p><strong>Show font:</strong> Both fonts, Ligatures only or Literal only. <strong>Font size:</strong> display size in pixels. <strong>Build preview fonts:</strong> compile the pair for preview. <strong>Test text:</strong> enter examples and compare the actual output.</p>
+<h2>11. Preview — see and adjust the font</h2>
+<p><img src="./images/12-preview-now.png" alt="The Preview tab: text and drawing on the left, control tabs on the right" /></p>
+<p>Type in the box. The drawing below it is the font as it will be exported, and it follows every change you make. Tick <strong>Show the exported font</strong> to see the finished font drawn by your browser under it. The font is then built after every change, which can slow the preview down considerably, so untick it when you have checked. It is not remembered: it is off each time you open the page or another project.</p>
 <p>Try:</p>
 <pre><code class="language-text">toki pona [jan pona]
 [&quot;ABC&quot;]
 [nanpa½ :½ wan]
 [jan,, telo,,]
 pi(telo lete) pi jan
+toki-pona toki+pona toki&amp;pona
+zz½ zz1/2 |½ |1/2
 </code></pre>
-<p>The <strong>Ligatures</strong> TTF supports native sitelen pona ligatures, mixed quoted cartouches and external quoted literal text. The <strong>Literal</strong> TTF keeps its existing literal ASCII/quoted behaviour. Both native preview rows test the actual OpenType fonts; the additional <strong>Parsed preview</strong> uses the shared website renderer (including numeric and date/time expressions) with the compiled pair.</p>
-<p>Examples: <code>[&quot;m&amp;Omega;&quot; jan⅓,, wan⅔]</code>, <code>&quot;&amp;Omega;&quot;</code>, <code>[&quot;EUR&quot;:½ wan tu seli nanpa½]</code>. Named HTML references inside quoted literals and fractional scaling are enabled automatically. Raw mixed-script text in LibreOffice can be split into separate shaping runs: use <code>&quot;&amp;Omega;&quot;[seli]</code> or <code>&quot;Ω&quot;zz[seli]</code> instead of <code>&quot;Ω&quot;[seli]</code> when the cartouche rails disappear.</p>
-<h3>Rails &amp; spacing</h3>
+<ul>
+<li><code>[ ]</code> makes a cartouche. Commas after a sign add tally marks.</li>
+<li><code>pi( )</code> makes a long pi. It normally holds at least two words.</li>
+<li><code>¼ ⅓ ½ ⅔ ¾</code>, or <code>1/4 1/3 1/2 2/3 3/4</code>, after a sign make it smaller. On their own they are ordinary fractions.</li>
+<li>Text in <code>&quot;double quotes&quot;</code> stays as letters. Codes such as <code>&amp;hearts;</code> work there.</li>
+<li><code>zz</code> and <code>|</code> are spaces.</li>
+</ul>
+<p><strong>Other forms of a sign.</strong> The standard names are the numbered ones. The others are aliases and give the same sign.</p>
 <table>
 <thead>
 <tr>
-  <th>Setting</th>
+  <th>Name</th>
+  <th>Aliases</th>
+  <th>Sign</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>ale</code></td>
+  <td><code>ali</code></td>
+  <td>ale</td>
+</tr>
+<tr>
+  <td><code>ni</code></td>
+  <td><code>ni01</code> <code>niv</code></td>
+  <td>ni, down</td>
+</tr>
+<tr>
+  <td><code>ni02</code></td>
+  <td><code>ni&gt;</code> <code>ni2</code></td>
+  <td>right</td>
+</tr>
+<tr>
+  <td><code>ni03</code></td>
+  <td><code>ni^</code> <code>ni3</code></td>
+  <td>up</td>
+</tr>
+<tr>
+  <td><code>ni04</code></td>
+  <td><code>ni&lt;</code> <code>ni4</code></td>
+  <td>left</td>
+</tr>
+<tr>
+  <td><code>ni05</code> to <code>ni08</code></td>
+  <td><code>niv&gt;</code> <code>ni^&gt;</code> <code>ni^&lt;</code> <code>niv&lt;</code></td>
+  <td>the four diagonals</td>
+</tr>
+<tr>
+  <td><code>sewi02</code></td>
+  <td><code>sewi^</code> <code>sewi2</code></td>
+  <td>the other sewi</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Names as cartouches.</strong> The site writes a capitalised toki pona word as a cartouche of random signs. The tick box shows that. The font itself keeps capitalised words as letters.</p>
+<table>
+<thead>
+<tr>
+  <th>Tab</th>
   <th>What it changes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-  <td><strong>Cartouche glyph spacing</strong></td>
-  <td>Extra spacing between adjacent cartouche glyphs. In this version its slider starts at zero; negative compression is <strong>not</strong> implemented.</td>
+  <td><strong>Two signs</strong></td>
+  <td>One compound. See <a href="#compounds">Compounds</a>.</td>
 </tr>
 <tr>
-  <td><strong>Top rail / Bottom rail</strong></td>
-  <td>Vertical placement of top and bottom cartouche rules.</td>
+  <td><strong>All - and +</strong></td>
+  <td>Sizes and positions for every stack and nest.</td>
 </tr>
 <tr>
-  <td><strong>Rail thickness</strong></td>
-  <td>Shared horizontal rule stroke weight.</td>
+  <td><strong>Ends</strong></td>
+  <td>Cartouche ends, the start of long pi, and the tally mark. Draw your own under Draw glyph; it is joined to the lines for you. Drag the dashed line if it joins in the wrong place.</td>
 </tr>
 <tr>
-  <td><strong>Start/end padding</strong></td>
-  <td>Extra space at the left and right ends; minimum currently zero.</td>
+  <td><strong>Lines &amp; spacing</strong></td>
+  <td>Cartouche and long pi lines, spacing, tallies, and extra line spacing.</td>
 </tr>
 <tr>
-  <td><strong>Content X offset</strong></td>
-  <td>Shifts cartouche contents horizontally without shifting its rails.</td>
+  <td><strong>Heights</strong></td>
+  <td>Heights of long pi, of signs in cartouches and of small signs.</td>
+</tr>
+<tr>
+  <td><strong>Characters</strong></td>
+  <td>Which other characters go into the small font, and what is kept from an imported font.</td>
 </tr>
 </tbody>
 </table>
-<h3>Cartouche ends</h3>
-<p><strong>End shape</strong> adjusts the cap curvature/height. <strong>End curve Y</strong> offsets the rounded curvature vertically. <strong>Left cap stroke / Right cap stroke</strong> control each cap independently. <strong>Left X / Right X</strong> adjust each cap horizontally. The cap-to-rail joins are maintained by the compiler.</p>
-<h3>Pi &amp; long-pi</h3>
-<p><strong>Pi height, Pi Y, Pi X</strong> control long-<em>pi</em> start geometry. <strong>Pi stroke</strong> controls ordinary <code>pi</code>; <strong>Long-pi stroke</strong> separately controls extended <code>pi(...)</code>. <strong>Round Pi tips</strong> rounds eligible exposed tips while keeping attachment widths.</p>
-<h3>Tallies</h3>
-<p><strong>Tally length</strong>, <strong>Tally Y</strong>, and <strong>Tally spacing</strong> affect the small marks beneath cartouche glyphs. Use the preview strings containing <code>,,</code> to compare stroke placement before export.</p>
-<h3>Alignment</h3>
-<p><strong>Fraction %</strong> controls fractional glyph vertical alignment; <strong>Baseline</strong> and <strong>Centre</strong> provide quick presets. <strong>Top padding / Bottom padding</strong> reserve clearance outside rails and tallies to prevent font clipping. The clearance gauge visualises the reserved space.</p>
-<p>Changes to font geometry cause the compiled preview pair to rebuild after a brief pause. If you are testing final output, confirm the last build completed before exporting.</p>
+<p><strong>Space between two signs.</strong> Drag a sign that follows another one, with a space between them. This is the same setting as pair kerning.</p>
+<p><strong>Imported fonts.</strong> Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and <strong>Characters</strong> lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick <strong>Its pairs made from two parts</strong> under <strong>Characters</strong>, and the settings for <code>-</code> and <code>+</code> are used for them.</p>
+<p><strong>Older projects.</strong> Compounds from the older editors are listed in Preview with a before and after picture. Choose what to do with each. A copy of the project is saved first.</p>
 <p><a id="typography"></a></p>
 <h2>12. Metrics &amp; kerning — editing font spacing</h2>
-<p>Open the <strong>Metrics &amp; kerning</strong> tab beside <strong>Draw glyph</strong>, <strong>Compounds</strong> and <strong>Preview</strong>. This is an editing operation, not an export-only option. Select a glyph in the left-hand library, then open the tab to load that glyph's spacing settings; <strong>Use selected glyph</strong> also synchronises the choice.</p>
-<p><strong>Live glyph metrics diagram:</strong> Set <strong>Advance width</strong> (the horizontal progression to the next glyph) and <strong>Left bearing</strong> (clearance before the actual ink). The diagram updates immediately while you type; <strong>Save spacing</strong> persists the override, and <strong>Use original</strong> removes it. Blank input fields keep the native metric from the imported/template font. There is no independent editable right-bearing field because the right bearing depends on advance, left bearing and actual outline width.</p>
-<p><strong>Live pair spacing diagram:</strong> Choose <strong>First glyph</strong>, <strong>Following glyph</strong> and a signed <strong>Adjustment</strong>. Negative values bring the glyphs closer; positive values move them apart. The diagram changes immediately as you type, and <strong>Save pair</strong> records the adjustment. <strong>Remove pair</strong> clears it. <strong>Kerning classes (advanced)</strong> lets you define reusable classes; explicit pair adjustments override class rules.</p>
-<p><strong>Cartouches and long-pi (Ligatures font):</strong> Pair and class kerning also applies to corresponding contextual content glyphs in <code>[...]</code> cartouches and <code>pi(...)</code> long-pi constructions. Negative kerning uses GPOS positioning. <strong>Positive kerning builds real connecting rail geometry</strong> to cover the extra width: for adjacent content (such as <code>[aa]</code> or <code>pi(aa)</code>) a contextual content variant receives an extended rail; with one Fairfax space separator (such as <code>[a a]</code> or <code>pi(a a)</code>) the separator is substituted with a rail-bearing spacer. Repeated pairs inside longer constructions are handled. Unlike spacing-only adjustments, this preserves continuous cartouche top/bottom rails and long-pi lower strokes. Individual pair rules and kerning classes use the same mechanism. The compiler supports up to 128 distinct positive pairs with contextual variants per export; excess rules produce an explicit export error instead of a broken font. Structural end caps, unboxed glyph outlines and the Literal font's ASCII behaviour remain separate. The live diagrams remain schematic; use <strong>Build font proof</strong> to inspect the actual shaped output.</p>
-<p><strong>Fractions and kerning:</strong> When the <strong>second</strong> glyph has a fractional suffix, kerning changes only the space before it: neither the fraction itself nor its scaling is altered. For <em>negative</em> kerning, the compiler checks the actual non-rail ink extents and limits excessive compression of a fractionally reduced glyph to preserve a 40-unit visual clearance. This means the effective negative adjustment for a fraction can be less than the requested full-size pair adjustment; ordinary full-size pair kerning remains unchanged. The connector adapts to each supported vulgar suffix (<code>¼</code>, <code>⅓</code>, <code>½</code>, <code>⅔</code>, <code>¾</code>) and the equivalent ASCII suffixes (<code>1/4</code>, <code>1/3</code>, <code>1/2</code>, <code>2/3</code>, <code>3/4</code>) in both adjacent and space-separated cartouches and long-pi. The compiler matches the actual GSUB fractional variants, including ASCII fractions that expand into multiple shaping glyphs. The live diagram remains schematic; <strong>Build font proof</strong> shows the authoritative shaped result. Fractional suffixes on the <em>first</em> glyph, tally combinations and other complex intermediary sequences are not covered by this contextual connector guarantee and should be independently verified.</p>
-<p><strong>Diagram limitation:</strong> The drawings are intentionally schematic, not measured glyph outlines. A blank advance or bearing is shown using a labelled example value because the browser-side controls do not read the native horizontal metrics directly from the source TTF. The pair diagram likewise illustrates the spacing shift, not a fully shaped font run. These immediate diagrams are <strong>not</strong> confirmation of final font geometry, ligatures or GPOS behaviour. Click <strong>Build font proof</strong> after saving changes to compile the actual Rust/WASM-generated TTF and inspect its OpenType positioning. Structural spacing/cartouche slots remain protected.</p>
+<p>Select a glyph in the list on the left, then open the tab.</p>
+<p><strong>Glyph width.</strong> <strong>Advance width</strong> is the distance to the next glyph. <strong>Left bearing</strong> is the space before the ink. The diagram changes as you type. <strong>Save spacing</strong> keeps the change and <strong>Use original</strong> removes it. An empty box means the original value.</p>
+<p><strong>Pair spacing.</strong> Choose the first and the following glyph and an <strong>Adjustment</strong>. Below zero brings them closer; above zero moves them apart. <strong>Save pair</strong> keeps it. <strong>Kerning classes (advanced)</strong> sets one value for groups of glyphs; a pair of its own comes first.</p>
+<p>You can also drag signs apart in <strong>Preview</strong>. Both change the same setting. The diagrams are simple sketches, so check the result in Preview.</p>
 <p><a id="export"></a></p>
-<h2>13. Build &amp; export — names, validation and portable files</h2>
-<p><img src="./images/09-export.svg" alt="Font identity, optional typography, quality checks and export ZIP" /></p>
-<h3>Font identity</h3>
-<p><strong>Font family</strong>, <strong>Style</strong>, <strong>Version</strong> and <strong>PostScript base name</strong> are written to the OpenType name table. <strong>User project ID</strong> identifies the portable project and is distinct from the browser's private IndexedDB key. Click <strong>Save font identity</strong> after changing names.</p>
-<h3>Editable files and font ZIPs</h3>
+<h2>13. Build &amp; export — fonts, font sheet and files</h2>
+<p><img src="./images/13-build-now.png" alt="The Build &amp; export tab" /></p>
+<p><strong>Font identity.</strong> <strong>Font family</strong>, <strong>Style</strong>, <strong>Version</strong> and <strong>PostScript base name</strong> are written into the font. Click <strong>Save font identity</strong> after a change.</p>
 <table>
 <thead>
 <tr>
@@ -784,35 +866,43 @@ pi(telo lete) pi jan
 </thead>
 <tbody>
 <tr>
-  <td><strong>Export editable project JSON</strong></td>
-  <td>Project backup with editable outlines/settings for future work.</td>
+  <td><strong>Export Compact fonts</strong></td>
+  <td>A ZIP with sitelen pona, ASCII, fractions and the characters chosen under Preview → Characters.</td>
 </tr>
 <tr>
-  <td><strong>Export vector SVG assets ZIP</strong></td>
-  <td>Individual vector glyph assets.</td>
-</tr>
-<tr>
-  <td><strong>Export custom-name Unicode manifest</strong></td>
-  <td>Custom name/codepoint mapping for compatible website parsers.</td>
-</tr>
-<tr>
-  <td><strong>Export fonts ZIP</strong></td>
-  <td>Compiles both TTFs and packages a verified manifest, licences and quality report.</td>
+  <td><strong>Export Extended fonts</strong></td>
+  <td>The same signs with every character in Fairfax and in your imported font. Larger, and takes longer.</td>
 </tr>
 <tr>
   <td><strong>Use on this site</strong></td>
-  <td>Saves the compiled font pair in this browser for other pages of this website.</td>
+  <td>Puts the Extended fonts in this browser, for every page of nanpa-linja-n.com.</td>
 </tr>
 <tr>
   <td><strong>Import font ZIP</strong></td>
-  <td>Installs a previously exported compiled pair in this browser.</td>
+  <td>Puts fonts from an exported Extended ZIP on this site, on a phone or another computer.</td>
+</tr>
+<tr>
+  <td><strong>Export font sheet (PDF)</strong></td>
+  <td>Every sign of the font on a sheet to print or share. Page 1 is the SP Font Maker 5.0 drawing sheet, and <strong>Import sheet</strong> can read it back. Choose the licence box to tick; <strong>Automatic</strong> follows the project.</td>
+</tr>
+<tr>
+  <td><strong>Export editable project JSON</strong></td>
+  <td>The project, to keep or move to another computer.</td>
+</tr>
+<tr>
+  <td><strong>Export vector SVG assets ZIP</strong></td>
+  <td>Your drawings as SVG files.</td>
+</tr>
+<tr>
+  <td><strong>Export custom-name Unicode manifest</strong></td>
+  <td>The names and codes of your own signs, for website parsers.</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Installed site fonts</strong> lists browser-installed font pairs, including both installation routes. Preloaded website fonts are excluded. Use <strong>Delete</strong> and confirm to remove a pair from the shared site library; editable projects and downloaded ZIPs are unaffected. Reload other open website pages to update their font selectors.</p>
-<p><strong>Advanced font settings → Rasterization profile</strong> can select Default, Grayscale without grid-fitting, or Grayscale with grid-fitting. This affects generated-font display hints; it does <strong>not</strong> toggle the visible drawing grid.</p>
-<h3>Font quality checks (optional)</h3>
-<p>Click <strong>Check project</strong> to inspect outline and dependency findings. Problems are reported with glyph references; inspection does not alter drawings. Compilation also checks the output TTF structures and browser font loading. The ZIP includes <code>quality-report.json</code> describing the checks performed. External Rust, fontTools, HarfBuzz and LibreOffice checks are additional release gates; a browser's quality report is not a blanket certification.</p>
+<p>Each ZIP holds four fonts. <strong>Ligatures</strong> turns typed words into signs. <strong>Literal</strong> keeps typed words as letters. Each comes as TTF and WOFF2. The ZIP also holds the licences, a quality report and the project itself, so opening it with <strong>Import ZIP</strong> brings everything back unchanged. Anyone you give the ZIP to gets the project too.</p>
+<p>Every finished font is compared with the preview before it is saved. If anything differs, nothing is exported and the message says why.</p>
+<p><strong>Installed site fonts</strong> lists the fonts in this browser. <strong>Delete</strong> removes one; the project stays.</p>
+<p><strong>Font quality checks (optional).</strong> <strong>Check project</strong> looks for problems in drawings and links to them. It changes nothing.</p>
 <p><a id="shortcuts"></a></p>
 <h2>14. Handy gestures and troubleshooting</h2>
 <table>
@@ -900,10 +990,20 @@ pi(telo lete) pi jan
 <p><strong>I can't erase the grey outline:</strong> it is a protected reference, not editable ink. Inspect → Show original filled silhouette toggles it off.</p>
 <p><strong>Small spike at joined curve:</strong> choose <strong>Edit path</strong>, select the purple interior junction and <strong>Smooth junction</strong>; do not start with contour cleanup unless Check outline reports a genuine tiny backtracking spike.</p>
 <p><strong>The reference or guides appear in preview:</strong> check the drawing and editing layers; grey source, artboard grid and metrics do not enter TTF output.</p>
-<p><strong>Changing a glyph didn't change a linked copy:</strong> inspect linked-component references, source layer export participation and circular-link warnings; build a new preview after modifications.</p>
-<p><strong>Build fails or a font doesn't render:</strong> use Font quality checks and then run the project's <code>./bin/test-all.sh</code> on a computer with Rust/WASM toolchain and external font-testing dependencies. JavaScript-only success does not certify the final TTF.</p>
+<p><strong>Changing a glyph didn't change a linked copy:</strong> look at <strong>Layers → Linked components</strong>, and check that the source layer is exported and that two glyphs do not link to each other.</p>
+<p><strong>Export stops or the preview shows an error:</strong> the message names the sign or setting. Fix it or undo the last change. If it asks you to report it, save the project file and send it with the message.</p>
 <hr />
 <p><em>This guide is shipped as Markdown (<code>FONT_MAKER_USER_GUIDE.md</code>), a browsable HTML copy (<code>guide.html</code>), and local SVG examples. It requires no network connection or hosted fonts. Help links lead to stable headings in this document.</em></p>
+<h3>Importing a drawing sheet</h3>
+<p><strong>Import sheet</strong> makes a font from one form only: the SP Font Maker drawing sheet, version 5.0, filled in and saved as a PDF. The blank template is linked in the dialog.</p>
+<ul>
+<li>Draw on it in a program that keeps real lines and shapes, such as Inkscape or Illustrator. Scans, photos and flattened pictures cannot be read.</li>
+<li>Use dark ink. White over ink rubs it out. Keep the black frames, because they show where the boxes are. Only page 1 is read.</li>
+<li>Draw the cartouche as one closed shape around the grey &quot;a&quot;. It is cut into a left and a right end. Both ends are set to one height, so that they meet the lines above and below. The long pi start is fitted to its line in the same way.</li>
+<li>Empty boxes are filled in by the font maker. Missing signs come from Fairfax, which keeps the SIL Open Font License whatever is ticked on the sheet.</li>
+<li>The 22 spare boxes need a name. Names typed on the sheet are read. Handwritten ones are not, so type them on the screen that follows. The name of a word that has a box replaces that sign.</li>
+</ul>
+<p>A sheet holds drawings only. Compounds, spacing and settings are not on it. Export a ZIP to keep everything.</p>
 </main><script>
 (() => {
   'use strict';

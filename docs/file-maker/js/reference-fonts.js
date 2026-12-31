@@ -4,7 +4,7 @@ import {fontHasCodepoint, registerFont} from './font-import.js';
 // into project.sourceFont, the editable canvas, or the exported glyph outlines.
 // Their files are the same Fairfax templates embedded in the Rust exporter.
 export const FAIRFAX_REFERENCE_FILES = Object.freeze({
-  sitelen: 'FairfaxPonaHD.ttf',
+  sitelen: 'FairfaxPonaHD-small.ttf',
   literal: 'TP-Literal-Quoted-Escaped.ttf'
 });
 
@@ -98,7 +98,7 @@ export async function loadFairfaxReferenceFont(slot) {
   if (!kind) return null;
   if (!referenceCache.has(kind)) {
     const request = (async () => {
-      const url = new URL(`../assets/fairfax-templates/${FAIRFAX_REFERENCE_FILES[kind]}?v=0.3.62.2`, import.meta.url);
+      const url = new URL(`../assets/fairfax-templates/${FAIRFAX_REFERENCE_FILES[kind]}?v=0.3.66-live.14`, import.meta.url);
       const response = await fetch(url);
       if (!response.ok) throw new Error(`Cannot load Fairfax reference ${url.pathname} (HTTP ${response.status})`);
       const bytes = new Uint8Array(await response.arrayBuffer());

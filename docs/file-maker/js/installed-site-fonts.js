@@ -1,5 +1,5 @@
 /* Browser-local installed font management; no project or compiler changes. */
-import {listInstalledSiteFonts,deleteInstalledSiteFont,SITE_FONT_CHANGED_EVENT} from './site-font-publisher.js?v=0.3.62.1';
+import {listInstalledSiteFonts,deleteInstalledSiteFont,SITE_FONT_CHANGED_EVENT} from './site-font-publisher.js?v=0.3.65.6-profile-selection';
 
 export function initInstalledSiteFonts({root=document,onStatus=()=>{}}={}) {
   const list=root.getElementById('installedSiteFontsList');

@@ -1,0 +1,1622 @@
+{
+  "schemaVersion": 1,
+  "standard": "Common Sitelen Pona, 2026-01-17 vocabulary; UCSUR chart",
+  "references": [
+    "https://sitelenpona.net/common.html",
+    "https://www.kreativekorp.com/ucsur/charts/sitelen.html"
+  ],
+  "unitsPerEm": 1200,
+  "ratios": [
+    [
+      1,
+      8
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      3,
+      8
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      5,
+      8
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      1,
+      1
+    ]
+  ],
+  "stackingOrder": "first-bottom-second-top",
+  "legacyCompatibility": "Never renumber existing editor slots. Null means no existing slot; compiler-only entries until UI migration. The existing 25 custom slots are legacy private assignments, not standard UCSUR.",
+  "entries": [
+    {
+      "id": "a",
+      "codepoints": [
+        989440
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 0,
+      "donorRole": "word"
+    },
+    {
+      "id": "akesi",
+      "codepoints": [
+        989441
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 1,
+      "donorRole": "word"
+    },
+    {
+      "id": "ala",
+      "codepoints": [
+        989442
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 2,
+      "donorRole": "word"
+    },
+    {
+      "id": "alasa",
+      "codepoints": [
+        989443
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 3,
+      "donorRole": "word"
+    },
+    {
+      "id": "ale",
+      "codepoints": [
+        989444
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 4,
+      "donorRole": "word"
+    },
+    {
+      "id": "anpa",
+      "codepoints": [
+        989445
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 5,
+      "donorRole": "word"
+    },
+    {
+      "id": "ante",
+      "codepoints": [
+        989446
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 6,
+      "donorRole": "word"
+    },
+    {
+      "id": "anu",
+      "codepoints": [
+        989447
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 7,
+      "donorRole": "word"
+    },
+    {
+      "id": "awen",
+      "codepoints": [
+        989448
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 8,
+      "donorRole": "word"
+    },
+    {
+      "id": "e",
+      "codepoints": [
+        989449
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 9,
+      "donorRole": "word"
+    },
+    {
+      "id": "en",
+      "codepoints": [
+        989450
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 10,
+      "donorRole": "word"
+    },
+    {
+      "id": "esun",
+      "codepoints": [
+        989451
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 11,
+      "donorRole": "word"
+    },
+    {
+      "id": "ijo",
+      "codepoints": [
+        989452
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 12,
+      "donorRole": "word"
+    },
+    {
+      "id": "ike",
+      "codepoints": [
+        989453
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 13,
+      "donorRole": "word"
+    },
+    {
+      "id": "ilo",
+      "codepoints": [
+        989454
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 14,
+      "donorRole": "word"
+    },
+    {
+      "id": "insa",
+      "codepoints": [
+        989455
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 15,
+      "donorRole": "word"
+    },
+    {
+      "id": "jaki",
+      "codepoints": [
+        989456
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 16,
+      "donorRole": "word"
+    },
+    {
+      "id": "jan",
+      "codepoints": [
+        989457
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 17,
+      "donorRole": "word"
+    },
+    {
+      "id": "jelo",
+      "codepoints": [
+        989458
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 18,
+      "donorRole": "word"
+    },
+    {
+      "id": "jo",
+      "codepoints": [
+        989459
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 19,
+      "donorRole": "word"
+    },
+    {
+      "id": "kala",
+      "codepoints": [
+        989460
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 20,
+      "donorRole": "word"
+    },
+    {
+      "id": "kalama",
+      "codepoints": [
+        989461
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 21,
+      "donorRole": "word"
+    },
+    {
+      "id": "kama",
+      "codepoints": [
+        989462
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 22,
+      "donorRole": "word"
+    },
+    {
+      "id": "kasi",
+      "codepoints": [
+        989463
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 23,
+      "donorRole": "word"
+    },
+    {
+      "id": "ken",
+      "codepoints": [
+        989464
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 24,
+      "donorRole": "word"
+    },
+    {
+      "id": "kepeken",
+      "codepoints": [
+        989465
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 25,
+      "donorRole": "word"
+    },
+    {
+      "id": "kili",
+      "codepoints": [
+        989466
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 26,
+      "donorRole": "word"
+    },
+    {
+      "id": "kiwen",
+      "codepoints": [
+        989467
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 27,
+      "donorRole": "word"
+    },
+    {
+      "id": "ko",
+      "codepoints": [
+        989468
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 28,
+      "donorRole": "word"
+    },
+    {
+      "id": "kon",
+      "codepoints": [
+        989469
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 29,
+      "donorRole": "word"
+    },
+    {
+      "id": "kule",
+      "codepoints": [
+        989470
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 30,
+      "donorRole": "word"
+    },
+    {
+      "id": "kulupu",
+      "codepoints": [
+        989471
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 31,
+      "donorRole": "word"
+    },
+    {
+      "id": "kute",
+      "codepoints": [
+        989472
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 32,
+      "donorRole": "word"
+    },
+    {
+      "id": "la",
+      "codepoints": [
+        989473
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 33,
+      "donorRole": "word"
+    },
+    {
+      "id": "lape",
+      "codepoints": [
+        989474
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 34,
+      "donorRole": "word"
+    },
+    {
+      "id": "laso",
+      "codepoints": [
+        989475
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 35,
+      "donorRole": "word"
+    },
+    {
+      "id": "lawa",
+      "codepoints": [
+        989476
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 36,
+      "donorRole": "word"
+    },
+    {
+      "id": "len",
+      "codepoints": [
+        989477
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 37,
+      "donorRole": "word"
+    },
+    {
+      "id": "lete",
+      "codepoints": [
+        989478
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 38,
+      "donorRole": "word"
+    },
+    {
+      "id": "li",
+      "codepoints": [
+        989479
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 39,
+      "donorRole": "word"
+    },
+    {
+      "id": "lili",
+      "codepoints": [
+        989480
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 40,
+      "donorRole": "word"
+    },
+    {
+      "id": "linja",
+      "codepoints": [
+        989481
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 41,
+      "donorRole": "word"
+    },
+    {
+      "id": "lipu",
+      "codepoints": [
+        989482
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 42,
+      "donorRole": "word"
+    },
+    {
+      "id": "loje",
+      "codepoints": [
+        989483
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 43,
+      "donorRole": "word"
+    },
+    {
+      "id": "lon",
+      "codepoints": [
+        989484
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 44,
+      "donorRole": "word"
+    },
+    {
+      "id": "luka",
+      "codepoints": [
+        989485
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 45,
+      "donorRole": "word"
+    },
+    {
+      "id": "lukin",
+      "codepoints": [
+        989486
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 46,
+      "donorRole": "word"
+    },
+    {
+      "id": "lupa",
+      "codepoints": [
+        989487
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 47,
+      "donorRole": "word"
+    },
+    {
+      "id": "ma",
+      "codepoints": [
+        989488
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 48,
+      "donorRole": "word"
+    },
+    {
+      "id": "mama",
+      "codepoints": [
+        989489
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 49,
+      "donorRole": "word"
+    },
+    {
+      "id": "mani",
+      "codepoints": [
+        989490
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 50,
+      "donorRole": "word"
+    },
+    {
+      "id": "meli",
+      "codepoints": [
+        989491
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 51,
+      "donorRole": "word"
+    },
+    {
+      "id": "mi",
+      "codepoints": [
+        989492
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 52,
+      "donorRole": "word"
+    },
+    {
+      "id": "mije",
+      "codepoints": [
+        989493
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 53,
+      "donorRole": "word"
+    },
+    {
+      "id": "moku",
+      "codepoints": [
+        989494
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 54,
+      "donorRole": "word"
+    },
+    {
+      "id": "moli",
+      "codepoints": [
+        989495
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 55,
+      "donorRole": "word"
+    },
+    {
+      "id": "monsi",
+      "codepoints": [
+        989496
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 56,
+      "donorRole": "word"
+    },
+    {
+      "id": "mu",
+      "codepoints": [
+        989497
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 57,
+      "donorRole": "word"
+    },
+    {
+      "id": "mun",
+      "codepoints": [
+        989498
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 58,
+      "donorRole": "word"
+    },
+    {
+      "id": "musi",
+      "codepoints": [
+        989499
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 59,
+      "donorRole": "word"
+    },
+    {
+      "id": "mute",
+      "codepoints": [
+        989500
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 60,
+      "donorRole": "word"
+    },
+    {
+      "id": "nanpa",
+      "codepoints": [
+        989501
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 61,
+      "donorRole": "word"
+    },
+    {
+      "id": "nasa",
+      "codepoints": [
+        989502
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 62,
+      "donorRole": "word"
+    },
+    {
+      "id": "nasin",
+      "codepoints": [
+        989503
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 63,
+      "donorRole": "word"
+    },
+    {
+      "id": "nena",
+      "codepoints": [
+        989504
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 64,
+      "donorRole": "word"
+    },
+    {
+      "id": "ni",
+      "codepoints": [
+        989505
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 65,
+      "donorRole": "word"
+    },
+    {
+      "id": "nimi",
+      "codepoints": [
+        989506
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 66,
+      "donorRole": "word"
+    },
+    {
+      "id": "noka",
+      "codepoints": [
+        989507
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 67,
+      "donorRole": "word"
+    },
+    {
+      "id": "o",
+      "codepoints": [
+        989508
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 68,
+      "donorRole": "word"
+    },
+    {
+      "id": "olin",
+      "codepoints": [
+        989509
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 69,
+      "donorRole": "word"
+    },
+    {
+      "id": "ona",
+      "codepoints": [
+        989510
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 70,
+      "donorRole": "word"
+    },
+    {
+      "id": "open",
+      "codepoints": [
+        989511
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 71,
+      "donorRole": "word"
+    },
+    {
+      "id": "pakala",
+      "codepoints": [
+        989512
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 72,
+      "donorRole": "word"
+    },
+    {
+      "id": "pali",
+      "codepoints": [
+        989513
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 73,
+      "donorRole": "word"
+    },
+    {
+      "id": "palisa",
+      "codepoints": [
+        989514
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 74,
+      "donorRole": "word"
+    },
+    {
+      "id": "pan",
+      "codepoints": [
+        989515
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 75,
+      "donorRole": "word"
+    },
+    {
+      "id": "pana",
+      "codepoints": [
+        989516
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 76,
+      "donorRole": "word"
+    },
+    {
+      "id": "pi",
+      "codepoints": [
+        989517
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 77,
+      "donorRole": "word"
+    },
+    {
+      "id": "pilin",
+      "codepoints": [
+        989518
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 78,
+      "donorRole": "word"
+    },
+    {
+      "id": "pimeja",
+      "codepoints": [
+        989519
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 79,
+      "donorRole": "word"
+    },
+    {
+      "id": "pini",
+      "codepoints": [
+        989520
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 80,
+      "donorRole": "word"
+    },
+    {
+      "id": "pipi",
+      "codepoints": [
+        989521
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 81,
+      "donorRole": "word"
+    },
+    {
+      "id": "poka",
+      "codepoints": [
+        989522
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 82,
+      "donorRole": "word"
+    },
+    {
+      "id": "poki",
+      "codepoints": [
+        989523
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 83,
+      "donorRole": "word"
+    },
+    {
+      "id": "pona",
+      "codepoints": [
+        989524
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 84,
+      "donorRole": "word"
+    },
+    {
+      "id": "pu",
+      "codepoints": [
+        989525
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 85,
+      "donorRole": "word"
+    },
+    {
+      "id": "sama",
+      "codepoints": [
+        989526
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 86,
+      "donorRole": "word"
+    },
+    {
+      "id": "seli",
+      "codepoints": [
+        989527
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 87,
+      "donorRole": "word"
+    },
+    {
+      "id": "selo",
+      "codepoints": [
+        989528
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 88,
+      "donorRole": "word"
+    },
+    {
+      "id": "seme",
+      "codepoints": [
+        989529
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 89,
+      "donorRole": "word"
+    },
+    {
+      "id": "sewi",
+      "codepoints": [
+        989530
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 90,
+      "donorRole": "word"
+    },
+    {
+      "id": "sijelo",
+      "codepoints": [
+        989531
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 91,
+      "donorRole": "word"
+    },
+    {
+      "id": "sike",
+      "codepoints": [
+        989532
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 92,
+      "donorRole": "word"
+    },
+    {
+      "id": "sin",
+      "codepoints": [
+        989533
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 93,
+      "donorRole": "word"
+    },
+    {
+      "id": "sina",
+      "codepoints": [
+        989534
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 94,
+      "donorRole": "word"
+    },
+    {
+      "id": "sinpin",
+      "codepoints": [
+        989535
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 95,
+      "donorRole": "word"
+    },
+    {
+      "id": "sitelen",
+      "codepoints": [
+        989536
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 96,
+      "donorRole": "word"
+    },
+    {
+      "id": "sona",
+      "codepoints": [
+        989537
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 97,
+      "donorRole": "word"
+    },
+    {
+      "id": "soweli",
+      "codepoints": [
+        989538
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 98,
+      "donorRole": "word"
+    },
+    {
+      "id": "suli",
+      "codepoints": [
+        989539
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 99,
+      "donorRole": "word"
+    },
+    {
+      "id": "suno",
+      "codepoints": [
+        989540
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 100,
+      "donorRole": "word"
+    },
+    {
+      "id": "supa",
+      "codepoints": [
+        989541
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 101,
+      "donorRole": "word"
+    },
+    {
+      "id": "suwi",
+      "codepoints": [
+        989542
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 102,
+      "donorRole": "word"
+    },
+    {
+      "id": "tan",
+      "codepoints": [
+        989543
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 103,
+      "donorRole": "word"
+    },
+    {
+      "id": "taso",
+      "codepoints": [
+        989544
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 104,
+      "donorRole": "word"
+    },
+    {
+      "id": "tawa",
+      "codepoints": [
+        989545
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 105,
+      "donorRole": "word"
+    },
+    {
+      "id": "telo",
+      "codepoints": [
+        989546
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 106,
+      "donorRole": "word"
+    },
+    {
+      "id": "tenpo",
+      "codepoints": [
+        989547
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 107,
+      "donorRole": "word"
+    },
+    {
+      "id": "toki",
+      "codepoints": [
+        989548
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 108,
+      "donorRole": "word"
+    },
+    {
+      "id": "tomo",
+      "codepoints": [
+        989549
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 109,
+      "donorRole": "word"
+    },
+    {
+      "id": "tu",
+      "codepoints": [
+        989550
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 110,
+      "donorRole": "word"
+    },
+    {
+      "id": "unpa",
+      "codepoints": [
+        989551
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 111,
+      "donorRole": "word"
+    },
+    {
+      "id": "uta",
+      "codepoints": [
+        989552
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 112,
+      "donorRole": "word"
+    },
+    {
+      "id": "utala",
+      "codepoints": [
+        989553
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 113,
+      "donorRole": "word"
+    },
+    {
+      "id": "walo",
+      "codepoints": [
+        989554
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 114,
+      "donorRole": "word"
+    },
+    {
+      "id": "wan",
+      "codepoints": [
+        989555
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 115,
+      "donorRole": "word"
+    },
+    {
+      "id": "waso",
+      "codepoints": [
+        989556
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 116,
+      "donorRole": "word"
+    },
+    {
+      "id": "wawa",
+      "codepoints": [
+        989557
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 117,
+      "donorRole": "word"
+    },
+    {
+      "id": "weka",
+      "codepoints": [
+        989558
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 118,
+      "donorRole": "word"
+    },
+    {
+      "id": "wile",
+      "codepoints": [
+        989559
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 119,
+      "donorRole": "word"
+    },
+    {
+      "id": "kin",
+      "codepoints": [
+        989561
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 141,
+      "donorRole": "word"
+    },
+    {
+      "id": "monsuta",
+      "codepoints": [
+        989565
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 146,
+      "donorRole": "word"
+    },
+    {
+      "id": "tonsi",
+      "codepoints": [
+        989566
+      ],
+      "policy": "proportional",
+      "tier": 1,
+      "legacySlot": 150,
+      "donorRole": "word"
+    },
+    {
+      "id": "kijetesantakalu",
+      "codepoints": [
+        989568
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 140,
+      "donorRole": "word"
+    },
+    {
+      "id": "kipisi",
+      "codepoints": [
+        989563
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 142,
+      "donorRole": "word"
+    },
+    {
+      "id": "ku",
+      "codepoints": [
+        989576
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": null,
+      "donorRole": "word"
+    },
+    {
+      "id": "leko",
+      "codepoints": [
+        989564
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 144,
+      "donorRole": "word"
+    },
+    {
+      "id": "misikeke",
+      "codepoints": [
+        989575
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 145,
+      "donorRole": "word"
+    },
+    {
+      "id": "n",
+      "codepoints": [
+        989574
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 147,
+      "donorRole": "word"
+    },
+    {
+      "id": "namako",
+      "codepoints": [
+        989560
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 148,
+      "donorRole": "word"
+    },
+    {
+      "id": "soko",
+      "codepoints": [
+        989569
+      ],
+      "policy": "proportional",
+      "tier": 2,
+      "legacySlot": 149,
+      "donorRole": "word"
+    },
+    {
+      "id": "epiku",
+      "codepoints": [
+        989571
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 160,
+      "donorRole": "word"
+    },
+    {
+      "id": "jasima",
+      "codepoints": [
+        989567
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 161,
+      "donorRole": "word"
+    },
+    {
+      "id": "lanpan",
+      "codepoints": [
+        989573
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 143,
+      "donorRole": "word"
+    },
+    {
+      "id": "linluwi",
+      "codepoints": [
+        989604
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 162,
+      "donorRole": "word"
+    },
+    {
+      "id": "majuna",
+      "codepoints": [
+        989602
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 163,
+      "donorRole": "word"
+    },
+    {
+      "id": "meso",
+      "codepoints": [
+        989570
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 164,
+      "donorRole": "word"
+    },
+    {
+      "id": "oko",
+      "codepoints": [
+        989562
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": 165,
+      "donorRole": "word"
+    },
+    {
+      "id": "su",
+      "codepoints": [
+        989606
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "legacySlot": null,
+      "donorRole": "word"
+    },
+    {
+      "id": "ni04",
+      "codepoints": [
+        989577
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "alternative": true,
+      "legacySlot": 277,
+      "donorRole": "word"
+    },
+    {
+      "id": "ni03",
+      "codepoints": [
+        989578
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "alternative": true,
+      "legacySlot": 276,
+      "donorRole": "word"
+    },
+    {
+      "id": "ni02",
+      "codepoints": [
+        989579
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "alternative": true,
+      "legacySlot": 275,
+      "donorRole": "word"
+    },
+    {
+      "id": "sewi02",
+      "codepoints": [
+        989580
+      ],
+      "policy": "proportional",
+      "tier": 3,
+      "alternative": true,
+      "legacySlot": 278,
+      "donorRole": "word"
+    },
+    {
+      "id": "colon",
+      "codepoints": [
+        989597
+      ],
+      "policy": "proportional",
+      "legacySlot": 123,
+      "donorRole": "punctuation"
+    },
+    {
+      "id": "zz",
+      "codepoints": [
+        12288
+      ],
+      "policy": "horizontal",
+      "legacySlot": null,
+      "donorRole": "space"
+    },
+    {
+      "id": "middle-dot",
+      "codepoints": [
+        989596
+      ],
+      "policy": "fixed",
+      "legacySlot": 122,
+      "donorRole": "punctuation"
+    },
+    {
+      "id": "tally",
+      "codepoints": [
+        989598
+      ],
+      "policy": "fixed",
+      "legacySlot": 124,
+      "donorRole": "punctuation"
+    },
+    {
+      "id": "cartouche-start",
+      "codepoints": [
+        989584
+      ],
+      "policy": "fixed",
+      "legacySlot": 120,
+      "donorRole": "structure"
+    },
+    {
+      "id": "cartouche-end",
+      "codepoints": [
+        989585
+      ],
+      "policy": "fixed",
+      "legacySlot": 121,
+      "donorRole": "structure"
+    },
+    {
+      "id": "cartouche-extension",
+      "codepoints": [
+        989586
+      ],
+      "policy": "fixed",
+      "legacySlot": null,
+      "donorRole": "structure"
+    },
+    {
+      "id": "long-pi-start",
+      "codepoints": [
+        989587
+      ],
+      "policy": "fixed",
+      "legacySlot": 137,
+      "donorRole": "structure"
+    },
+    {
+      "id": "long-pi-extension",
+      "codepoints": [
+        989588
+      ],
+      "policy": "fixed",
+      "legacySlot": null,
+      "donorRole": "structure"
+    },
+    {
+      "id": "te",
+      "codepoints": [
+        12300,
+        989620
+      ],
+      "policy": "fixed",
+      "legacySlot": 135,
+      "donorRole": "quotation"
+    },
+    {
+      "id": "to",
+      "codepoints": [
+        12301,
+        989621
+      ],
+      "policy": "fixed",
+      "legacySlot": 136,
+      "donorRole": "quotation"
+    }
+  ],
+  "donorPrecedence": {
+    "word": [
+      "nasin-mixed",
+      "fairfax"
+    ],
+    "punctuation": [
+      "nasin-mixed",
+      "fairfax"
+    ],
+    "structure": [
+      "nasin-mixed",
+      "fairfax"
+    ],
+    "quotation": [
+      "nasin-mixed",
+      "fairfax"
+    ],
+    "literal": [
+      "liberation",
+      "fairfax",
+      "nasin-mixed"
+    ]
+  },
+  "spaceAdvance": 1200,
+  "referenceOnly": [
+    "nasin-early"
+  ],
+  "donorPolicy": "User artwork takes precedence. Nasin nanpa 5.0.0-beta.3 (small upstream font) is an architectural reference only, never a source of glyph outlines, Unicode assignments, or inherited layout rules. Only the later Mixed V6 derivative, Fairfax, and Liberation Sans may supply missing outlines.",
+  "customWordRange": [
+    989671,
+    989695
+  ]
+}

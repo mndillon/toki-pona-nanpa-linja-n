@@ -1,8 +1,8 @@
 /* Full-screen tool: choose areas of a card image, put them in order, clean
  * each one up, and hand the finished PNGs to the caller. Changes nothing itself. */
-import {PIECE_LIMITS,CLEAN,shapeFromBox,shapeFromLoop,moveShape,resizeShape,insideShape,tracePath,openPicture,renderPiece,toPiece,turned,mirrored} from './anki-image-pieces.js?v=122';
-import {MAX_CUT_BYTES,simplifyLine} from './anki-cut-data.js?v=122';
-import {encodeGeneratedPng} from './anki-interchange-media.js?v=122';
+import {PIECE_LIMITS,CLEAN,shapeFromBox,shapeFromLoop,moveShape,resizeShape,insideShape,tracePath,openPicture,renderPiece,toPiece,turned,mirrored} from './anki-image-pieces.js?v=123';
+import {MAX_CUT_BYTES,simplifyLine} from './anki-cut-data.js?v=123';
+import {encodeGeneratedPng} from './anki-interchange-media.js?v=123';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const ICONS={rect:'M4 6h16v12H4z',oval:'M12 6c5 0 8 2.7 8 6s-3 6-8 6-8-2.7-8-6 3-6 8-6z',loop:'M7 17c-4-2-4-9 1-11s11 0 12 4-3 6-6 5-5 1-4 4',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
  whole:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',undo:'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6',redo:'M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6',left:'M4 5v5h5M4 10a8 8 0 1 1 1 7',right:'M20 5v5h-5M20 10a8 8 0 1 0-1 7',mirror:'M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z',flip:'M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z',

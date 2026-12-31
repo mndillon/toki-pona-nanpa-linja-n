@@ -154,6 +154,7 @@ function commitRecord(db, record) {
 
 export async function useFontOnThisSite({ project, normal, literal, packageInfo = null }) {
   // Validate all the input before making any persistent changes.
+  if(packageInfo?.profile==='compact')throw Error('Compact fonts cannot replace an Extended site font.');
   const candidate = buildSiteFontPairRecord({ project, normal, literal });
   const db = await openSiteFontDb();
   try {

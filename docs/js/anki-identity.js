@@ -1,8 +1,8 @@
-import {inertFieldHtml,inertLayoutTag} from './anki-field-html.js?v=122';
-import {compileAnkiTemplate} from './anki-template-import.js?v=122';
-import {extractTextMedia} from './anki-interchange-html.js?v=122';
-import {validTokens,tokensHtml,portableName,tidyTokens} from './anki-study-data.js?v=122';
-import {renderCloze,clozeOrds,occlusionToken,occlusionDefinition,validOcclusionFields,occlusionTemplates,OCCLUSION_CSS,creatableModel} from './anki-note-types.js?v=122';
+import {inertFieldHtml,inertLayoutTag} from './anki-field-html.js?v=123';
+import {compileAnkiTemplate} from './anki-template-import.js?v=123';
+import {extractTextMedia} from './anki-interchange-html.js?v=123';
+import {validTokens,tokensHtml,portableName,tidyTokens} from './anki-study-data.js?v=123';
+import {renderCloze,clozeOrds,occlusionToken,occlusionDefinition,validOcclusionFields,occlusionTemplates,OCCLUSION_CSS,creatableModel} from './anki-note-types.js?v=123';
 /* Anki note identity is independent of internal scheduling identity. Imported
  * model recipes are data only. Only narrowly supported field substitutions
  * can be written back; no original executable template or CSS is emitted. */

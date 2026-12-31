@@ -1,7 +1,7 @@
 /* Shared data-only validation for the native CardEditor extension and backups.
  * No UI, DOM, renderer, IndexedDB or execution of imported source. */
-import {validateBlockMetadata} from './anki-card-blocks.js?v=122';
-import {validTokens} from './anki-study-data.js?v=122';
+import {validateBlockMetadata} from './anki-card-blocks.js?v=123';
+import {validTokens} from './anki-study-data.js?v=123';
 export const CARD_EDITOR_COLUMN='CardEditor';
 export const CARD_EDITOR_MAX_CHARS=256*1024;
 import {TP_SOURCE_LIMIT} from './anki-tp-limits.js?v=114';
@@ -35,7 +35,7 @@ export function validateTpSettings(v){
       const limits={fontPx:[24,120],scale:[1,2],haloWidth:[0,999],audioSpeed:[0.5,2]}[k];
       if(!Number.isFinite(x)||x<limits[0]||x>limits[1]||(k!=='audioSpeed'&&!Number.isInteger(x)))throw Error('Invalid render option '+k);
     }else if(/Color$|^foreground$/.test(k)){if(!/^#[a-f0-9]{6}$/i.test(x))throw Error('Invalid color');}
-    else if(k==='fontKey'){if(!/^[a-zA-Z0-9_-]{1,80}$/.test(x))throw Error('Invalid font key');}
+    else if(k==='fontKey'){if(!/^[a-zA-Z0-9_:-]{1,160}$/.test(x))throw Error('Invalid font key');}
     else if(!({literalFont:['Patrick-Head-Font','Arial','Times New Roman','Courier New','system-ui','__active_text_family__','__active_cartouche_family__'],audioPace:['fast','normal','slow','verySlow','legacy'],align:['left','center','right'],spacing:['default','compact','comfortable']}[k]||[]).includes(x))throw Error('Invalid render option '+k);
   }
   return v;

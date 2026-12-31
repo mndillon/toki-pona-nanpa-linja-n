@@ -484,3 +484,143 @@ body.editor-expanded #pane-glyph .editor-palette-window .inspector{display:flex!
 #pane-preview{padding-top:12px}
 #pane-preview .pane-title{margin-bottom:8px}
 #pane-preview .preview-controls{margin-bottom:6px!important;gap:6px 12px}
+
+/* Dev.5 geometry-only preview, independent of the legacy proof and glyph editor. */
+.shared-preview-workspace{padding:10px 12px;min-width:0}
+.shared-preview-header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.shared-preview-header h2{font-size:1rem;margin:0}.shared-preview-header p{margin:0}
+.shared-preview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.shared-preview-examples{display:grid;gap:5px;min-width:0}
+.shared-example{display:grid;grid-template-columns:minmax(94px,27%) minmax(0,1fr);align-items:center;min-height:84px;border:1px solid var(--border,#d6d6d6);border-radius:7px;padding:4px 8px;gap:5px}
+.shared-example strong{font-size:.84rem;line-height:1.2}.shared-example small{display:block;font-weight:400;font-size:.7rem;opacity:.75}
+.shared-example svg{display:block;width:100%;height:78px;overflow:visible}
+#sharedMeasurements{margin:2px 0;overflow-wrap:anywhere;line-height:1.3}
+.shared-preview-controls{display:grid;gap:6px;min-width:0}
+.shared-pair-selectors{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
+.shared-pair-selectors label,.shared-control-grid label{font-size:.8rem;min-width:0;display:block;margin:0}
+.shared-pair-selectors select,.shared-control-grid select,.shared-control-grid input[type=number]{width:100%;min-width:0;margin:2px 0}
+.shared-control-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center}
+.shared-control-grid input[type=range]{display:block;width:100%;margin:2px 0 0;min-height:20px}
+.shared-control-grid output{float:right;font-variant-numeric:tabular-nums;font-weight:600}
+.shared-control-grid .shared-check{display:flex;gap:5px;align-items:center;min-height:24px}
+.shared-control-grid [hidden]{display:none!important}
+.shared-save-buttons{display:flex;flex-wrap:wrap;gap:4px}
+.shared-save-buttons .btn{font-size:.75rem;min-height:27px;padding:3px 7px}
+.shared-preview-notice{margin:8px 0 0;border-left:3px solid #8a7952;padding-left:8px;line-height:1.35}
+.legacy-proof-panel{margin-top:8px}.legacy-proof-panel>summary{cursor:pointer;font-size:.9rem;font-weight:600}.legacy-proof-panel[open]>summary{margin-bottom:10px}
+@media(max-width:780px){.shared-preview-grid{grid-template-columns:1fr}.shared-example{min-height:74px}.shared-example svg{height:68px}}
+.shared-scope-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 6px;margin:0;font-size:.78rem}
+.shared-scope-line select{width:100%;margin:0;min-width:0}.shared-scope-line strong{grid-column:1/-1;font-size:.76rem}
+.shared-save-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.shared-save-buttons .btn{width:100%;min-width:0;min-height:26px;height:auto;line-height:1.15;white-space:normal;overflow-wrap:anywhere;margin:0}
+
+/* Dev.6: keep structural diagnostics in a separate expandable panel so the
+ * live ligature examples and sliders retain their compact two-column layout. */
+.shared-structure-panel{margin-top:8px;border-top:1px solid var(--border,#d6d6d6);padding-top:6px;min-width:0}
+.shared-structure-panel>summary{cursor:pointer;font-size:.85rem;font-weight:600}
+.shared-structure-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.shared-structure-source,.shared-structure-controls{min-width:0;display:grid;align-content:start;gap:6px}
+.shared-structure-selectors{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sharedStructureInk{display:block;width:100%;height:220px;border:1px solid var(--border,#d6d6d6);border-radius:7px}
+.shared-structure-panel p{margin:0;overflow-wrap:anywhere;line-height:1.35}
+.shared-structure-controls [hidden]{display:none!important}.shared-structure-controls select{width:100%;margin:2px 0}
+@media(max-width:780px){.shared-structure-grid{grid-template-columns:1fr}}
+
+/* Live preview: text and signs on the left, control tabs on the right. */
+.live-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);padding-bottom:7px;margin-bottom:8px}
+.panel .live-tab{margin:0;padding:6px 10px;border:1px solid #c6b7a1;border-radius:8px;background:#fff8eb;font-size:.78rem;font-weight:650}
+.panel .live-tab.active{background:#e7ddfa;border-color:var(--purple);color:var(--purple-dark)}
+.live-side-body>details:not([open]),.live-side-body>div>details:not([open]){display:none}
+.live-side-body details.live-arrange,.live-side-body #fontSettingsPanel{border:0;box-shadow:none;background:transparent;margin:0;padding:0}
+.live-side-body details.live-arrange>summary,.live-side-body #fontSettingsPanel>summary{display:none}
+.live-font .live-main label,.live-side-body .live-row{margin-top:0}
+.live-side-body .live-row{margin-top:5px}
+.live-side-body label{margin-top:0;margin-bottom:0}.live-side-body .btn,.live-side-body button.mini{margin-top:0}
+.live-side-body .live-place{grid-template-columns:minmax(170px,240px) minmax(0,1fr);gap:8px 16px;margin-top:0}
+.live-side-body select,.live-side-body input[type=number]{padding:5px 7px}.live-side-body .live-place select{width:auto;max-width:175px}
+.live-side-body p{margin:6px 0}
+/* Laptop and desktop, landscape: each tab fits the window, and only the part
+ * that needs it scrolls. The disclaimer follows below the first screen. */
+@media(min-width:1000px) and (min-height:560px){
+  body:not(.editor-expanded) .workspace{height:calc(100vh - 96px);min-height:520px;padding:10px 12px}
+  body[data-tab=preview] .workspace,body[data-tab=build] .workspace{grid-template-columns:minmax(0,1fr)}
+  body[data-tab=preview] .sidebar,body[data-tab=build] .sidebar{display:none}
+  .tab{padding:10px 13px 8px}
+  .pane{padding:12px 16px}
+  html:not(.older-tools) #pane-preview.active{display:flex;flex-direction:column;overflow:hidden}
+  html:not(.older-tools) #pane-preview>.pane-title{display:none}
+  html:not(.older-tools) #liveFontMount{flex:1;min-height:0;display:flex;flex-direction:column}
+  html:not(.older-tools) #liveConvert{flex:none;max-height:60%;overflow:auto}
+  html:not(.older-tools) #liveFontWorkspace{flex:1;min-height:0;margin:0;padding:11px 14px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px}
+  html:not(.older-tools) .live-main{display:flex;flex-direction:column;min-height:0}
+  html:not(.older-tools) .live-main .live-scroll{flex:1;min-height:90px;overflow:auto}
+  html:not(.older-tools) .live-main .live-font-out{overflow:visible;width:max-content;min-width:100%}
+  html:not(.older-tools) .live-main textarea{flex:none;height:118px;margin:6px 0;font-size:14px;line-height:1.4}
+  html:not(.older-tools) .live-main p{margin:4px 0 0}
+  html:not(.older-tools) .live-main .live-font-tools{margin:2px 0 7px;gap:5px 14px}
+  .live-main .live-font-tools .btn{margin:0;padding:5px 9px}
+  html:not(.older-tools) .live-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);padding-left:16px}
+  html:not(.older-tools) .live-side-body{flex:1;min-height:0;overflow:auto;padding-right:4px}
+  /* Build & export: export first, names beside it. */
+  #pane-build.active{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0 14px;align-content:start}
+  #pane-build>*{grid-column:1/-1}#pane-build>.pane-title{margin-bottom:4px}
+  #pane-build>.compiler-panel{grid-column:1;grid-row:3;margin:0}
+  #pane-build>.rules-grid{grid-column:2;grid-row:3;grid-template-columns:minmax(0,1fr);align-content:start}
+  #pane-build .rules-grid .panel{padding:11px 14px}#pane-build .rules-grid h3{margin-bottom:5px}#pane-build .rules-grid p{margin-bottom:6px;line-height:1.4}
+  #pane-build .rules-grid .panel:first-child label{display:inline-block;width:135px;margin:6px 0 0;vertical-align:middle}
+  #pane-build .rules-grid .panel:first-child input{width:calc(100% - 145px);padding:5px 7px;margin:5px 0 0}
+  #pane-build .rules-grid .btn{padding:6px 10px;font-size:.78rem;margin-top:7px}
+  /* Metrics: one glyph on the left, a pair on the right. */
+  .typography-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}
+  #fontTypographyPanel .font-typography-group{border:0;padding:4px 0;gap:5px}
+  #pane-typography .pane-title{margin-bottom:8px}#pane-typography .typography-live-block svg{min-height:0;max-height:135px}
+  #pane-typography .panel label{margin-top:3px}#pane-typography .pane-title p,#fontTypographyPanel>p{display:none}#fontTypographyPanel>summary{display:none}#pane-typography h1{font-size:1.2rem}#pane-typography .typography-workspace{padding:9px 14px}#pane-typography .panel button{margin-top:0}#pane-typography .font-typography-fields{margin:0}
+}
+/* Phones and narrow windows. Choosing and installing a font comes first; the
+ * glyph list shows only where a glyph is chosen; the preview stays in sight
+ * while its controls are used. Fields are 16px so that iPhones do not zoom in. */
+@media(max-width:850px){
+  .masthead{padding:8px 10px;gap:7px}.brand small{display:none}.brand strong{font-size:.9rem}
+  .top-actions{width:100%;gap:6px}.top-actions select{flex:1 1 150px;max-width:none}.top-actions .btn{flex:1 1 auto;padding:9px 8px;font-size:.78rem}
+  #statusbar{padding:4px 12px;gap:10px}#statusbar>:last-child{flex:none;font-size:.68rem}
+  .workspace{display:flex;flex-direction:column;padding:8px;gap:8px}
+  body:not([data-tab=glyph]) .sidebar{display:none}
+  .sidebar{height:auto}.sidebar .side-footer{display:none}.side-top{padding:8px 12px 4px}
+  .sidebar .glyph-list{display:flex;flex:none;overflow-x:auto;overflow-y:hidden;padding:2px 10px 9px}.sidebar .glyph-card{flex:0 0 112px}
+  .tabs{padding:0 4px}.tab{flex:1 1 auto;padding:12px 6px 9px;font-size:.77rem}
+  .pane{padding:10px}.panel{padding:11px}
+  input:not([type=checkbox]):not([type=range]):not([type=radio]),select,textarea{font-size:16px!important}
+  .btn,.live-tab,.panel .live-tab{min-height:40px}
+  #pane-preview>.pane-title{display:none}
+  html:not(.older-tools) #liveFontWorkspace{display:flex;flex-direction:column}
+  html:not(.older-tools) .live-main{display:contents}
+  html:not(.older-tools) .live-main .live-scroll{position:sticky;top:0;z-index:4;max-height:36vh;overflow:auto;background:#fffdf7;padding:4px 0;box-shadow:0 5px 7px -5px #0003;touch-action:pan-x pan-y}
+  .live-main .live-font-out{overflow:visible;width:max-content;min-width:100%}
+  .live-main textarea{height:92px}
+  .live-main>.live-font-head p{display:none}
+  .live-side{margin-top:8px}.live-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.panel .live-tab{padding:6px 4px}
+  .live-side-body .live-place{grid-template-columns:minmax(0,1fr)}.live-side-body .live-stage{max-height:300px}
+  .live-side-body input[type=range]{max-width:none;flex:1 1 130px}
+  .live-side-body #liveMoreCharacters{width:100%}
+  #pane-build.active{display:flex;flex-direction:column}
+  #pane-build>.compiler-panel{order:1;margin:0 0 10px}#pane-build>.rules-grid{order:2}#pane-build>.pane-title{margin-bottom:2px}
+  .font-export-main{display:flex;flex-direction:column}
+  .font-export-main .site-first{order:-1}
+  .font-export-actions .btn{flex:1 1 140px}
+  .rules-grid .panel input{width:100%}
+  .typography-columns{display:block}
+}
+@media(max-width:850px){.main-panel,.pane{overflow:visible}.tabs{border-radius:12px 12px 0 0}}
+@media(max-width:400px){.tabs{padding:0 2px;gap:0}.tab{padding:12px 4px 9px;font-size:.72rem}}
+
+.font-sheet{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border-top:1px solid var(--line);margin-top:10px;padding-top:9px}
+.panel .font-sheet label,.panel .font-sheet .btn{margin:0}.panel .font-sheet input{width:210px;padding:6px 8px}.font-sheet .small{flex-basis:100%}
+@media(max-width:850px){.panel .font-sheet input,.font-sheet .btn{width:100%}}
+/* Drawing sheet import */
+@media (min-width:1100px) and (max-width:1500px){.top-actions{gap:6px}.top-actions .btn{padding-left:9px;padding-right:9px;font-size:14px}.top-actions select{max-width:170px}}
+.sheet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;max-height:34vh;overflow:auto;padding:4px;border:1px solid var(--line,#ddd0bd);border-radius:8px}
+.sheet-cell{display:flex;flex-direction:column;align-items:center;font-size:12px;overflow-wrap:anywhere;text-align:center}
+#sheetSpare{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.sheet-spare input{width:100%;box-sizing:border-box}.sheet-warn{color:#b23b30}
+.sheet-fields{display:flex;gap:12px;flex-wrap:wrap}.sheet-field{flex:1 1 200px;display:flex;flex-direction:column;gap:4px}.sheet-field input{width:100%;box-sizing:border-box}
+.sheet-rules{margin:8px 0;padding-left:20px;font-size:14px;line-height:1.45}.sheet-rules li{margin:4px 0}
+#sheetReview h3{margin:12px 0 6px;font-size:15px}

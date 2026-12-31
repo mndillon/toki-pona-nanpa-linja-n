@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>nanpa-linja-n sitelen pona Font Maker v0.3.53</title>
-  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.64.2">
+  <title>nanpa-linja-n sitelen pona Font Maker v0.3.65-dev.6</title>
+  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.66.14">
+<style>html:not(.older-tools) [data-older]{display:none!important}#typoProof svg,.adjustment-example-ink svg{display:block;max-width:100%;height:auto}</style>
 </head>
 <body>
 <header class="masthead">
@@ -54,9 +55,10 @@
     <select id="projectSelect" title="Current project"></select>
     <button id="btnNewProject" class="btn">+ New</button>
     <button id="btnDeleteProject" class="btn danger" type="button" title="Delete the selected project and its saved history">Delete project</button>
-    <button id="btnImportProject" class="btn">Open project</button>
+    <button id="btnImportProject" class="btn" title="Open a project file, or a ZIP or TTF exported from this page">Open project</button>
     <button id="btnStartFromFont" class="btn">Import font</button>
     <button id="btnImportProjectFontZip" class="btn" type="button" title="Create a new editable project from a verified exported font ZIP; bundled licences are reused">Import ZIP</button>
+    <button id="btnImportSheet" class="btn" type="button" title="Make a font from the SP Font Maker 5.0 drawing sheet, filled in and saved as a PDF. The template is inside.">Import sheet</button>
     <button id="btnExportProject" class="btn primary">Save project file</button>
   </div>
 </header>
@@ -72,7 +74,7 @@
   <main class="main-panel">
     <nav class="tabs" aria-label="Studio mode">
       <button class="tab active" data-tab="glyph" aria-selected="true">Draw glyph</button>
-      <button class="tab" data-tab="compound" aria-selected="false">Compounds</button>
+      <button class="tab" data-older data-tab="compound" aria-selected="false">Ligatures</button>
       <button class="tab" data-tab="typography" aria-selected="false">Metrics &amp; kerning</button>
       <button class="tab" data-tab="preview" aria-selected="false">Preview</button>
       <button class="tab" data-tab="build" aria-selected="false">Build & export</button>
@@ -196,12 +198,15 @@
           <label>Long-pi upper edge <input type="number" id="attachPiTop" step="1"></label>
           <label>Long-pi lower edge <input type="number" id="attachPiBottom" step="1"></label>
           </div><button id="btnSaveAttachments" class="btn compact">Confirm attachment geometry</button>
-          <p class="small muted">Measurements come from this imported font where available. Confirm explicitly if its extension glyphs are missing or ambiguous. These values also control the exported font.</p></div>
+          <p class="small muted">Measurements come from this imported font where available. Confirm explicitly if its extension glyphs are missing or ambiguous. They are drawing guides and do not change the exported font.</p></div>
           <h3>Imported source</h3><p id="importState" class="small muted">Blank template. Import a source TTF/OTF to populate glyphs.</p><button id="btnRestoreImported" class="btn compact">Restore selected glyph from font</button></div>
         </div>
       </div>
     </section>
     <section id="pane-compound" class="pane" hidden>
+      <div class="pane-title"><div><h1>Ligatures</h1><p>Design shared-component ligatures using the new geometry engine.</p></div></div>
+      <div id="sharedLigatureMount"></div>
+      <details class="panel legacy-proof-panel" id="legacyLigaturePanel"><summary>Legacy ligature overrides (current exporter)</summary>
       <div class="pane-title"><div><h1>Custom compounds</h1><p>Override one combination without altering its source glyphs.</p></div><span class="tag">Separate from fractional scaling</span></div>
       <div class="compound-controls panel">
         <div class="fields-3"><div><label for="compoundLeft">First glyph</label><select id="compoundLeft"></select></div><div><label for="compoundOperator">Operator</label><select id="compoundOperator"><option value="&">& — generic</option><option value="-">− — stacking</option><option value="+">+ — nesting</option></select></div><div><label for="compoundRight">Second glyph</label><select id="compoundRight"></select></div></div>
@@ -211,33 +216,86 @@
         <div class="canvas-card"><div class="canvas-bar"><strong id="compoundName">toki&pona</strong><span class="small muted">Drag components to position them</span></div><div class="compound-viewport"><svg id="compoundSvg" viewBox="0 0 600 460" role="img" aria-label="Compound composition editor"><rect width="600" height="460" fill="#fffdf7"/></svg></div><p class="canvas-help">Inherited compounds with provable source transforms use the current glyph outlines. Flattened base artwork with an unresolved layout is retained until a custom override is saved. Automatic suggestions use the current glyph bounds and check nesting clearance against drawn outer artwork. The suggestion is not saved until you create an override. Select either component, drag to move it, then use the controls to scale and rotate. Unedited glyphs display the original font artwork as a reference; to export a custom override, first copy or draw both component glyphs. These overrides do not change the source glyphs.</p></div>
         <div class="inspector"><div class="panel"><h3>Selected component</h3><label for="compX">Horizontal offset</label><input id="compX" type="number" step="1"><label for="compY">Vertical offset</label><input id="compY" type="number" step="1"><label for="compScale">Scale <output id="compScaleLabel">1.00</output></label><input id="compScale" type="range" min="0.01" max="2" step="0.01"><label for="compRotation">Rotation (degrees)</label><input id="compRotation" type="number" step="5"><button id="btnResetComponent" class="btn compact">Reset component transform</button></div><div class="panel"><h3>Defined overrides</h3><div id="overrideList" class="override-list"></div></div></div>
       </div>
+      </details>
     </section>
     <section id="pane-preview" class="pane" hidden>
       <div class="pane-title"><h1>Preview</h1></div>
-      <div class="panel preview-build-panel">
-        <div class="wrap-row preview-controls" aria-label="Compiled font preview options">
-          <label for="previewFontMode">Show font
-            <select id="previewFontMode"><option value="both">Both fonts</option><option value="normal">Ligatures only</option><option value="literal">Literal only</option></select>
-          </label>
-          <label for="previewFontSize">Font size
-            <input id="previewFontSize" type="number" min="8" max="256" step="1" value="72" inputmode="numeric"> px
-          </label>
-          <button type="button" class="btn primary" id="btnPreviewBuild">Build preview fonts</button>
-          <span id="previewBuildStatus" class="small muted" role="status">Preview fonts not built yet.</span>
-        </div>
+      <div id="liveFontMount"></div>
+      <div id="sharedPreviewMount" data-older>
+        <section id="sharedPreviewWorkspace" class="panel shared-preview-workspace" aria-label="Direct geometry preview">
+          <div class="shared-preview-header"><h2>Live geometry preview</h2><p id="sharedPreviewStatus" role="status" class="small muted">Loading local outlines…</p></div>
+          <div class="shared-preview-grid">
+            <div class="shared-preview-examples" aria-label="Live examples">
+              <div class="shared-example"><strong>Ordinary text</strong><svg id="sharedOpenInk" role="img" aria-label="Resolved ordinary ligature" viewBox="0 0 1200 1200"></svg></div>
+              <div class="shared-example"><strong>Cartouche <small id="sharedCartSourceStatus">resolved rails</small></strong><svg id="sharedCartInk" role="img" aria-label="Resolved ligature inside cartouche" viewBox="0 0 1200 1200"></svg></div>
+              <div class="shared-example"><strong>Long-pi <small id="sharedPiSourceStatus">resolved rail</small></strong><svg id="sharedPiInk" role="img" aria-label="Resolved ligature inside long-pi" viewBox="0 0 1200 1200"></svg></div>
+              <p id="sharedMeasurements" class="small" role="status"></p>
+            </div>
+            <div class="shared-preview-controls">
+              <div class="shared-pair-selectors"><label>First glyph<select id="sharedFirst" data-shared-edit></select></label><label>Operator<select id="sharedOperator" data-shared-edit><option value="-">- stacking</option><option value="+" selected>+ nesting</option><option value="&amp;">&amp; custom</option></select></label><label>Second glyph<select id="sharedSecond" data-shared-edit></select></label></div>
+              <label class="shared-scope-line small">Editing scope <select id="sharedEditScope" data-shared-edit><option value="global">Global defaults</option><option value="template">First glyph template</option><option value="override">Exact pair override</option></select> <strong id="sharedScope">Global defaults</strong></label>
+              <div class="shared-control-grid">
+                <label id="sharedModeField" hidden>Composition type<select id="sharedMode" data-shared-edit><option value="nest">Nesting</option><option value="stack">Stacking</option><option value="custom">Manual positioning</option></select></label>
+                <label><span id="sharedFirstLabel">Outer glyph size</span> <output id="sharedFirstScaleValue">1</output><input id="sharedFirstScale" type="range" min="0" max="9" step="1" value="9" data-shared-edit></label>
+                <label><span id="sharedSecondLabel">Inner glyph size</span> <output id="sharedSecondScaleValue">1</output><input id="sharedSecondScale" type="range" min="0" max="9" step="1" value="9" data-shared-edit></label>
+                <label id="sharedAutoField" class="shared-check"><input id="sharedAutoFit" type="checkbox" checked data-shared-edit> Automatically fit inner glyph</label>
+                <label>Minimum ink clearance <output id="sharedClearanceValue">20</output><input id="sharedClearance" type="range" min="0" max="1200" step="5" value="20" data-shared-edit></label>
+                <label>Horizontal offset <output id="sharedXValue">0</output><input id="sharedX" type="range" min="-1200" max="1200" step="5" value="0" data-shared-edit></label>
+                <label><span id="sharedYLabel">Vertical offset (up +)</span> <output id="sharedYValue">0</output><input id="sharedY" type="range" min="-1200" max="1200" step="5" value="0" data-shared-edit></label>
+                <label id="sharedGapField" hidden>Vertical separation <output id="sharedGapValue">20</output><input id="sharedGap" type="range" min="-1200" max="1200" step="5" value="20" data-shared-edit></label>
+                <label id="sharedAdvanceField" hidden>Advance width <input id="sharedAdvance" type="number" min="1" max="32766" step="1" placeholder="First glyph" data-shared-edit></label>
+              </div>
+              <div class="shared-save-buttons"><button type="button" class="btn compact" id="sharedSaveGlobal" data-shared-edit>Save as global defaults</button><button type="button" class="btn compact" id="sharedSaveTemplate" data-shared-edit>Use as default for all jan+ ligatures</button><button type="button" class="btn compact" id="sharedSaveOverride" data-shared-edit>Save exact pair override</button><button type="button" class="btn compact" id="sharedResetScope" data-shared-edit>Reset current scope</button><button type="button" class="btn compact" id="sharedUndo" data-shared-edit>Undo</button><button type="button" class="btn compact" id="sharedRedo" data-shared-edit>Redo</button></div>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The first glyph is below the second in - stacking. In + nesting the first glyph is the outer glyph. The ten discrete sizes are ⅛, ¼, ⅓, ⅜, ½, ⅝, ⅔, ¾, ⅞ and 1. Automatic fitting keeps the outer size fixed. The clearance measurement is an approximation with a conservative lower bound. Settings are saved to the active scope on release. Choose Exact pair override before adjusting one pair, or First glyph template to adjust all pairs with that first glyph. Templates apply to the first glyph and operator; exact pair overrides take precedence. Existing legacy overrides remain separate.</p></details>
+            </div>
+          </div>
+          <details id="sharedStructurePanel" class="shared-structure-panel">
+            <summary>Cartouche &amp; long-pi — artwork and attachment settings</summary>
+            <div class="shared-structure-grid">
+              <div class="shared-structure-source">
+                <div class="shared-pair-selectors shared-structure-selectors">
+                  <label>Container<select id="sharedStructureKind"><option value="cartouche">Cartouche</option><option value="long-pi">Long-pi</option></select></label>
+                  <label>Artwork<select id="sharedStructureComponent"><option value="start">Opening glyph</option><option value="extension">Extension</option><option value="end" id="sharedStructureEndOption">Closing glyph</option></select></label>
+                </div>
+                <svg id="sharedStructureInk" role="img" aria-label="Source outline and measured attachment guides" viewBox="0 0 1200 1200"></svg>
+                <p id="sharedStructureSource" class="small" role="status">Load artwork to measure the attachment.</p>
+                <p class="small muted">Green: measured ink edges. Amber: join or straight-span coordinates. The source outline is shown before alignment; see the live examples above for the aligned result.</p>
+                <button type="button" class="btn compact" id="sharedEditStructureGlyph">Edit this artwork in Draw glyph</button>
+              </div>
+              <div class="shared-structure-controls">
+                <p class="small muted">All coordinates are in normalized 1200-UPM font units, Y up. Leave optional join and advance fields blank for the original metric. For a drawn cap, put the join inside its horizontal terminal ink. Cap thickness and separation must match the extension after uniform scaling.</p>
+                <div class="shared-control-grid">
+                  <label>Start join X (blank = advance)<input id="sharedStartJoinX" type="number" min="-32766" max="32766" step="1" placeholder="Auto"></label>
+                  <label>Start advance<input id="sharedStartAdvance" type="number" min="0" max="32766" step="1" placeholder="Original"></label>
+                </div>
+                <div id="sharedEndFields" class="shared-control-grid"><label>End join X (blank = 0)<input id="sharedEndJoinX" type="number" min="-32766" max="32766" step="1" placeholder="Auto"></label><label>End advance<input id="sharedEndAdvance" type="number" min="0" max="32766" step="1" placeholder="Original"></label></div>
+                <label class="small">Rail source<select id="sharedExtensionMode"><option value="artwork">Measure extension artwork</option><option value="manual">Define straight rail bands</option></select></label>
+                <div id="sharedSpanFields" class="shared-control-grid"><label>Straight span left X<input id="sharedSpanMin" type="number" min="-32766" max="32766" step="1" placeholder="Auto"></label><label>Straight span right X<input id="sharedSpanMax" type="number" min="-32766" max="32766" step="1" placeholder="Auto"></label></div>
+                <div id="sharedBandsFields" hidden><div class="shared-control-grid"><label>Lower rail bottom<input id="sharedLowerBottom" type="number" min="-32766" max="32766" step="1"></label><label>Lower rail top<input id="sharedLowerTop" type="number" min="-32766" max="32766" step="1"></label></div><div id="sharedUpperFields" class="shared-control-grid"><label>Upper rail bottom<input id="sharedUpperBottom" type="number" min="-32766" max="32766" step="1"></label><label>Upper rail top<input id="sharedUpperTop" type="number" min="-32766" max="32766" step="1"></label></div></div>
+                <div class="shared-control-grid"><label>Join overlap<input id="sharedRailOverlap" type="number" min="1" max="64" step="1"></label><label>Repeat sample cells<input id="sharedCellRepeat" type="number" min="1" max="4" step="1"></label></div>
+                <div id="sharedTallyFields" class="shared-control-grid"><label>Sample tally count<input id="sharedTallyCount" type="number" min="0" max="8" step="1"></label><label>Tally pitch<input id="sharedTallyPitch" type="number" min="1" max="1200" step="1"></label><label>Tally Y offset<input id="sharedTallyY" type="number" min="-32766" max="32766" step="1"></label></div>
+                <div class="wrap-row"><button type="button" class="btn compact" id="sharedSaveStructure" disabled>Save structural settings</button><button type="button" class="btn compact" id="sharedResetStructure">Reset current recipe</button></div>
+                <p id="sharedStructureStatus" class="small" role="status"></p>
+              </div>
+            </div>
+          </details>
+          <p class="small muted shared-preview-notice">Development preview: geometry is resolved by the new WASM engine using edited or imported structural artwork where available. Incompatible joins are reported, not replaced. The current legacy font exporter does not yet use the new ligature or structural settings.</p>
+        </section>
+      </div>
+      <details class="panel" id="fontSettingsPanel" open><summary>Lines, ends and spacing</summary>
         <div class="preview-adjusters" id="previewAdjusters" aria-label="Font geometry adjustments">
           <div class="preview-adjuster-tabs" role="tablist" aria-label="Geometry control groups">
-            <button type="button" class="preview-adjuster-tab active" id="adjusterTabCartouches" data-adjuster-tab="cartouches" role="tab" aria-controls="adjusterPanelCartouches" aria-selected="true" tabindex="0">Rails &amp; spacing</button>
+            <button type="button" class="preview-adjuster-tab active" id="adjusterTabCartouches" data-adjuster-tab="cartouches" role="tab" aria-controls="adjusterPanelCartouches" aria-selected="true" tabindex="0">Lines &amp; spacing</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabCaps" data-adjuster-tab="caps" role="tab" aria-controls="adjusterPanelCaps" aria-selected="false" tabindex="-1">Cartouche ends</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabPi" data-adjuster-tab="pi" role="tab" aria-controls="adjusterPanelPi" aria-selected="false" tabindex="-1">Pi &amp; long-pi</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabTallies" data-adjuster-tab="tallies" role="tab" aria-controls="adjusterPanelTallies" aria-selected="false" tabindex="-1">Tallies</button>
             <button type="button" class="preview-adjuster-tab" id="adjusterTabAlignment" data-adjuster-tab="alignment" role="tab" aria-controls="adjusterPanelAlignment" aria-selected="false" tabindex="-1">Alignment</button>
-            <button type="button" class="preview-adjuster-tab" id="adjusterTabStacking" data-adjuster-tab="stacking" role="tab" aria-controls="adjusterPanelStacking" aria-selected="false" tabindex="-1">Stacking / &amp; fallback</button>
-            <button type="button" class="preview-adjuster-tab" id="adjusterTabScaling" data-adjuster-tab="scaling" role="tab" aria-controls="adjusterPanelScaling" aria-selected="false" tabindex="-1">Scaling / &amp; nesting</button>
+            <button type="button" class="preview-adjuster-tab" id="adjusterTabStacking" data-adjuster-tab="stacking" role="tab" aria-controls="adjusterPanelStacking" aria-selected="false" tabindex="-1">Stacking (older settings)</button>
+            <button type="button" class="preview-adjuster-tab" id="adjusterTabScaling" data-older data-adjuster-tab="scaling" role="tab" aria-controls="adjusterPanelScaling" aria-selected="false" tabindex="-1">Scaling / &amp; nesting</button>
           </div>
           <section class="preview-adjuster-group" id="adjusterPanelCartouches" role="tabpanel" aria-labelledby="adjusterTabCartouches" data-adjuster-group="cartouches">
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>[jan pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan pona]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[mun,, poki⅔,]</code><div class="adjustment-example-ink" data-geometry-example="[mun,, poki⅔,]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[jan½ pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan½ pona]" aria-hidden="true"></div></div>
@@ -274,8 +332,8 @@
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelCaps" role="tabpanel" aria-labelledby="adjusterTabCaps" data-adjuster-group="caps" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>[jan]</code><div class="adjustment-example-ink" data-geometry-example="[jan]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[toki pona]</code><div class="adjustment-example-ink" data-geometry-example="[toki pona]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[jan½] [pona]</code><div class="adjustment-example-ink" data-geometry-example="[jan½] [pona]" aria-hidden="true"></div></div>
@@ -283,11 +341,11 @@
             <div class="adjustment-controls">
               <h3>Controls</h3>
               <div class="adjustment-control-grid">
-          <div class="preview-adjuster" title="Shape the opening and closing cap curves; 100% uses the Fairfax reference curve. The upper and lower flanges stay joined to the horizontal rails.">
+          <div class="preview-adjuster" data-older title="Shape the opening and closing cap curves; 100% uses the Fairfax reference curve. The upper and lower flanges stay joined to the horizontal rails.">
             <label for="cartoucheEndHeight">End shape <output id="cartoucheEndHeightValue">100%</output></label>
             <input id="cartoucheEndHeight" type="range" min="50" max="190" value="100" step="1">
           </div>
-          <div class="preview-adjuster" title="Adjust the rounded cap side curvature vertically; the upper and lower terminal bands stay joined to the rails.">
+          <div class="preview-adjuster" data-older title="Adjust the rounded cap side curvature vertically; the upper and lower terminal bands stay joined to the rails.">
             <label for="cartoucheEndY">End curve Y <output id="cartoucheEndYValue">0</output></label>
             <input id="cartoucheEndY" type="range" min="-800" max="800" value="0" step="5">
           </div>
@@ -308,12 +366,12 @@
             <input id="cartoucheRightX" type="range" min="-500" max="500" value="0" step="5">
           </div>
               </div>
-              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The left and right cap strokes and offsets are independent. End shape and curve Y adjust the rounded ends while the terminal bands remain joined to the rails.</p></details>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The left and right strokes and positions are independent, and the ends always stay joined to the lines. A drawn or imported end is not changed by the stroke sliders.</p></details>
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelPi" role="tabpanel" aria-labelledby="adjusterTabPi" data-adjuster-group="pi" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>pi telo</code><div class="adjustment-example-ink" data-geometry-example="pi telo" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(telo lete)</code><div class="adjustment-example-ink" data-geometry-example="pi(telo lete)" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(jan½ pona)</code><div class="adjustment-example-ink" data-geometry-example="pi(jan½ pona)" aria-hidden="true"></div></div>
@@ -325,7 +383,7 @@
             <label for="longPiStartHeight">Pi height <output id="longPiStartHeightValue">100%</output></label>
             <input id="longPiStartHeight" type="range" min="35" max="220" value="100" step="1">
           </div>
-          <div class="preview-adjuster" title="Move the native long-pi start up/down without resizing it. Positive is upward.">
+          <div class="preview-adjuster" data-older title="Move the native long-pi start up/down without resizing it. Positive is upward.">
             <label for="longPiStartY">Pi Y <output id="longPiStartYValue">0</output></label>
             <input id="longPiStartY" type="range" min="-800" max="800" value="0" step="5">
           </div>
@@ -333,7 +391,7 @@
             <label for="longPiStartX">Pi X <output id="longPiStartXValue">0</output></label>
             <input id="longPiStartX" type="range" min="-500" max="500" value="0" step="5">
           </div>
-          <div class="preview-adjuster" title="Uniform thickness of the vertical stem and horizontal bar in ordinary sitelen pona pi (pi telo). Independent of long-pi and cartouche rails.">
+          <div class="preview-adjuster" data-older title="Uniform thickness of the vertical stem and horizontal bar in ordinary sitelen pona pi (pi telo). Independent of long-pi and cartouche rails.">
             <label for="ordinaryPiStroke">Pi stroke <output id="ordinaryPiStrokeValue">80</output></label>
             <input id="ordinaryPiStroke" type="range" min="20" max="240" value="80" step="5">
           </div>
@@ -345,12 +403,12 @@
             <label for="longPiRounded">Round Pi tips <input id="longPiRounded" type="checkbox"></label>
           </div>
               </div>
-              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Pi stroke affects ordinary pi. Long-pi stroke and the height, X/Y and rounded tips control the native extended pi.</p></details>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">These change the built-in long pi: its height, position, thickness and rounded corners.</p></details>
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelTallies" role="tabpanel" aria-labelledby="adjusterTabTallies" data-adjuster-group="tallies" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>[jan, jan,,]</code><div class="adjustment-example-ink" data-geometry-example="[jan, jan,,]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[mun,, poki⅔, tenpo½,,,]</code><div class="adjustment-example-ink" data-geometry-example="[mun,, poki⅔, tenpo½,,,]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[jan,,,,,,,,]</code><div class="adjustment-example-ink" data-geometry-example="[jan,,,,,,,,]" aria-hidden="true"></div></div>
@@ -375,10 +433,10 @@
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelAlignment" role="tabpanel" aria-labelledby="adjusterTabAlignment" data-adjuster-group="alignment" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>jan½ pona¼</code><div class="adjustment-example-ink" data-geometry-example="jan½ pona¼" aria-hidden="true"></div></div>
-              <div class="adjustment-example"><code>[jan½ pona⅔,]</code><div class="adjustment-example-ink" data-geometry-example="[jan½ pona⅔,]" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>["&amp;euro;" nanpa⅓ :⅓ wan tu luka nanpa½]</code><div class="adjustment-example-ink" data-geometry-example="[&quot;&amp;euro;&quot; nanpa⅓ :⅓ wan tu luka nanpa½]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(jan½ pona)
 [jan,]</code><div class="adjustment-example-ink" data-geometry-example="pi(jan½ pona)&#10;[jan,]" aria-hidden="true"></div></div>
             </div>
@@ -416,8 +474,8 @@
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelStacking" role="tabpanel" aria-labelledby="adjusterTabStacking" data-adjuster-group="stacking" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>jan-kule jan-pona-kule</code><div class="adjustment-example-ink" data-geometry-example="jan-kule jan-pona-kule" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[jan-kule jan&amp;kule]</code><div class="adjustment-example-ink" data-geometry-example="[jan-kule jan&amp;kule]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(jan-kule jan&amp;kule)</code><div class="adjustment-example-ink" data-geometry-example="pi(jan-kule jan&amp;kule)" aria-hidden="true"></div></div>
@@ -444,8 +502,8 @@
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelScaling" role="tabpanel" aria-labelledby="adjusterTabScaling" data-adjuster-group="scaling" hidden>
-            <div class="adjustment-examples" aria-label="Live examples (Ligatures font)">
-              <h3>Live examples <small>Ligatures font</small></h3>
+            <div class="adjustment-examples" aria-label="Live examples">
+              <h3>Live examples</h3>
               <div class="adjustment-example"><code>jan+kule toki+pona</code><div class="adjustment-example-ink" data-geometry-example="jan+kule toki+pona" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>[jan+kule jan&amp;kule]</code><div class="adjustment-example-ink" data-geometry-example="[jan+kule jan&amp;kule]" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(ijo+jan ijo&amp;jan)</code><div class="adjustment-example-ink" data-geometry-example="pi(ijo+jan ijo&amp;jan)" aria-hidden="true"></div></div>
@@ -463,7 +521,20 @@
               <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Automatic scaling and containment use your current glyph artwork. The compiler chooses a safe available inner size, or stacks an undefined &amp; pair. Saved compound overrides and unchanged inherited artwork take priority. Offsets are limited to available space; use Build preview fonts to inspect the actual exported layout.</p></details>
             </div>
           </section>
-          <p id="previewAdjusterStatus" class="small muted" role="status">Build preview fonts to see the examples. Changes rebuild both fonts after a short pause.</p>
+          <p id="previewAdjusterStatus" class="small muted" role="status">Changes show at once and are used in the exported fonts.</p>
+        </div>
+      </details>
+      <details class="panel legacy-proof-panel" id="legacyProofPanel" data-older><summary>Legacy compiled-font proof and structural controls (manual build)</summary>
+      <div class="panel preview-build-panel">
+        <div class="wrap-row preview-controls" aria-label="Compiled font preview options">
+          <label for="previewFontMode">Show font
+            <select id="previewFontMode"><option value="both">Both fonts</option><option value="normal">Ligatures only</option><option value="literal">Literal only</option></select>
+          </label>
+          <label for="previewFontSize">Font size
+            <input id="previewFontSize" type="number" min="8" max="256" step="1" value="72" inputmode="numeric"> px
+          </label>
+          <button type="button" class="btn primary" id="btnPreviewBuild">Build legacy proof fonts</button>
+          <span id="previewBuildStatus" class="small muted" role="status">Preview fonts not built yet.</span>
         </div>
         <label class="preview-test-label" for="previewTestText">Test text (type anything)</label>
         <textarea id="previewTestText" class="preview-test-text" rows="8" spellcheck="false" aria-label="Arbitrary text to shape using the compiled font">toki pona [jan pona]
@@ -486,13 +557,15 @@ pi(telo lete) pi jan
         <label class="small"><input id="previewParsed" type="checkbox" checked> Show parsed preview (in addition to native font preview)</label>
         <div id="compiledPreviewOutput" class="compiled-preview-output" aria-label="Compiled font preview" aria-live="polite"></div>
       </div>
+      </details>
     </section>
     <section id="pane-typography" class="pane" hidden>
-      <div class="pane-title"><div><h1>Metrics &amp; kerning</h1><p>Set glyph spacing, adjust pairs, and see the effect before compiling the font.</p></div><button class="btn compact" id="btnOpenCurrentMetrics" type="button">Use selected glyph</button></div>
+      <div class="pane-title"><div><h1>Metrics &amp; kerning</h1><p>Set glyph spacing, adjust pairs, and see the effect at once.</p></div><button class="btn compact" id="btnOpenCurrentMetrics" type="button">Use selected glyph</button></div>
       <div class="panel typography-workspace">
         <details id="fontTypographyPanel" class="font-typography-panel" open>
           <summary>Font metrics and kerning controls</summary>
           <p class="small muted">Edit spacing here while designing the font. Changes in the diagrams are immediate; click Save to store an override. Units are font units (1200 per em). Blank fields retain the imported/template font metrics.</p>
+          <div class="typography-columns">
           <div class="font-typography-group">
             <strong>Glyph spacing</strong>
             <label for="typoGlyph">Glyph</label><select id="typoGlyph" aria-label="Glyph to space"></select>
@@ -501,7 +574,7 @@ pi(telo lete) pi jan
               <label>Left bearing <input id="typoBearing" type="number" min="-32768" max="32767" step="1" placeholder="Original"></label>
             </div>
             <div class="wrap-row"><button type="button" class="btn compact" id="btnSaveGlyphMetrics">Save spacing</button><button type="button" class="btn compact" id="btnResetGlyphMetrics">Use original</button></div>
-            <div class="typography-live-block"><strong>Live metrics diagram</strong><svg id="typoMetricsDiagram" viewBox="0 0 720 166" role="img" aria-label="Glyph advance and side-bearing diagram" preserveAspectRatio="xMidYMid meet"></svg><small id="typoMetricsLiveStatus" class="small muted" role="status">Illustrative metrics; compiled TTF proof is authoritative.</small></div>
+            <div class="typography-live-block"><strong>Live metrics diagram</strong><svg id="typoMetricsDiagram" viewBox="0 0 720 166" role="img" aria-label="Glyph advance and side-bearing diagram" preserveAspectRatio="xMidYMid meet"></svg><small id="typoMetricsLiveStatus" class="small muted" role="status">Illustrative metrics; the font’s own drawing is shown below.</small></div>
             <small id="typoGlyphStatus" class="small muted" role="status"></small>
           </div>
           <div class="font-typography-group">
@@ -512,11 +585,12 @@ pi(telo lete) pi jan
               <label>Adjustment <input id="typoPairValue" type="number" min="-32768" max="32767" step="1" value="0"></label>
             </div>
             <div class="wrap-row"><button type="button" class="btn compact" id="btnSavePairKern">Save pair</button><button type="button" class="btn compact" id="btnRemovePairKern">Remove pair</button></div>
-            <div class="typography-live-block"><strong>Live pair spacing diagram</strong><svg id="typoPairDiagram" viewBox="0 0 720 170" role="img" aria-label="Two glyphs with adjustable spacing" preserveAspectRatio="xMidYMid meet"></svg><small id="typoPairLiveStatus" class="small muted" role="status">Live positioning sketch (not the compiled TTF).</small></div>
-            <button id="btnRefreshMetricsProof" class="btn compact" type="button">Build font proof</button>
-            <strong>Compiled-font proof</strong>
-            <div id="typoProof" class="font-typography-proof" aria-label="Kerning proof with last compiled font"></div>
-            <small id="typoProofStatus" class="small muted" role="status">Build preview fonts after saving to proof the real TTF.</small>
+            <div class="typography-live-block"><strong>Live pair spacing diagram</strong><svg id="typoPairDiagram" viewBox="0 0 720 170" role="img" aria-label="Two glyphs with adjustable spacing" preserveAspectRatio="xMidYMid meet"></svg><small id="typoPairLiveStatus" class="small muted" role="status">Positioning sketch.</small></div>
+            <button id="btnRefreshMetricsProof" class="btn compact" type="button" hidden>Refresh</button>
+            <strong>In your font</strong>
+            <div id="typoProof" class="font-typography-proof" aria-label="The pair as your font draws it"></div>
+            <small id="typoProofStatus" class="small muted" role="status">Saved changes show here at once.</small>
+          </div>
           </div>
           <details class="font-typography-classes">
             <summary>Kerning classes (advanced)</summary>
@@ -532,6 +606,7 @@ pi(telo lete) pi jan
     </section>
     <section id="pane-build" class="pane" hidden>
       <div class="pane-title"><h1>Build & export</h1></div>
+      <p class="small muted">The exported fonts are made from the same font that the Preview tab shows. Each finished font is compared with it before it is saved.</p>
       <div class="rules-grid">
         <div class="panel"><h3>Font identity</h3>
           <p class="small muted">These values are written into the actual OpenType name table. Project ID is distinct from the browser's internal IndexedDB key.</p>
@@ -549,7 +624,7 @@ pi(telo lete) pi jan
           <button id="btnExportRegistry" class="btn">Export custom-name Unicode manifest</button>
         </div>
       </div>
-      <details class="panel advanced-font-settings">
+      <details class="panel advanced-font-settings" data-older>
         <summary>Advanced font settings</summary>
         <div class="font-settings-content">
           <label for="hintRasterization">Rasterization profile</label>
@@ -561,11 +636,16 @@ pi(telo lete) pi jan
         <div class="font-export-layout">
           <div class="font-export-main">
         <div class="font-export-actions">
-          <button id="btnBuildFonts" class="btn primary" type="button">Export fonts ZIP</button>
-          <button id="btnUseOnSite" class="btn" type="button" title="Compile and save the font pair to this browser’s shared site font library">Use on this site</button>
-          <button id="btnImportFontZip" class="btn" type="button" title="Install a verified font-pair ZIP exported on this or another computer">Import font ZIP</button>
+          <button id="btnBuildCompact" class="btn primary" type="button">Export Compact fonts</button>
+          <button id="btnBuildExtended" class="btn primary" type="button">Export Extended fonts</button>
         </div>
-        <p class="font-site-help">Use on this site installs the compiled font pair in this browser. Export fonts ZIP creates a portable ZIP with a verified manifest; Import font ZIP installs a saved pair on another device. Fonts remain local to this browser and website, not shared with other visitors.</p>
+        <p class="font-site-help"><strong>Compact:</strong> sitelen pona, ASCII, fractions, and the characters you chose under “Characters in the small font” in the Preview tab. About half a megabyte.</p>
+        <p class="font-site-help"><strong>Extended:</strong> the same signs, plus every character in Fairfax and in your imported font, and codes such as &amp;hearts; inside double quotes. About 4 megabytes. Each export is a ZIP with four fonts: Ligatures and Literal, in TTF and WOFF2.</p>
+        <div class="font-export-actions site-first">
+          <button id="btnUseOnSite" class="btn" type="button" title="Install the Extended fonts in this browser for use across the site">Use on this site</button>
+          <button id="btnImportFontZip" class="btn" type="button" title="Install a verified Extended or legacy font-pair ZIP">Import font ZIP</button>
+        </div>
+        <p class="font-site-help site-first">Use on this site installs the Extended fonts in your browser for use across all applications on nanpa-linja-n.com. They remain available in this browser between visits unless you clear its site data. No download or system font installation is required. To use a font you already have on this phone or computer, tap Import font ZIP and choose an Extended package (or an earlier compatible package).</p>
           </div>
           <section class="installed-site-fonts" aria-labelledby="installedSiteFontsHeading">
             <div class="installed-site-fonts-heading">
@@ -576,6 +656,11 @@ pi(telo lete) pi jan
             <p id="installedSiteFontsMessage" class="small muted" role="status" aria-live="polite">Loading installed fonts…</p>
             <ul id="installedSiteFontsList" aria-label="User-installed site font pairs"></ul>
             <p class="small muted installed-site-fonts-help">Only fonts installed in this browser. Deleting a font does not delete its editable project.</p>
+        <div class="font-sheet"><strong>Font sheet</strong>
+          <label for="sheetAuthor">Designer (nimi mama)</label><input id="sheetAuthor" type="text" maxlength="80" placeholder="Leave empty to write it in">
+          <label for="sheetLicence">Licence box to tick</label><select id="sheetLicence"><option value="">Automatic</option><option value="ofl">SIL Open Font License</option><option value="cc0">CC0 (public domain)</option><option value="reserved">All rights reserved</option><option value="other">Other</option></select>
+          <button id="btnFontSheet" class="btn" type="button">Export font sheet (PDF)</button>
+          <span class="small muted">Every sign, letter and compound of the font, on the SP Font Maker sheet. Print it with “fit to page”.</span></div>
           </section>
         </div>
         <details id="fontQualityPanel" class="font-quality-panel">
@@ -593,14 +678,15 @@ pi(telo lete) pi jan
   <p><strong>Disclaimer:</strong> This tool is provided “as is”, with no claim, guarantee, or warranty that the output is correct, complete, or suitable for any purpose. You are responsible for verifying results.
     <span class="tpLine">sona: ilo ni li lon nasin “as is”. mi pana ala e wawa pona. sina o lukin e ni: sitelen li pona anu seme.</span>
   </p>
-  <p>By importing, modifying or exporting a font, you confirm that you have the necessary rights and have complied with applicable font licences, notices, attribution requirements and distribution restrictions. <strong>You accept full responsibility for all fonts you produce, use or distribute.</strong> The Font Maker does not verify licence compatibility or grant permissions to use third-party fonts.</p>
+  <p>By importing, modifying or exporting a font, you confirm that you have the necessary rights and have complied with applicable font licences, notices, attribution requirements and distribution restrictions. <strong>You accept full responsibility for all fonts you produce, use or distribute.</strong> The Font Maker does not verify licence compatibility or grant permissions to use third-party fonts. <a href="./file-maker/licences.html">Credits and licences</a></p>
 </footer>
 <div id="modal" class="modal" hidden aria-modal="true" role="dialog"><div class="modal-card"><div class="modal-title"><strong id="modalTitle">New project</strong><button id="modalClose" class="mini" aria-label="Close dialog">✕</button></div><div id="modalBody"></div></div></div>
-<input type="file" id="fileImportProject" accept=".json,application/json" hidden>
+<input type="file" id="fileImportProject" accept=".json,application/json,.zip,application/zip,.ttf,font/ttf" hidden>
 <input type="file" id="fileImportFont" accept=".ttf,.otf,font/ttf,font/otf" hidden>
+<input type="file" id="fileImportSheet" accept=".pdf,application/pdf" hidden>
 <input type="file" id="fileImportProjectFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="fileImportFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-<script type="module" src="./file-maker/js/app.js?v=0.3.64.2-ui.2"></script>
+<script type="module" src="./file-maker/js/app.js?v=0.3.66-live.14"></script>
 <script>
   const productionHosts = new Set([
         'nanpa-linja-n.com',

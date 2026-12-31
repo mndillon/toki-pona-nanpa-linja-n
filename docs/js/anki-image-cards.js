@@ -1,11 +1,11 @@
 /* Turns pieces cut from a card image into new cards of the same deck. The
  * card they come from is never changed. Pieces can be opened and changed again. */
-import {readLibraryDeck,saveLibraryCards} from './anki-study-storage.js?v=122';
-import {validateCut} from './anki-cut-data.js?v=122';
-import {validTokens} from './anki-study-data.js?v=122';
-import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=122';
-import {APPLICATION_URL,storedProvenance} from './anki-provenance.js?v=122';
-import {TRANSCRIPTION_PENDING,patchReaderTranscription} from './anki-reader-transcription.js?v=122';
+import {readLibraryDeck,saveLibraryCards} from './anki-study-storage.js?v=123';
+import {validateCut} from './anki-cut-data.js?v=123';
+import {validTokens} from './anki-study-data.js?v=123';
+import {parseGeneratedCardHtml} from './anki-package-exporter.js?v=123';
+import {APPLICATION_URL,storedProvenance} from './anki-provenance.js?v=123';
+import {TRANSCRIPTION_PENDING,patchReaderTranscription} from './anki-reader-transcription.js?v=123';
 const FIELD='Cut from image',tokens=(c,side)=>validTokens(c[side+'Tokens']||parseGeneratedCardHtml(c[side]));
 // Local pictures on the given sides, once each, in card order.
 export function cuttableImages(card,sides=['front','back'],{covered=true}={}){
@@ -63,7 +63,7 @@ export function savedMessage(r){
 // Opens the tool for one card. Resolves to the result of the save, to
 // {open: card ID} if the person wants to see a card, or to null.
 export async function cutCardImages({deckId,cardId,sides,covered,filename=null,studying=false}){
-  const {openImageCutter}=await import('./anki-image-cutter.js?v=122'),{deck,assets}=await readLibraryDeck(deckId),card=deck.cards.find(c=>c.id===cardId);if(!card)throw Error('This card was deleted in another window.');
+  const {openImageCutter}=await import('./anki-image-cutter.js?v=123'),{deck,assets}=await readLibraryDeck(deckId),card=deck.cards.find(c=>c.id===cardId);if(!card)throw Error('This card was deleted in another window.');
   const media=new Map(assets.map(a=>[a.filename,a.blob])),images=cuttableImages(card,sides,{covered}).filter(i=>media.get(i.filename)instanceof Blob);
   if(!images.length)throw Error('This card has no image that can be cut.');
   // While studying, the answers of other cards are not shown.

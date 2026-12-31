@@ -113,3 +113,7 @@ export function importedGlyphContours(bytes,codepoint,shift={x:0,y:0}){
  if(!contours.length)throw Error('This imported glyph contains no editable vector contours');
  return contours;
 }
+/* The same conversion for outlines already in 2048-unit font space. */
+export function editableContours(raw,shift={x:0,y:0}){
+ return raw.map(points=>quadraticAsCubic(points,(x,y)=>fontToPixel(x,y,shift))).filter(Boolean);
+}

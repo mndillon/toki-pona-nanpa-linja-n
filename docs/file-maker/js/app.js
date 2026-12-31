@@ -2,7 +2,7 @@ import {ARTBOARD_WIDTH,ARTBOARD_HEIGHT,fitScale,clampOffset,zoomAt,artboardPoint
 import {DEFAULT_GRID_SPACING,GRID_STORAGE_KEY,normalizeGridSpacing,snapGridPoint,shouldSnapDrawingTool,drawGridOverlay} from './editor-grid.js?v=0.3.51';
 import {computeEditorShift,fontToPixel} from './font-coordinates.js';
 import {referenceSilhouettePixels} from './reference-silhouette.js';
-import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.62.2';
+import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.66-live.14';
 import {validTokiPonaCustomName} from './toki-pona-name.js';
 import {svgFromTrace} from './tracer.js';
 import {makeBezierAnchor,moveBezierAnchor,dragBezierTangent,dragBezierClosingTangent,bezierPath,bezierDraftPath,combineGlyphPaths,inferRasterPath} from './bezier.js?v=0.3.42.2';
@@ -20,25 +20,39 @@ import {historyGlyphIndex,historyWouldSwitchGlyph} from './history-navigation.js
 import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_ALPHA} from './fill-regions.js?v=0.3.41.aa1';
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
-import {importedGlyphContours} from './imported-outline.js?v=0.3.42.2';
-import {initializeGeometry,traceGlyph,usingWasm,compileBoth,inspectImportedFont,inspectAttachmentGeometry,wasmStatus} from './wasm-bridge.js?v=0.3.64-rc.1-ui.2';
+import {importedGlyphContours} from './imported-outline.js?v=0.3.66-live.14';
+import {initializeGeometry,traceGlyph,usingWasm,inspectImportedFont,inspectAttachmentGeometry,wasmStatus,exportProfileCodec} from './wasm-bridge.js?v=0.3.66-live.14';
+import {setupSharedPreview} from './shared-preview-ui.js?v=0.3.65.6-profile-selection';
+import {ownSlots,syncDrawnSlots,freeSlot,startingGlyph,DRAWN_LIMIT} from './live-font-drawn.js?v=0.3.66-live.14';
+import {projectIn} from './font-project-table.js?v=0.3.66-live.14';
+import {buildFontSheet} from './font-sheet.js?v=0.3.66-live.14';
+import {setupSheetImport} from './sheet-dialog.js?v=0.3.66-live.14';
+import {buildFontPair} from './live-font-build.js?v=0.3.66-live.14';
+import {converted} from './live-font-convert.js?v=0.3.66-live.14';
+import {liveSettings,samePair} from './live-font-arrange.js?v=0.3.66-live.14';
+import {setupLiveFont,drawLine} from './live-font-preview.js?v=0.3.66-live.14';
+// The retired editors stay reachable while old projects are being checked.
+if(new URLSearchParams(location.search).has('older-tools'))document.documentElement.classList.add('older-tools');
+// The older editors, and the 1 MB of placements they use, load only then.
+const olderTools=()=>document.documentElement.classList.contains('older-tools');
+const {suggestCompound}=olderTools()?await import('./compound-layout.js?v=0.3.64-rc.1'):{suggestCompound:()=>({})};
 import {compilePreviewInWorker} from './preview-compiler.js?v=0.3.64.2-ui.2';
 import {listProjects,loadProject,saveWorkspace,loadProjectHistory,deleteProject} from './storage.js';
 import {makeZip} from './zip.js';
-import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.62.1';
-import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.62.1';
+import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.65.6-profile-selection';
+import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.65.6-profile-selection';
 import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.69';
-import {createPortableFontPairZip,readPortableFontPairZip} from './portable-font-pair.js?v=0.3.62';
-import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.41';
+import {finishExportProfile,loadFontRepertoires,validateExtendedRepertoire} from './font-export-profiles.js?v=0.3.66-live.14';
+import {createPortableFontPairZip,readPortableFontPairZip,requireSiteFontProfile} from './portable-font-pair.js?v=0.3.65-profile-selection';
+import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.65-profile-selection';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';
 import {inspectProjectQuality} from './font-quality.js?v=0.3.50';
 import {typographyOf,checkTypography,isProtectedSpacingSlot,setGlyphMetrics,setKerningPair,resolveKerningPairs} from './font-typography.js?v=0.3.50';
 import {fontHasCodepoint,registerFont,rasterizeFontGlyph,rasterizeFontGlyphAligned} from './font-import.js';
 import {compoundPreviewKind,compoundPreviewStatus} from './compound-preview.js';
-import {suggestCompound} from './compound-layout.js?v=0.3.64-rc.1';
 import {normalizeImportedFont} from './otf-to-ttf.js';
 import {mapImportedLigaturesToUcsur} from './ucsur-ligature-import.js';
-import {IMPORT_ACK,defaultLicensing,fontNameMetadata,evaluateExport,licenceFiles,readLicenceDocument} from './licensing.js';
+import {IMPORT_ACK,base64ToBytes,defaultLicensing,fontNameMetadata,evaluateExport,licenceFiles,readLicenceDocument} from './licensing.js';
 import {ensureGlyphLayers,activeLayer,layerCanEdit,selectLayer,addLayer,duplicateLayer,removeLayer,moveLayer,updateLayer,updateLayerPath,otherLayerPaths,compositeLayerPath,hasCompositingModes,rawExportLayerPaths,originalVisibleLayerPaths,LAYER_MODES} from './glyph-layers.js?v=0.3.48.0';
 import {setupEditorPalettes} from './editor-palettes.js?v=0.3.43.0';
 import {createLinkedComponentLayer,normalizeComponent,resolveLinkedGlyphPaths,linkedDependents,transformSvgPath,hasLinkedComponents} from './linked-components.js?v=0.3.48.0';
@@ -72,11 +86,16 @@ let previewAdjusterTimer=0,previewAdjusterNeedsRebuild=false,previewAdjusterDueA
 let previewAdjusterStart=null;
 const previewFaces=[];
 let fontActionBusy=false;
+let sharedPreview=null;
+let liveFont=null;
+// Ephemeral drawing guides from the shared structural workspace. These are
+// never stored as ink, and never leak into another glyph or project.
+let sharedAttachmentGuide=null;
 let installedSiteFonts=null;
 function setFontActionBusy(value){
   fontActionBusy=!!value;
   installedSiteFonts?.setBusy(fontActionBusy);
-  for(const id of ['btnBuildFonts','btnUseOnSite','btnImportFontZip']){const button=$(id);if(button)button.disabled=fontActionBusy||(id!=='btnBuildFonts'&&!storageAvailable);}
+  for(const id of ['btnBuildCompact','btnBuildExtended','btnUseOnSite','btnImportFontZip','btnFontSheet']){const button=$(id);if(button)button.disabled=fontActionBusy||(['btnUseOnSite','btnImportFontZip'].includes(id)&&!storageAvailable);}
 }
 
 function invalidateCompiledPreview(){
@@ -84,6 +103,7 @@ function invalidateCompiledPreview(){
   if(compiledPreview && !keepPreviewOnGeometryChange){compiledPreview=null;showPreviewState();}
 }
 function clearCompiledPreview(){
+  sharedPreview?.close();
   clearTimeout(previewAdjusterTimer);
   previewAdjusterDueAt=0;
   previewAdjusterStart=null;
@@ -176,8 +196,20 @@ async function applyChange(change,direction){
   }else if(change.target==='previewAdjustments'){
     project.settings.previewAdjustments=data;
     refreshPreviewAdjusters();
-    keepPreviewOnGeometryChange=true;
+    keepPreviewOnGeometryChange=false;
     scheduleGeometryRebuild();
+  }else if(change.target==='liveFont'){
+    if(data==null)delete project.settings.liveFont;else project.settings.liveFont=data;
+  }else if(change.target==='drawnCompound'){
+    if(data.liveFont==null)delete project.settings.liveFont;else project.settings.liveFont=data.liveFont;
+    for(const [key,g] of Object.entries(data.glyphs||{[change.key]:data.glyph}))if(g==null)delete project.glyphs[key];else project.glyphs[key]=g;
+    await selectGlyph(slotIndex);
+  }else if(change.target==='sharedComposition'){
+    if(data==null)delete project.settings.sharedComposition;else project.settings.sharedComposition=data;
+    void sharedPreview?.refresh();
+  }else if(change.target==='sharedStructures'){
+    if(data==null)delete project.settings.sharedStructures;else project.settings.sharedStructures=data;
+    void sharedPreview?.refresh();
   }else if(change.target==='hinting'){
     project.settings.hinting=data;refreshHintingUI();
   }else if(change.target==='identity'){
@@ -245,9 +277,9 @@ function refreshAttachmentUI(){
     ['attachPiTop','longPiTop'],['attachPiBottom','longPiBottom']])$(id).value=Math.round(p[key]);
   $('attachmentNotice').textContent=project?.sourceFont?
     (!p.hasCartoucheMeasurement||!p.hasLongPiMeasurement
-      ? 'The imported font does not define measurable UCSUR cartouche/long-pi extensions. These coordinates are reference guides only; the exported TTF generates its own cartouche and long-pi rails using the Rails & spacing controls.'
-      : 'Source attachment measurements are shown as reference guides. Exported cartouches and long-pi use the Rails & spacing controls.'):
-    'Reference attachment guides. Exported cartouches and long-pi use the Rails & spacing controls.';
+      ? 'The imported font does not define measurable UCSUR cartouche/long-pi extensions. These coordinates are reference guides only; the exported TTF generates its own cartouche and long-pi rails using the Lines & spacing controls.'
+      : 'Source attachment measurements are shown as reference guides. Exported cartouches and long-pi use the Lines & spacing controls.'):
+    'Reference attachment guides. Exported cartouches and long-pi use the Lines & spacing controls.';
 }
 function saveAttachmentGeometry(){
   const old=project.settings.attachmentGeometry||null;
@@ -261,12 +293,12 @@ function saveAttachmentGeometry(){
   }
   p.geometryConfirmed=true;project.settings.attachmentGeometry=p;
   recordChange('geometry','attachmentGeometry',old,p);drawMetricGuides();refreshAttachmentUI();saveSoon();
-  status('Reference attachment positions saved. Exported cartouche/long-pi geometry is controlled by Rails & spacing.');
+  status('Reference attachment positions saved. Exported cartouche/long-pi geometry is controlled by Lines & spacing.');
 }
-function defaultIdentity(name,id){return {family:name,style:'Regular',version:'1.0.0',postScriptName:(name.replace(/[^a-zA-Z0-9-]/g,'').slice(0,47)||'SitelenPona')+'-Regular',projectId:id};}
+function defaultIdentity(name,id){return {family:[...String(name)].slice(0,60).join('').trim()||'Untitled',style:'Regular',version:'1.0.0',postScriptName:(name.replace(/[^a-zA-Z0-9-]/g,'').slice(0,47)||'SitelenPona')+'-Regular',projectId:id};}
 function newProject(name='Untitled font'){const id=uid();return {version:1,id,name,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),template:'sp-font-maker-v5',glyphs:{},compounds:{},editorDrafts:{},settings:{drawing:{...DEFAULT_DRAWING_PREFERENCES},fontIdentity:defaultIdentity(name,id),tallyPitch:10,tallyStroke:3,tallyPadding:8,fractionalScales:[1,.75,2/3,.5,1/3,.25],previewAdjustments:{fractionalVerticalAlignment:100,stackHorizontalOffset:0,stackVerticalSeparation:0,stackBaselineOffset:0,compoundSize:100,compoundOffsetX:0,compoundOffsetY:0,compoundClearance:20,glyphPadding:0,cartoucheTop:1000,cartoucheBottom:-210,cartoucheStroke:80,cartoucheLeftStroke:80,cartoucheRightStroke:80,cartoucheEndHeight:100,cartoucheEndY:0,cartoucheLeftX:0,cartoucheRightX:0,cartoucheEdgePadding:0,cartoucheContentOffset:0,longPiStartHeight:100,longPiStartY:0,longPiStartX:0,ordinaryPiStroke:80,longPiStroke:80,longPiRounded:false,tallyLength:250,tallyY:0,tallySpacing:160,verticalPaddingTop:0,verticalPaddingBottom:0}},sourceFont:null,licensing:defaultLicensing()};}
 function identity(){if(!project.settings)project.settings={};if(!project.settings.fontIdentity)project.settings.fontIdentity=defaultIdentity(project.name,project.id);return project.settings.fontIdentity;}
-function refreshIdentity(){if(!project)return;const i=identity();for(const [key,id] of [['family','fontFamily'],['style','fontStyle'],['version','fontVersion'],['postScriptName','fontPostScript'],['projectId','fontProjectId']])$(id).value=i[key]||'';}
+function refreshIdentity(){if(!project)return;if($('sheetAuthor')){$('sheetAuthor').value=project.settings?.sheet?.author||'';$('sheetLicence').value=project.settings?.sheet?.licence||'';}const i=identity();for(const [key,id] of [['family','fontFamily'],['style','fontStyle'],['version','fontVersion'],['postScriptName','fontPostScript'],['projectId','fontProjectId']])$(id).value=i[key]||'';}
 function saveIdentity(){if(!project)return false;
   const family=$('fontFamily').value.trim(),style=$('fontStyle').value.trim(),version=$('fontVersion').value.trim(),postScriptName=$('fontPostScript').value.trim(),projectId=$('fontProjectId').value.trim();
   if(!family||family.length>90||!style||!/^[a-zA-Z0-9.-]{1,32}$/.test(version)||!/^[a-zA-Z0-9_-]{1,55}$/.test(postScriptName)||!projectId||projectId.length>128){status('Font identity invalid: supply a family, style, version, PostScript name and project ID.',true);return false;}
@@ -274,12 +306,12 @@ function saveIdentity(){if(!project)return false;
 }
 // Typography editing lives in its own Metrics & kerning workspace.
 // This changes only font table data, never the editable glyph geometry.
-function typographyOptions(){return slots.map(s=>`<option value="${s.index}">${escapeHtml(glyphLibraryName(s,s.index,s))}</option>`).join('');}
+function typographyOptions(){return ownSlots(slots).map(s=>`<option value="${s.index}">${escapeHtml(glyphLibraryName(s,s.index,s))}</option>`).join('');}
 function typographySlotName(i){return glyphLibraryName(slots[i],i,slots[i]);}
 function refreshTypographyUI(){
  if(!project||!slots.length||!$('typoGlyph'))return;
  const ids=['typoGlyph','typoLeft','typoRight'];
- for(const id of ids){const el=$(id);if(el.options.length!==slots.length){const keep=el.value;el.innerHTML=typographyOptions();el.value=keep||String(slotIndex);}}
+ for(const id of ids){const el=$(id);if(el.options.length!==ownSlots(slots).length){const keep=el.value;el.innerHTML=typographyOptions();el.value=keep||String(slotIndex);}}
  const data=typographyOf(project),id=$('typoGlyph').value||String(slotIndex);
  const metric=data.glyphs[id]||{};
  $('typoAdvance').value=metric.advance??'';$('typoBearing').value=metric.leftBearing??'';
@@ -302,11 +334,11 @@ function renderTypographyProof(){
  const a=slots[Number($('typoLeft').value)],b=slots[Number($('typoRight').value)],proof=$('typoProof');
  proof.replaceChildren();
  if(!a||!b)return;
- const cps=[a.codepoint,b.codepoint];
- proof.textContent=cps.every(cp=>Number.isInteger(cp))?String.fromCodePoint(...cps):`${a.word} ${b.word}`;
- proof.style.fontSize='62px';
- proof.style.fontFamily=compiledPreview?.normal?`"${compiledPreview.normal}"`:'sans-serif';
- $('typoProofStatus').textContent=compiledPreview?.normal?'Showing last compiled Ligatures TTF; adjust values, then rebuild preview fonts to see the change.':'Build preview fonts to proof actual TTF kerning; this text is not a geometry simulation.';
+ const model=liveFont?.model;
+ if(!model){proof.textContent='Loading…';return;}
+ // Typed letters are quoted, or the font would read them as the name of a sign.
+ const piece=slot=>slot.kind==='ascii'?`"${slot.codepoint===34?'&quot;':String.fromCodePoint(slot.codepoint)}"`:Number.isInteger(slot.codepoint)?String.fromCodePoint(slot.codepoint):`${slot.word} `;
+ proof.append(drawLine(model,(piece(a)+piece(b)).replace('""',''),62).svg);
 }
 // Immediate, non-destructive metric/kerning diagram. Source-font native metrics
 // are not available to JS: unspecified values use a clearly labelled schematic
@@ -328,7 +360,7 @@ function typographyDraftInt(id,stored,fallback,min,max){
 }
 function typographySampleCharacter(i){
  const slot=slots[Number(i)];if(!slot)return '?';
- return Number.isInteger(slot.codepoint)?String.fromCodePoint(slot.codepoint):(slot.word||'?');
+ return Number.isInteger(slot.codepoint)&&slot.codepoint<0xe000?String.fromCodePoint(slot.codepoint):(slot.word||'?');
 }
 function renderLiveTypographyDiagrams(){
  if(!project||!slots.length)return;
@@ -364,11 +396,11 @@ function renderLiveTypographyDiagrams(){
  const width1=Math.max(4,Math.min(390,leftWidth*scale)),width2=Math.max(4,Math.min(390,rightWidth*scale));
  for(const [x,w,fill,char] of [[x1,width1,'#a8c8e2',typographySampleCharacter(a)],[x2,width2,'#d4b9e6',typographySampleCharacter(b)]]){
   typographySvgNode(pair,'rect',{x,y:42,width:w,height:85,fill,opacity:.43,stroke:'#718096'});
-  typographySvgNode(pair,'text',{x:x+Math.max(3,w/2),y:107,'font-size':40,'text-anchor':'middle',fill:'#29252f','font-family':compiledPreview?.normal||'sans-serif'},char);
+  typographySvgNode(pair,'text',{x:x+Math.max(3,w/2),y:107,'font-size':char.length>1?22:40,'text-anchor':'middle',fill:'#29252f','font-family':'sans-serif'},char);
   typographySvgNode(pair,'line',{x1:x,y1:34,x2:x,y2:133,stroke:'#347aa6','stroke-width':2});
  }
  typographySvgNode(pair,'text',{x:85,y:20,'font-size':14,fill:'currentColor'},'Kerning adjustment: '+pairInput.value+' font units');
- typographySvgNode(pair,'text',{x:85,y:157,'font-size':12,fill:'currentColor'},'Separate glyph cells illustrate the spacing shift, not shaped TTF output');
+ typographySvgNode(pair,'text',{x:85,y:157,'font-size':12,fill:'currentColor'},'The two cells and the space between them. Saved changes show in the font below.');
  $('typoPairLiveStatus').textContent=(pairInput.invalid?'Invalid draft adjustment. ':'')+
   ((leftMetric.advance==null||rightMetric.advance==null)?'Missing native advances use 650-unit example widths. ':'')+
   'Pair diagram updates as you type; Save pair persists the override.';
@@ -382,7 +414,7 @@ function parseOptionalFontInteger(id,lo,hi){
 function editTypography(fn,message){
  try{
   const before=cloned(typographyOf(project)),after=structuredClone(before);
-  fn(after);checkTypography(after,slots);
+  fn(after);checkTypography(after,ownSlots(slots));
   project.settings.typography=after;
   recordChange('typography','typography',before,after);
   refreshTypographyUI();status(message);
@@ -493,6 +525,10 @@ function previewAdjustments(){
 }
 function refreshPreviewAdjusters(){
   const value=previewAdjustments();
+  // The live preview's own stack settings replace these three. They show only
+  // in a project that already uses them, so nothing acts unseen.
+  const stacks=['stackHorizontalOffset','stackVerticalSeparation','stackBaselineOffset'].some(k=>value[k]);
+  $('adjusterTabStacking')?.toggleAttribute('data-older',!stacks&&$('adjusterTabStacking').getAttribute('aria-selected')!=='true');
   const vertical=$('fractionalVerticalAlignment'),horizontal=$('glyphHorizontalPadding');
   if(vertical&&vertical.value!==String(value.fractionalVerticalAlignment))vertical.value=String(value.fractionalVerticalAlignment);
   if(horizontal&&horizontal.value!==String(value.glyphPadding))horizontal.value=String(value.glyphPadding);
@@ -538,25 +574,14 @@ function refreshVerticalPaddingGauge(p){
   if($('verticalPaddingClearanceBottom'))$('verticalPaddingClearanceBottom').textContent=`${Math.round(actualBottom)} u`;
 }
 function geometryBuildMessage(message){if($('previewAdjusterStatus'))$('previewAdjusterStatus').textContent=message;}
-const GEOMETRY_REBUILD_DELAY=600;
-function armGeometryRebuild(){
-  clearTimeout(previewAdjusterTimer);
-  if(!previewAdjusterNeedsRebuild||previewBusy)return;
-  previewAdjusterTimer=setTimeout(()=>{
-    if(!previewAdjusterNeedsRebuild||previewBusy)return;
-    if(!project||!usingWasm()){
-      geometryBuildMessage('Adjustments saved. Build WASM and load it to generate preview fonts.');
-      return;
-    }
-    geometryBuildMessage('Building Ligatures and Literal fonts with adjusted geometry…');
-    void buildPreviewFonts();
-  },Math.max(0,previewAdjusterDueAt-performance.now()));
-}
+// Legacy geometry controls save settings but never compile a font. The old
+// automatic 600 ms rebuild is replaced by the direct shared workspace.
 function scheduleGeometryRebuild(){
-  previewAdjusterNeedsRebuild=true;
-  previewAdjusterDueAt=performance.now()+GEOMETRY_REBUILD_DELAY;
-  geometryBuildMessage(`Settings updated; rebuilding both TTFs ${GEOMETRY_REBUILD_DELAY} ms after the last change…`);
-  armGeometryRebuild();
+  clearTimeout(previewAdjusterTimer);
+  previewAdjusterNeedsRebuild=false;
+  previewAdjusterDueAt=0;
+  geometryBuildMessage('Saved.');
+  showPreviewState('Legacy proof is out of date; build explicitly.');
 }
 function applyPreviewAdjusterValue(key,value){
   if(!project)return;
@@ -565,7 +590,7 @@ function applyPreviewAdjusterValue(key,value){
   if(old[key]===next[key])return;
   if(!previewAdjusterStart)previewAdjusterStart=old;
   project.settings.previewAdjustments=next;
-  keepPreviewOnGeometryChange=true;
+  keepPreviewOnGeometryChange=false;
   saveSoon();
   refreshPreviewAdjusters();
   scheduleGeometryRebuild();
@@ -574,9 +599,8 @@ function finishPreviewAdjustment(){
   if(!project||!previewAdjusterStart)return;
   const before=previewAdjusterStart,after=previewAdjustments();
   previewAdjusterStart=null;
-  // Input has already saved, invalidated and scheduled the latest value.
-  // Releasing a slider only records undo; it must not invalidate an identical
-  // in-flight snapshot or restart the debounce.
+  // Input has already saved and invalidated the previous proof.
+  // Releasing a slider only records undo.
   recordChange('previewAdjustments','previewAdjustments',before,after,null,{previewAlreadyInvalidated:true});
 }
 
@@ -595,6 +619,7 @@ function wirePreviewAdjusterTabs(){
       item.tabIndex=active?0:-1;
     }
     for(const panel of panels)panel.hidden=panel.dataset.adjusterGroup!==selected;
+    renderGeometryExamples();
   };
   for(const [i,tab] of tabs.entries()){
     tab.addEventListener('click',()=>activate(tab));
@@ -630,15 +655,14 @@ function wirePreviewAdjusters(){
 }
 function showPreviewState(message){
   const el=$('previewBuildStatus');if(!el)return;
-  el.textContent=message||(!usingWasm()?'Rust/WASM is missing. Run ./bin/build-wasm.sh and reload.':previewBusy?'Compiling fonts…':compiledPreview?.revision===previewRevision?'Preview fonts are built and current.':'Preview fonts are not built, or your project changed. Select Build preview fonts.');
+  el.textContent=message||(!usingWasm()?'Rust/WASM is missing. Run ./bin/build-wasm.sh and reload.':previewBusy?'Compiling fonts…':compiledPreview?.revision===previewRevision?'Preview fonts are built and current.':'Legacy proof is not built or is out of date. Select Build legacy proof fonts.');
   $('btnPreviewBuild').disabled=!usingWasm()||previewBusy;
   if(lastRenderedPreview!==compiledPreview)renderCompiledPreview();
 }
 async function buildPreviewFonts(){
   if(previewBusy)return;
   if(!usingWasm()){showPreviewState('Run ./bin/build-wasm.sh and reload this page first.');return;}
-  // Manual Build supersedes a queued debounce; no duplicate compilation of
-  // identical geometry when the user clicks Build during a slider pause.
+  // Explicit legacy proof only; no automatic compilation on edits.
   clearTimeout(previewAdjusterTimer);
   previewAdjusterNeedsRebuild=false;
   previewBusy=true;showPreviewState('Compiling both fonts locally with the same Rust/WASM export builder…');
@@ -646,7 +670,7 @@ async function buildPreviewFonts(){
   try{
     // Snapshot protects against later edits and an in-flight project switch.
     const snapshot=structuredClone(project),snapshotId=project.id;
-    const result=await compilePreviewInWorker(snapshot,slots,wasmStatus().version);
+    const result=await compilePreviewInWorker(snapshot,slots.filter(s=>s.kind!=='drawn-compound'),wasmStatus().version);
     if(serial!==previewBuildSerial||snapshotId!==project?.id||rev!==previewRevision){showPreviewState('Project changed while compiling. Build preview fonts again.');return;}
     const faces=[];
     try{
@@ -672,25 +696,20 @@ async function buildPreviewFonts(){
   finally{
     previewBusy=false;
     showPreviewState();
-    // Honour the last INPUT deadline, not another 600 ms after compilation.
-    // If it elapsed while the worker was busy, start the latest snapshot now.
-    armGeometryRebuild();
+    // A changed project is never rebuilt automatically.
+
   }
 }
 // Native OpenType preview of the actual TTFs compiled by Rust/WASM.
 // Text, visibility and display size are UI-only changes, never a rebuild.
 let parsedPreviewTimer,parsedPreviewSerial=0,lastRenderedPreview;
-// The adjustment examples are direct native text from the same loaded normal
-// FontFace as export preview. They never use the editable free-text field or
-// request another compile. Keep the existing DOM while a replacement builds.
+// The examples beside the sliders are drawn by the live font, so they change
+// as a slider moves. Only the group on show is drawn.
 function renderGeometryExamples(){
-  const family=compiledPreview?.normal||'';
-  for(const example of document.querySelectorAll('#previewAdjusters [data-geometry-example]')){
-    if(example.dataset.loadedFamily===family)continue;
-    example.dataset.loadedFamily=family;
-    example.style.fontFamily=family?`"${family}"`:'';
-    example.textContent=family?example.dataset.geometryExample:'Build preview fonts';
-    example.classList.toggle('awaiting-font',!family);
+  const model=liveFont?.model;
+  for(const example of document.querySelectorAll('#previewAdjusters [data-adjuster-group]:not([hidden]) [data-geometry-example]')){
+    if(!model){example.textContent='Loading…';continue;}
+    example.replaceChildren(...example.dataset.geometryExample.split('\n').map(line=>drawLine(model,line,44).svg));
   }
 }
 function renderCompiledPreview(){
@@ -703,7 +722,7 @@ function renderCompiledPreview(){
   if(!compiledPreview){
     const message=document.createElement('p');
     message.className='small muted preview-empty-message';
-    message.textContent='Build preview fonts to display your test text.';
+    message.textContent='Build legacy proof fonts to display your test text.';
     out.appendChild(message);
     return;
   }
@@ -788,53 +807,92 @@ function runProjectQualityCheck({show=true}={}){
  if(show)showQualityReport(result);
  return result;
 }
-async function buildFonts(){
+/* The finished fonts come from the live preview's own model and are checked
+ * against it. Older compounds are never dropped without asking. */
+async function buildFinishedPair(snapshot,set){
+ const paired=snapshot.sourceFont?.pairedLiteralTtf;
+ const result=await buildFontPair({project:snapshot,slots,set,core:exportProfileCodec(),sourceBytes:sourceReferenceBytes(),literalBytes:paired?base64ToBytes(paired):null,onProgress:message=>status(message)});
+ const n=result.old.items.length+result.old.problems.length;
+ if(n&&!window.confirm(`${n} ${n===1?'compound':'compounds'} from the older editor ${n===1?'is':'are'} not in the new font yet.\n\nOK: continue without ${n===1?'it':'them'}.\nCancel: stop, and review ${n===1?'it':'them'} in the Preview tab.`)){
+  switchTab('preview');status('Nothing was exported. Review the compounds from the older editor, then try again.');return null;
+ }
+ return result;
+}
+const unusedSettings=result=>(result.later.length?` Not used by the new font: ${result.later.join(', ')}.`:'')+importedResult(result);
+/* What the "no harm" check found, in one sentence. */
+function importedResult(result){
+ if(!result.imported)return '';
+ const fonts=Object.values(result.imported.fonts),count=fonts.reduce((n,f)=>n+Object.values(f.checked).reduce((a,b)=>a+b,0),0),absent=[...new Set(fonts.flatMap(f=>f.missing))].map(c=>String.fromCodePoint(c)),small=result.set==='small',bad=[...new Set(fonts.flatMap(f=>[...(small?[]:absent),...f.different.map(d=>d.text)]))],only=small&&absent.length?` ${absent.length.toLocaleString('en')} of its other characters (${absent.slice(0,5).join(' ')}${absent.length>5?' …':''}) are only in the Extended fonts, unless you add them under Preview, Characters.`:'';
+ return (bad.length?` ${bad.length} of ${count.toLocaleString('en')} things the imported font draws look different in the new font: ${bad.slice(0,8).join(' ')}${bad.length>8?' …':''}. The quality report lists them.`:` All ${count.toLocaleString('en')} checks against the imported font passed: nothing ${(result.later||[]).some(x=>x.includes('too many for one font'))?'else ':''}it could draw was lost.`)+only;
+}
+async function buildFonts(profile){
+ if(!['compact','extended'].includes(profile))return;
+ const label=profile==='compact'?'Compact':'Extended';
  if(fontActionBusy)return;
  if(!usingWasm()){status('Font export is unavailable. Please reload the page or contact the maintainer.',true);return;}
  if(!saveIdentity())return;
  // Imported font attachment metrics are editor references, not compiler prerequisites.
- setFontActionBusy(true);status('Preparing font export…');
+ setFontActionBusy(true);status(`Preparing ${label} font export…`);
  try{
   clearTimeout(saveTimer);await saveNow();
-  const snapshot=structuredClone(project);
+  const snapshot=structuredClone(project),revision=previewRevision;
   const preflight=inspectProjectQuality(snapshot);
   showQualityReport(preflight);
   if(!preflight.valid)throw new Error(`Project quality check found ${preflight.errors} blocking error(s). Open Font quality checks for details.`);
-  const result=await compileBoth(snapshot,slots);
-  // Browser-side font loading tests a separate engine from the Rust compiler.
-  await verifyPortableFontPairFaces(result.normal,result.literal);
+  const result=await buildFinishedPair(snapshot,profile==='compact'?'small':'large');
+  if(!result)return;
+  const manifest=await loadFontRepertoires();
+  const {profiles,report:repertoireReport}=await finishExportProfile({normal:result.normal,literal:result.literal,
+    manifest,profile,codec:exportProfileCodec(),onProgress:message=>status(message)});
   const review=evaluateExport(snapshot);
   const filename=safename(snapshot.settings.fontIdentity.postScriptName);
   const qualityEvidence={schema:'spfm-font-quality-v1',createdAt:new Date().toISOString(),
     project:{editedGlyphs:preflight.inspectedGlyphs,errors:preflight.errors,warnings:preflight.warnings,notes:preflight.notes,findings:preflight.issues},
     fontStructure:'passed: browser-side SFNT directory, checksums, glyph offsets, cmap table and metrics',
-    browserFontFace:'passed: both fonts loaded by the browser',
-    independentFontTools:'not run as part of browser export',
-    harfBuzzAndLibreOffice:'not run as part of browser export'};
+    browserFontFace:`passed: all four ${label} fonts loaded by the browser`,
+    livePreview:{result:'passed: the finished fonts lay out and draw the check text exactly as the live preview does',...result.checks},
+    ...(result.imported?{importedFont:result.imported}:{}),settingsNotUsed:result.later,olderCompoundsNotConverted:result.old.items.map(i=>i.key),charactersInNeitherFont:result.missing.map(c=>typeof c==='number'?`U+${c.toString(16).toUpperCase().padStart(4,'0')}`:c),
+    otherPrograms:'not run as part of browser export'};
+  // Opening the ZIP again restores this project, and so exactly the same font.
+  const {view:_view,...kept}=snapshot,editable=JSON.stringify(kept);// what was last looked at is no part of the font
   const otherFiles=[['custom-names.json',JSON.stringify(customManifest(snapshot),null,2)],
-    ['quality-report.json',JSON.stringify(qualityEvidence,null,2)],...licenceFiles(snapshot,review,{includeFairfax:true})];
-  const portable=await createPortableFontPairZip({project:snapshot,normal:result.normal,literal:result.literal,filename,otherFiles});
-  if(project?.id!==snapshot.id)throw new Error('Project changed during font export. Try again.');
-  download(portable.blob,`${filename}-font-pair.zip`);status(`Portable font ZIP ready · compiled TTF checks passed · ${preflight.warnings} advisory project warnings. Quality report included.`);
+    ['quality-report.json',JSON.stringify(qualityEvidence,null,2)],['font-repertoires.json',JSON.stringify(manifest,null,2)],['repertoire-report.json',JSON.stringify(repertoireReport,null,2)],...(editable.length<45e6?[['editable-project.json',editable]]:[]),...licenceFiles(snapshot,review,{includeFairfax:true})];
+  const pair=profiles[profile];
+  const portable=await createPortableFontPairZip({project:snapshot,normal:pair.normal,literal:pair.literal,filename,otherFiles,profiles,onProgress:({completed,total})=>status(`Compressing font ZIP ${completed}/${total}…`)});
+  if(project?.id!==snapshot.id||previewRevision!==revision)throw new Error('Project or settings changed during font export. Try again.');
+  download(portable.blob,`${filename}-${label}-font-pair.zip`);status(`${label} four-font ZIP ready · matches the live preview · ${preflight.warnings} advisory project warnings.${unusedSettings(result)} Quality report included.${editable.length<45e6?'':' The project is too large to include, so keep its project file.'}`);
  }catch(e){status('Font export failed: '+String(e?.message||e),true);}finally{setFontActionBusy(false);}
+}
+async function exportFontSheet(){
+ if(fontActionBusy||!project)return;
+ if(!saveIdentity())return;
+ setFontActionBusy(true);status('Drawing the font sheet…');
+ try{
+  clearTimeout(saveTimer);await saveNow();
+  const snapshot=structuredClone(project),sheet=await buildFontSheet({project:snapshot,slots,core:exportProfileCodec(),sourceBytes:sourceReferenceBytes(),author:snapshot.settings?.sheet?.author||'',onProgress:m=>status(m)});
+  download(sheet.blob,`${safename(snapshot.settings.fontIdentity.postScriptName)}-font-sheet.pdf`);
+  status(`Font sheet ready · ${sheet.pages} pages · drawn from the same font as the preview.${sheet.old?` ${sheet.old} compounds from the older editor are not on it; convert them in Preview first.`:''}`);
+ }catch(e){status('Font sheet failed: '+String(e?.message||e),true);}finally{setFontActionBusy(false);}
 }
 async function publishFontOnSite(){
  if(fontActionBusy)return;
  if(!usingWasm()){status('Build the Rust/WASM module before using fonts on this site.',true);return;}
  if(!saveIdentity())return;
- setFontActionBusy(true);status('Compiling fonts for this browser’s site font library…');
+ setFontActionBusy(true);status('Building fonts for this browser’s site font library…');
  try{
   clearTimeout(saveTimer);await saveNow();
   const snapshot=structuredClone(project),revision=previewRevision;
   const preflight=inspectProjectQuality(snapshot);
   if(!preflight.valid){showQualityReport(preflight);throw new Error(`Project quality check found ${preflight.errors} blocking error(s).`);}
-  const result=await compileBoth(snapshot,slots);
+  const result=await buildFinishedPair(snapshot,'large');
+  if(!result)return;
+  validateExtendedRepertoire({normal:result.normal,literal:result.literal,manifest:await loadFontRepertoires(),codec:exportProfileCodec()});
   await verifyPortableFontPairFaces(result.normal,result.literal);
   if(project?.id!==snapshot.id || previewRevision!==revision){
     throw new Error('Project or glyph settings changed during compilation. Try again to publish the latest version.');
   }
   const saved=await useFontOnThisSite({project:snapshot,normal:result.normal,literal:result.literal});
-  status(`${saved.updated?'Updated':'Added'} “${saved.label}” in this browser’s site font library. Open or reload another site page and select it from the font list.`);
+  status(`${saved.updated?'Updated':'Added'} “${saved.label}” in this browser’s site font library. Open or reload another site page and select it from the font list.${unusedSettings(result)}`);
  }catch(e){status('Use on this site failed: '+String(e?.message||e),true);}finally{setFontActionBusy(false);}
 }
 async function importSiteFontZip(file){
@@ -844,6 +902,7 @@ async function importSiteFontZip(file){
   try{
     // No writes happen until the complete archive and its two TTF files pass.
     const extracted=await readPortableFontPairZip(file);
+    requireSiteFontProfile(extracted.packageInfo);
     const existing=await getSiteFontForProject(extracted.project.id);
     if(existing&&existing.origin!=='sitelen-pona-font-maker')throw new Error('An unrelated font already uses this package’s project ID.');
     const name=extracted.project.settings.fontIdentity.family;
@@ -885,6 +944,8 @@ async function importEditableFontPairZip(file){
       status('Verified ZIP import cancelled. Your projects are unchanged.');
       return;
     }
+    const own=parsed.verifiedFiles.get('editable-project.json');
+    if(own){await restoreProject(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(own)),parsed.project.name,'its ZIP');return;}
     const candidate=newProject(`${parsed.project.name} (ZIP import)`);
     // Keep a unique IndexedDB project ID; never reuse the exported ID. Font
     // identity is editable independently of the new project's storage key.
@@ -1080,7 +1141,13 @@ function drawMetricGuides(){
     line(y0,text+' · upper edge',c);line(y1,text+' · lower edge',c);
   };
   // Only show attachment guides for the glyphs that actually join them.
-  if(slotIndex===120||slotIndex===121){
+  const sharedGuide=sharedAttachmentGuide?.owner===project&&sharedAttachmentGuide.index===slotIndex?sharedAttachmentGuide.guide:null;
+  if(sharedGuide){
+    const scale=2048/1200;
+    for(const [lower,upper] of sharedGuide.bands)band(lower*scale,upper*scale,sharedGuide.label,slotIndex===137?'pi':'cart');
+    const x=fontToPixel(sharedGuide.joinX*scale,0,editorShiftFor()).x;
+    if(x>=0&&x<=ARTBOARD_WIDTH){g.strokeStyle='#b66a19';g.lineWidth=1.5;g.setLineDash([4,6]);g.beginPath();g.moveTo(x,0);g.lineTo(x,ARTBOARD_HEIGHT);g.stroke();g.setLineDash([]);g.fillStyle='#b66a19';g.fillText('Shared join X',Math.min(x+4,ARTBOARD_WIDTH-85),12);}
+  }else if(slotIndex===120||slotIndex===121){
     band(p.cartoucheTop-p.cartoucheStroke,p.cartoucheTop,'Cartouche upper rule','cart');
     band(p.cartoucheBottom,p.cartoucheBottom+p.cartoucheStroke,'Cartouche lower rule','cart');
   }else if(slotIndex===137){
@@ -1101,6 +1168,45 @@ function sourceGlyphExists(slot){
   return importedCmapCache.get(cp);
 }
 function hasGlyphPreview(i){return !!project?.glyphs?.[i]?.modified || sourceGlyphExists(slots[i]);}
+/* A compound drawn by hand opens in the designer as an entry of its own. */
+async function drawCompound(pair,contours){
+  const known=liveSettings(project).drawn.find(d=>samePair(d,pair));
+  if(!known&&liveSettings(project).drawn.length>=DRAWN_LIMIT){status(`A font can hold ${DRAWN_LIMIT} compounds drawn by hand.`,true);return;}
+  const slot=known?.slot??freeSlot(slots,project),key=glyphKey(slot),label=`${pair.first}${pair.op}${pair.second}`;
+  if(!known){
+    const before={liveFont:cloned(project.settings.liveFont),glyph:cloned(project.glyphs[key])},live=liveSettings(project);
+    project.settings.liveFont={...live,drawn:[...live.drawn,{...pair,slot}]};
+    project.glyphs[key]=startingGlyph(contours,ARTBOARD_WIDTH,ARTBOARD_HEIGHT);
+    switchTab('glyph');await selectGlyph(slot);commitGlyph();
+    recordChange('drawnCompound',key,before,{liveFont:project.settings.liveFont,glyph:project.glyphs[key]});
+  }else{switchTab('glyph');await selectGlyph(slot);}
+  status(`Drawing ${label}. It is used wherever ${label} is typed on its own.`);
+}
+/* Older compounds become placements or drawings. The old data is not touched,
+ * and a copy of the project is saved first. */
+async function convertCompounds(items){
+  const owner=project;
+  try{
+    clearTimeout(saveTimer);await saveNow();
+    const copy=structuredClone(project),stamp=new Date().toISOString().slice(0,10);
+    copy.id=uid();copy.name=`${project.name} (before converting ${stamp})`;copy.updatedAt=new Date().toISOString();
+    await saveWorkspace(copy,{undo:[],redo:[]});
+  }catch(e){status(`Nothing was converted, because a copy of the project could not be saved: ${e.message||e}`,true);return;}
+  if(project!==owner)return;
+  const make=contours=>{const g=startingGlyph(contours.map(c=>c.map(([x,y,on])=>[x,y,on])),ARTBOARD_WIDTH,ARTBOARD_HEIGHT);return {...g,raster:'',rasterPath:'',contours:[],path:combineGlyphPaths('',g.bezierContours),modified:true};};
+  const {liveFont,glyphs}=converted({project,items,slots,startingGlyph:make,nextSlot:ownSlots(slots).length});
+  if(liveFont.drawn.length>DRAWN_LIMIT){status(`That is ${liveFont.drawn.length} drawn compounds, and a font can hold ${DRAWN_LIMIT}. Use font sizes for some of them.`,true);return;}
+  const keys=Object.keys(glyphs),before={liveFont:cloned(project.settings.liveFont),glyphs:Object.fromEntries(keys.map(k=>[k,cloned(project.glyphs[k])??null]))};
+  project.settings.liveFont=liveFont;Object.assign(project.glyphs,glyphs);syncDrawnSlots(slots,project);
+  recordChange('drawnCompound',keys[0]||'',before,{liveFont,glyphs});await saveNow();await refreshProjectPicker();updateProgress();
+  status(`Converted ${items.filter(i=>i.choice!=='skip').length} compounds. The earlier project is saved as a separate copy.`);
+}
+function undrawCompound(pair){
+  const live=liveSettings(project),known=live.drawn.find(d=>samePair(d,pair));if(!known)return;
+  const key=glyphKey(known.slot),before={liveFont:cloned(project.settings.liveFont),glyph:cloned(project.glyphs[key])};
+  project.settings.liveFont={...live,drawn:live.drawn.filter(d=>d!==known)};delete project.glyphs[key];
+  recordChange('drawnCompound',key,before,{liveFont:project.settings.liveFont,glyph:null});void selectGlyph(slotIndex);
+}
 function countDrawn(){return slots.filter((_,i)=>!!project?.glyphs?.[i]?.modified).length;}
 function updateProgress(){$('glyphStats').textContent=`${countDrawn()} edited / ${slots.length}`;renderGlyphList();}
 function appendThumb(button,i){
@@ -1124,6 +1230,7 @@ function renderGlyphList(){
   const aliases=Array.isArray(data.aliases)?data.aliases:[],modified=!!project?.glyphs?.[i]?.modified,available=hasGlyphPreview(i);
   if(glyphCategory==='ascii'&&slot.kind!=='ascii'||glyphCategory==='custom'&&!slot.customSlot||glyphCategory==='special'&&![120,121,122,123,124,135,136,137].includes(i)||glyphCategory==='sitelen'&&(slot.kind==='ascii'||slot.customSlot))return;
   if(q&&!(name+' '+aliases.join(' ')+' '+(data.name||'')+' '+capCp(data.codepoint)).toLowerCase().includes(q))return;
+  if(slot.unused)return;
   if(filtered==='drawn'&&!available||filtered==='missing'&&available)return;
   const b=document.createElement('button');b.className=`glyph-card ${modified?'drawn':''} ${i===slotIndex?'active':''}`;
   b.title=`${name}${aliases.length?' (aliases: '+aliases.join(', ')+')':''} · ${capCp(data.codepoint)}${available?' · available':''}`;
@@ -1133,7 +1240,7 @@ function renderGlyphList(){
   b.appendChild(title);b.addEventListener('click',()=>selectGlyph(i));frag.appendChild(b);
  });dest.appendChild(frag);
 }
-async function selectGlyph(i){if(!project||!slots[i])return;restoreProjectDrawingPreferences();outlineValidationMarkers=[];selectedWidthSession=null;marquee=null;selection=null;marqueePolygon=null;selectionPolygon=null;selectionDrag=null;selectedObjectIndices=null;isolatedLayerId=null;renderSelectionOverlay();const changedGlyph=slotIndex!==i;bezierInteraction=null;bezierHover=null;selectedBezierContour=-1;selectedBezierNode=-1;selectedStroke=-1;joinEndpoints=[];strokeJoinStart=null;clearTimeout(traceTimer);if(drawing){restoreStrokeBase();clearDrawingGesture();}if(curvePending)cancelCurve();slotIndex=i;project.editorDrafts||={};bezierDraft=readDraft(project.editorDrafts,glyphKey(i));
+async function selectGlyph(i){if(!project)return;syncDrawnSlots(slots,project);if(!slots[i]&&i>=slots.length)i=slots.findIndex(x=>x.word==='jan');if(!slots[i])return;restoreProjectDrawingPreferences();outlineValidationMarkers=[];selectedWidthSession=null;marquee=null;selection=null;marqueePolygon=null;selectionPolygon=null;selectionDrag=null;selectedObjectIndices=null;isolatedLayerId=null;renderSelectionOverlay();const changedGlyph=slotIndex!==i;bezierInteraction=null;bezierHover=null;selectedBezierContour=-1;selectedBezierNode=-1;selectedStroke=-1;joinEndpoints=[];strokeJoinStart=null;clearTimeout(traceTimer);if(drawing){restoreStrokeBase();clearDrawingGesture();}if(curvePending)cancelCurve();slotIndex=i;project.editorDrafts||={};bezierDraft=readDraft(project.editorDrafts,glyphKey(i));
   const meta=slotMeta(i),base=slots[i];$('glyphTitle').textContent=base.kind==='ascii'?`ASCII ${JSON.stringify(base.display)}`:glyphLibraryName(base,i,meta);
   $('glyphDescription').textContent=`Entry ${i+1}/${slots.length} · ${meta.kind||base.kind||'glyph'} · ${base.rotate?'directional variant source':''}`;
   $('glyphCp').textContent=capCp(base.codepoint);$('glyphWord').value=meta.word||base.word;
@@ -3175,18 +3282,40 @@ async function refreshProjectPicker(){projects=await listProjects();projects.sor
 async function switchProject(id){const preservedGlyph=slotIndex;clearCompiledPreview();cancelSelection();clearTimeout(traceTimer);clearTimeout(saveTimer);if(project)await saveNow();project=await loadProject(id);if(!project)return;project.glyphs||={};project.compounds||={};project.editorDrafts||={};project.settings||={};refreshPreviewAdjusters();const storedHistory=await loadProjectHistory(id);importedCmapCache=new Map();history=Array.isArray(storedHistory.undo)?storedHistory.undo:[];redoStack=Array.isArray(storedHistory.redo)?storedHistory.redo:[];importedFamily=null;
   if(project.sourceFont){try{if(!project.sourceFont.attachmentGeometry)project.sourceFont.attachmentGeometry=inspectAttachmentGeometry(fromBase64(project.sourceFont.normalizedTtf||project.sourceFont.data));importedFamily=await registerFont(sourceReferenceBytes(),project.id)}catch(e){status('Could not load saved source font: '+e.message,true)}}
   compoundReferencePreviews.clear();
-  await selectGlyph(slots[preservedGlyph]?preservedGlyph:slots.findIndex(x=>x.word==='jan'));refreshIdentity();refreshCompoundChoices();renderOverrideList();await refreshProjectPicker();status(`Opened ${project.name} · ${slots[slotIndex].word}`);}
+  await selectGlyph(slots[preservedGlyph]?preservedGlyph:slots.findIndex(x=>x.word==='jan'));refreshIdentity();refreshCompoundChoices();renderOverrideList();await refreshProjectPicker();status(`Opened ${project.name} · ${slots[slotIndex].word}`);refreshSharedPreviewTab();}
 function toBase64(data){let s='';for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));return btoa(s);}
 function fromBase64(s){const binary=atob(s),out=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);return out;}
+/* A project from a font or ZIP that was made here. The names and the project
+ * ID inside the font stay the same, so exporting it again changes nothing. */
+async function restoreProject(d,name,from){
+  if(d?.version!==1||!d.glyphs||!d.compounds)throw Error('The project inside this file is not readable.');
+  resolveLinkedGlyphPaths(d);d.editorDrafts||={};d.id=uid();d.name=name;d.createdAt=new Date().toISOString();
+  clearCompiledPreview();clearTimeout(saveTimer);await saveNow();project=d;history=[];redoStack=[];await saveNow();await switchProject(d.id);
+  status(`Opened “${name}” from ${from}, with everything it was made from. Exporting it again gives the same font.`);
+}
+/* Any of the files this page saves: a project, an exported ZIP or a TTF. */
+async function openAnyProject(file){
+  if(/\.zip$/i.test(file.name))return importEditableFontPairZip(file);
+  if(/\.(ttf|otf|woff2?)$/i.test(file.name)){
+    const made=await projectIn(new Uint8Array(await file.arrayBuffer()));
+    if(made?.project)return restoreProject(made.project,made.name,`the font ${file.name}`).catch(e=>status('Project import failed: '+e.message,true));
+    status(made?.needsZip?'This font was made here from an imported font. Open its exported ZIP instead: that holds everything needed to get the same font back.':'This font holds no project. Use Import font to start a new project from it.',true);return;
+  }
+  return importProjectFile(file);
+}
 async function importProjectFile(file){clearCompiledPreview();try{const d=JSON.parse(await file.text());if(d.version!==1||!d.glyphs||!d.compounds||typeof d.name!=='string')throw new Error('Unsupported project file format');
   resolveLinkedGlyphPaths(d);d.editorDrafts||={};d.id=uid();d.name=`${d.name} (imported)`;d.createdAt=new Date().toISOString();clearTimeout(saveTimer);await saveNow();project=d;history=[];redoStack=[];await saveNow();await switchProject(d.id);status('Editable project imported successfully');}catch(e){status('Project import failed: '+e.message,true)}}
 async function importFontFile(file,licenceDocuments,acknowledgement){if(!file)return;try{
   if(!acknowledgement||!Array.isArray(licenceDocuments)||licenceDocuments.length===0)throw Error('A licence file and acknowledgement are required before importing a font.');const data=new Uint8Array(await file.arrayBuffer());if(data.length<100||data.length>20_000_000)throw new Error('Font must be between 100 B and 20 MB');
-  const magic=new DataView(data.buffer).getUint32(0);if(![0x00010000,0x4f54544f,0x74727565].includes(magic))throw new Error('Unsupported SFNT header (TTF/OTF only; collections not supported).');
+  const magic=new DataView(data.buffer).getUint32(0);if(magic===0x774f4632||magic===0x774f4646)throw new Error('This is a web font (WOFF or WOFF2), which cannot be opened here. Choose the TTF or OTF version of the font. For a font exported from this page, use the ZIP or the TTF inside it.');
+  if(![0x00010000,0x4f54544f,0x74727565].includes(magic))throw new Error('Unsupported SFNT header (TTF/OTF only; collections not supported).');
   // CFF outlines are converted once at import. Do not change the current
   // project, save any records or open a new font family if this step fails.
+  const made=await projectIn(data);
+  if(made?.project&&confirm(`“${made.name}” was made in this font maker, and its editable project is inside the font.\n\nOK: open that project, so nothing in the font changes.\nCancel: import it as an ordinary font.`))return await restoreProject(made.project,made.name,`the font ${file.name}`);
+  if(made?.needsZip&&!confirm('This font was made here from another imported font. To get it back unchanged, use Import ZIP with its exported ZIP.\n\nOK: import it as an ordinary font anyway. Your placements and spacing rules would not come with it.\nCancel: stop.')){status('Font import cancelled. Nothing was changed.');return;}
   const normalized=normalizeImportedFont(data);
-  const mapped=mapImportedLigaturesToUcsur(normalized.bytes,slots);
+  const mapped=mapImportedLigaturesToUcsur(normalized.bytes,ownSlots(slots));
   if(mapped.bytes.length>40_000_000)throw Error('Normalized TrueType font exceeds the 40 MB limit.');
   const name=file.name.replace(/\.(ttf|otf)$/i,'').replace(/[-_]/g,' ');
   const candidate=newProject(name);
@@ -3210,10 +3339,22 @@ async function importFontFile(file,licenceDocuments,acknowledgement){if(!file)re
   candidate.licensing.basis='user-acknowledged';
   candidate.licensing.importAcknowledgement=structuredClone(acknowledgement);
   project=candidate;history=[];redoStack=[];importedFamily=family;importedCmapCache=new Map();await saveNow();refreshIdentity();await refreshProjectPicker();await selectGlyph(slots.findIndex(x=>x.word==='jan'));
-  dialog('Font imported',`<p><strong>${escapeHtml(file.name)}</strong> is now the source of a new project. The original font and licence are retained unchanged in IndexedDB.</p><p>${normalized.format==='cff1'?'The original cubic outlines were converted once into a stored TrueType source.':'The original TrueType outlines are used directly.'} ${mapped.added?`${mapped.added} sitelen pona glyphs were matched from the imported font’s own word ligatures.`:''} Unmodified source outlines remain vector artwork in both exported TTF fonts; user-edited contours override them.</p>${(mapped.warnings||[]).length?`<p><strong>Import notice:</strong> ${mapped.warnings.map(w=>escapeHtml(w)).join(' ')}</p>`:''}<div class="check-list"><label><input type="checkbox" id="importAll" checked> Populate all template slots with supported UCSUR glyphs</label></div><div class="modal-actions"><button class="btn" id="importSkip">Do later</button><button class="btn primary" id="importProceed">Populate drawings</button></div>`);
+  dialog('Font imported',`<p><strong>${escapeHtml(file.name)}</strong> is now the source of a new project. The original font and licence are retained unchanged in IndexedDB.</p><p>Nothing the font can already do is taken away: its ready-made compounds, extra signs, typed names, optional drawings and kerning go into the export too. Preview → Characters lists them.</p><p>${normalized.format==='cff1'?'The original cubic outlines were converted once into a stored TrueType source.':'The original TrueType outlines are used directly.'} ${mapped.added?`${mapped.added} sitelen pona glyphs were matched from the imported font’s own word ligatures.`:''} Unmodified source outlines remain vector artwork in both exported TTF fonts; user-edited contours override them.</p>${(mapped.warnings||[]).length?`<p><strong>Import notice:</strong> ${mapped.warnings.map(w=>escapeHtml(w)).join(' ')}</p>`:''}<div class="check-list"><label><input type="checkbox" id="importAll" checked> Populate all template slots with supported UCSUR glyphs</label></div><div class="modal-actions"><button class="btn" id="importSkip">Do later</button><button class="btn primary" id="importProceed">Populate drawings</button></div>`);
   $('importSkip').onclick=()=>{closeModal();status('Font source retained; individual glyphs can be restored on demand');};
   $('importProceed').onclick=async()=>{const all=$('importAll').checked;closeModal();if(all)await populateSourceFont(mapped.bytes,family);else await restoreSelectedFontGlyph();};
 }catch(e){status('Font import failed: '+e.message,true);}}
+/* A new project whose source font was made from a drawing sheet. */
+async function createFromSheet({bytes,name,author,licence,documents,fileName}){
+  const normalized=normalizeImportedFont(bytes),mapped=mapImportedLigaturesToUcsur(normalized.bytes,ownSlots(slots)),candidate=newProject(name);let geometry;
+  try{geometry=inspectAttachmentGeometry(mapped.bytes);}catch(e){geometry={...BLANK_ATTACH,warnings:[String(e.message||e)]};}
+  const family=await registerFont(mapped.bytes,candidate.id),note={acknowledgedAt:new Date().toISOString(),statement:'The licence was ticked on the drawing sheet.'};clearTimeout(saveTimer);await saveNow();
+  candidate.sourceFont={name:`${safename(name)}.ttf`,data:toBase64(bytes),...(mapped.bytes===bytes?{}:{normalizedTtf:toBase64(mapped.bytes)}),importedLigatureAliases:mapped.added,importWarnings:mapped.warnings||[],normalizedFormat:'truetype',importFormat:normalized.format,attachmentGeometry:geometry,metadata:fontNameMetadata(bytes),origin:'sheet',sheet:fileName,outlinePreservation:'Outlines read from a drawing sheet',licenceAcknowledgement:note};
+  candidate.licensing.documents=documents.map(d=>({name:d.name,originalName:d.name,data:toBase64(new TextEncoder().encode(d.content)),byteLength:new TextEncoder().encode(d.content).length,content:d.content}));
+  candidate.licensing.basis='user-acknowledged';candidate.licensing.importAcknowledgement=structuredClone(note);candidate.settings.sheet={author,licence};
+  clearCompiledPreview();project=candidate;history=[];redoStack=[];importedFamily=family;importedCmapCache=new Map();await saveNow();refreshIdentity();await refreshProjectPicker();await selectGlyph(slots.findIndex(x=>x.word==='jan'));
+  try{localStorage.setItem('spfm-active-project',project.id);}catch(_){/* storage may be unavailable */}
+  switchTab('preview');
+}
 async function restoreSelectedFontGlyph(){if(!project?.sourceFont)return;try{const bytes=sourceReferenceBytes();if(!importedFamily)importedFamily=await registerFont(bytes,project.id);const s=slotMeta(slotIndex);if(!s.codepoint||!fontHasCodepoint(bytes,Number(s.codepoint))){status('Selected UCSUR glyph not found in imported font; choose another slot.',true);return;}
  const k=glyphKey(slotIndex),before=cloned(project.glyphs[k]);const shift=editorShiftFor();const c=rasterizeFontGlyphAligned(importedFamily,Number(s.codepoint),
   {width:ARTBOARD_WIDTH,height:ARTBOARD_HEIGHT,shiftX:shift.x,shiftY:shift.y});clearCanvas();ctx.drawImage(c,0,0);commitGlyph();project.glyphs[slotIndex].editorShift=shift;project.glyphs[slotIndex].modified=false;project.glyphs[slotIndex].rasterCopyForEditing=true;recordChange('glyph',k,before,project.glyphs[k]);saveSoon();status(`Imported ${s.word} preview; the stored TrueType source stays unchanged until you draw`);
@@ -3321,10 +3462,16 @@ function stopPan(ev){
   panDrag=null;view.classList.remove('is-panning');
 }
 function wantsPan(ev){return tool==='pan'||spacePan||ev.button===1;}
-function switchTab(id){activeTab=id;document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===id;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});document.querySelectorAll('.pane').forEach(e=>{const on=e.id===`pane-${id}`;e.classList.toggle('active',on);e.hidden=!on;});if(id==='glyph')requestAnimationFrame(trackCanvasSize);if(id==='compound'){refreshCompoundChoices();renderCompound();}if(id==='preview'){renderCompiledPreview();showPreviewState();}if(id==='typography'){if($('typoGlyph'))$('typoGlyph').value=String(slotIndex);refreshTypographyUI();}if(id==='build'){refreshIdentity();refreshHintingUI();refreshPreviewAdjusters();void installedSiteFonts?.refresh();}}
+function refreshSharedPreviewTab(){
+ if(liveFont){if(['preview','typography'].includes(activeTab))void liveFont.open();else liveFont.close();}
+ if(!sharedPreview||!olderTools())return;
+ if(activeTab==='preview'||activeTab==='compound')void sharedPreview.open($(activeTab==='preview'?'sharedPreviewMount':'sharedLigatureMount'));
+ else sharedPreview.close();
+}
+function switchTab(id){if(id!=='glyph')sharedAttachmentGuide=null;activeTab=id;document.body.dataset.tab=id;document.querySelectorAll('.tab').forEach(b=>{const active=b.dataset.tab===id;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});document.querySelectorAll('.pane').forEach(e=>{const on=e.id===`pane-${id}`;e.classList.toggle('active',on);e.hidden=!on;});if(id==='glyph')requestAnimationFrame(trackCanvasSize);if(id==='compound'&&$('legacyLigaturePanel').open){refreshCompoundChoices();renderCompound();}if(id==='preview'){renderCompiledPreview();showPreviewState();}if(id==='typography'){if($('typoGlyph'))$('typoGlyph').value=String(slotIndex);refreshTypographyUI();}if(id==='build'){refreshIdentity();refreshHintingUI();refreshPreviewAdjusters();void installedSiteFonts?.refresh();}refreshSharedPreviewTab();}
 // Compound editor: symbolic composition with user-owned override geometry.
 function compoundValue(){return `${$('compoundLeft').value}${$('compoundOperator').value}${$('compoundRight').value}`;}
-function refreshCompoundChoices(){for(const id of ['compoundLeft','compoundRight']){const select=$(id),last=select.value;select.textContent='';slots.filter(s=>s.kind!=='ascii'&&(slotMeta(s.index).word||s.word)&&!(slotMeta(s.index).word||s.word).startsWith('custom-')).forEach(s=>{const o=document.createElement('option');o.value=slotMeta(s.index).word||s.word;o.textContent=slotMeta(s.index).word||s.word;select.appendChild(o);});select.value=last|| (id==='compoundLeft'?'toki':'pona');if(!select.value)select.selectedIndex=0;}}
+function refreshCompoundChoices(){for(const id of ['compoundLeft','compoundRight']){const select=$(id),last=select.value;select.textContent='';ownSlots(slots).filter(s=>s.kind!=='ascii'&&(slotMeta(s.index).word||s.word)&&!(slotMeta(s.index).word||s.word).startsWith('custom-')).forEach(s=>{const o=document.createElement('option');o.value=slotMeta(s.index).word||s.word;o.textContent=slotMeta(s.index).word||s.word;select.appendChild(o);});select.value=last|| (id==='compoundLeft'?'toki':'pona');if(!select.value)select.selectedIndex=0;}}
 // Read actual editable artwork in the same coordinate system as the compound SVG.
 // Missing outlines remain reference-only; an explicitly empty glyph is not ink.
 function compoundLayoutSource(word){
@@ -3336,7 +3483,7 @@ function compoundLayoutSource(word){
    const b=probe.getBBox();if(!(b.width>0&&b.height>0))return null;
    const path=new Path2D(glyph.path),context=document.createElement('canvas').getContext('2d');
    return {bounds:[b.x,b.y,b.x+b.width,b.y+b.height],contains:(x,y)=>context.isPointInPath(path,x,y,'nonzero')};
- }catch(error){console.warn('Compound suggestion outline unavailable:',word,error);return null;}
+ }catch(error){console.warn('Ligature suggestion outline unavailable:',word,error);return null;}
  finally{probe.remove();}
 }
 function defaultCompound(left,op,right){return suggestCompound(left,op,right,compoundLayoutSource(left),compoundLayoutSource(right),previewAdjustments());}
@@ -3371,7 +3518,7 @@ function compoundReferencePreview(word){
    return rasterizeFontGlyph(family,cp).toDataURL('image/png');
  })().catch(error=>{
    compoundReferencePreviews.delete(key);
-   console.warn('Could not render compound source glyph:',word,error);
+   console.warn('Could not render ligature source glyph:',word,error);
    return null;
  });
  compoundReferencePreviews.set(key,pending);
@@ -3470,19 +3617,27 @@ function initEvents(){
  for(const f of ['all','drawn','missing'])$('filter'+f[0].toUpperCase()+f.slice(1)).onclick=()=>setFilter(f);
  $('btnNewProject').onclick=startNew;$('btnDeleteProject').onclick=requestDeleteProject;$('projectSelect').onchange=async e=>{await switchProject(e.target.value);try{localStorage.setItem('spfm-active-project',project.id);}catch(_){/* browser storage policy */}};
  $('glyphCategory').onchange=e=>{glyphCategory=e.target.value;renderGlyphList();};
- $('btnExportProject').onclick=exportJson;$('btnExportProject2').onclick=exportJson;$('btnExportAssets').onclick=vectorZip;
+ $('btnExportProject').onclick=exportJson;$('btnExportProject2').onclick=exportJson;$('btnExportAssets').onclick=vectorZip;$('btnFontSheet').onclick=exportFontSheet;$('sheetAuthor').onchange=e=>{project.settings.sheet={...project.settings.sheet,author:e.target.value.trim()};saveSoon({invalidate:false});};
+ $('sheetLicence').onchange=e=>{const {licence,...sheet}=project.settings.sheet||{};project.settings.sheet=e.target.value?{...sheet,licence:e.target.value}:sheet;saveSoon({invalidate:false});};
  $('btnPreviewBuild').onclick=buildPreviewFonts;
  wireCompiledPreviewControls();
  wirePreviewAdjusters();
+ liveFont=setupLiveFont({mount:$('liveFontMount'),onModel:()=>{renderGeometryExamples();if(activeTab==='typography')renderTypographyProof();},getProject:()=>project,getSlots:()=>slots,getSourceBytes:sourceReferenceBytes,getCore:exportProfileCodec,getRevision:()=>[previewRevision,history.length,redoStack.length],onSave:(owner,next)=>{if(owner!==project)return;const before=cloned(project.settings.liveFont);project.settings.liveFont=next;recordChange('liveFont','liveFont',before,next);},onDraw:drawCompound,onUndraw:undrawCompound,onPair:pair=>{if(!project||String(project.view?.pair)===String(pair))return;project.view={...project.view,pair};saveSoon({invalidate:false});},onConvert:convertCompounds,onKern:(left,right,value)=>editTypography(t=>setKerningPair(t,left,right,value),'Pair kerning saved.')});
+ sharedPreview=setupSharedPreview({getProject:()=>project,getSlots:()=>slots,getSourceBytes:sourceReferenceBytes,getCore:exportProfileCodec,onSave:(owner,next)=>{if(owner!==project)return;const before=cloned(project.settings.sharedComposition);project.settings.sharedComposition=next;recordChange('sharedComposition','sharedComposition',before,next);},onSaveStructure:(owner,next)=>{if(owner!==project)return;const before=cloned(project.settings.sharedStructures);project.settings.sharedStructures=next;recordChange('sharedStructures','sharedStructures',before,next);},onEditStructureGlyph:(owner,id,guide)=>{if(owner!==project)return;const index={'cartouche-start':120,'cartouche-end':121,'long-pi-start':137}[id];if(index==null)return;sharedAttachmentGuide=guide?{owner,index,guide}:null;switchTab('glyph');void selectGlyph(index);}});
+ $('sharedPreviewWorkspace').addEventListener('shared-preview-undo',()=>void undo());
+ $('sharedPreviewWorkspace').addEventListener('shared-preview-redo',()=>void redo());
+ $('legacyLigaturePanel').addEventListener('toggle',()=>{if($('legacyLigaturePanel').open){refreshCompoundChoices();renderCompound();}});
+ refreshSharedPreviewTab();
  $('hintRasterization').onchange=e=>setHintMode(e.target.value);
  $('btnRunFontQuality').onclick=()=>runProjectQualityCheck();
  wireTypographyControls();
- $('btnSaveIdentity').onclick=saveIdentity;$('btnExportRegistry').onclick=exportRegistry;$('btnBuildFonts').onclick=buildFonts;$('btnUseOnSite').onclick=publishFontOnSite;
+ $('btnSaveIdentity').onclick=saveIdentity;$('btnExportRegistry').onclick=exportRegistry;$('btnBuildCompact').onclick=()=>buildFonts('compact');$('btnBuildExtended').onclick=()=>buildFonts('extended');$('btnUseOnSite').onclick=publishFontOnSite;
  $('btnImportFontZip').onclick=requestSiteFontZipImport;
  $('btnImportProjectFontZip').onclick=requestEditableFontPairZipImport;
  $('fileImportProjectFontZip').onchange=event=>{const file=event.target.files?.[0];event.target.value='';if(file)void importEditableFontPairZip(file);};
  $('fileImportFontZip').onchange=event=>{const file=event.target.files?.[0];if(file)void importSiteFontZip(file);};
- $('btnImportProject').onclick=()=>$('fileImportProject').click();$('fileImportProject').onchange=async e=>{if(e.target.files[0])await importProjectFile(e.target.files[0]);e.target.value='';};
+ $('btnImportProject').onclick=()=>$('fileImportProject').click();$('fileImportProject').onchange=async e=>{if(e.target.files[0])await openAnyProject(e.target.files[0]);e.target.value='';};
+ setupSheetImport({button:$('btnImportSheet'),input:$('fileImportSheet'),dialog,closeModal,status,create:createFromSheet,mayReplace:()=>!fontActionBusy});
  $('btnStartFromFont').onclick=requestFontImport;$('fileImportFont').onchange=async e=>{const file=e.target.files?.[0];
     const acknowledged=fontImportAcknowledged,docs=pendingImportLicences,ack=importAcknowledgement;
     fontImportAcknowledged=false;pendingImportLicences=[];importAcknowledgement=null;e.target.value='';

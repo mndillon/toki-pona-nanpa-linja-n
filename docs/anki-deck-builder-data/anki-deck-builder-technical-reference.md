@@ -440,9 +440,9 @@ In a native TSV, append the exact reserved column `CardEditor` after the fields 
 
 The `blocks` array describes Toki Pona blocks, in order, as ranges in the corresponding canonical `FrontLayout` or `BackLayout` array. The tokens outside these ranges are ordinary blocks. Use zero-based `start`, `length` (number of tokens), `source` (Latin source, maximum 8,192 JavaScript string code units; shared TP_SOURCE_LIMIT), `settings` (complete validated rendering options), `showLatin` (boolean), `latinIndex` (relative token index or -1), and `generated` (array of generated media ownership records). Each generated record has `index` (relative token index), `filename`, `source`, and `settings`. Ranges may be empty but must be ordered and nonoverlapping. The visible Latin token must match `source`; hidden Latin remains in the metadata even if no corresponding text token exists. Keep both presentation sides contentful. Do not invent layout markup or a `tp` token.
 
-**Shared limits and Reader implementation:** [anki-tp-limits.js](https://www.nanpa-linja-n.com/js/anki-tp-limits.js?v=114) defines the common source limit; [anki-reader-transcription.js](https://www.nanpa-linja-n.com/js/anki-reader-transcription.js?v=122) defines the first-block patch and media ownership; [anki-reader-session.js](https://www.nanpa-linja-n.com/js/anki-reader-session.js?v=122) and [anki-study-storage.js](https://www.nanpa-linja-n.com/js/anki-study-storage.js?v=122) implement live draft reconciliation and storage. These are implementation references, not extra resources required for extraction-only native ZIP construction.
+**Shared limits and Reader implementation:** [anki-tp-limits.js](https://www.nanpa-linja-n.com/js/anki-tp-limits.js?v=114) defines the common source limit; [anki-reader-transcription.js](https://www.nanpa-linja-n.com/js/anki-reader-transcription.js?v=123) defines the first-block patch and media ownership; [anki-reader-session.js](https://www.nanpa-linja-n.com/js/anki-reader-session.js?v=123) and [anki-study-storage.js](https://www.nanpa-linja-n.com/js/anki-study-storage.js?v=123) implement live draft reconciliation and storage. These are implementation references, not extra resources required for extraction-only native ZIP construction.
 
-**Required for editable interchange:** [anki-card-editor-data.js](https://www.nanpa-linja-n.com/js/anki-card-editor-data.js?v=122) exports `ordinaryTpSettings`, `validatePortableCardEditor` and `parsePortableCardEditor`. [anki-card-blocks.js](https://www.nanpa-linja-n.com/js/anki-card-blocks.js?v=122) exports `inflateCardBlocks`, `serializeCardBlocks`, `tpBlock` and `rawBlock`. Prefer these actual data-only functions over reconstructing typed blocks from displayed content. The importer validates the metadata against the canonical layouts; inconsistent ranges, missing or renamed assets, invalid settings and malformed metadata must not be silently discarded. [anki-interchange.js](https://www.nanpa-linja-n.com/js/anki-interchange.js?v=122) exports `buildStoredStudyZip({deck,assets,manifest})` for a prepared/stored deck. It reimports its generated native archive and compares the card identities, layouts, editable metadata, named provenance values and referenced media bytes before returning it.
+**Required for editable interchange:** [anki-card-editor-data.js](https://www.nanpa-linja-n.com/js/anki-card-editor-data.js?v=123) exports `ordinaryTpSettings`, `validatePortableCardEditor` and `parsePortableCardEditor`. [anki-card-blocks.js](https://www.nanpa-linja-n.com/js/anki-card-blocks.js?v=123) exports `inflateCardBlocks`, `serializeCardBlocks`, `tpBlock` and `rawBlock`. Prefer these actual data-only functions over reconstructing typed blocks from displayed content. The importer validates the metadata against the canonical layouts; inconsistent ranges, missing or renamed assets, invalid settings and malformed metadata must not be silently discarded. [anki-interchange.js](https://www.nanpa-linja-n.com/js/anki-interchange.js?v=123) exports `buildStoredStudyZip({deck,assets,manifest})` for a prepared/stored deck. It reimports its generated native archive and compares the card identities, layouts, editable metadata, named provenance values and referenced media bytes before returning it.
 
 ### Image extraction only — single images and multi-page documents
 
@@ -554,7 +554,7 @@ The **page heading card** for the same page is a separate row, placed immediatel
 The following is a later-stage Reader/developer example only, not an instruction for LLM extraction. After the Reader/user has transcribed a region, represent the accepted Latin transcription as a Toki Pona block, not just a generic text token. Never use this example to populate extraction-only output. For example, with `BackLayout` containing the single token `{"kind":"text","text":"mi lukin"}`, construct its metadata in JavaScript using the actual settings helper:
 
 ``` javascript
-import {ordinaryTpSettings,validatePortableCardEditor} from './js/anki-card-editor-data.js?v=122';
+import {ordinaryTpSettings,validatePortableCardEditor} from './js/anki-card-editor-data.js?v=123';
 const back = [{kind:'text',text:'mi lukin'}];
 const front = [{kind:'image',filename:'region.png',alt:''}];
 const editor = validatePortableCardEditor({
@@ -664,7 +664,7 @@ A nonempty layout replaces the corresponding text and media fallback fields. `Ex
 
 ## Layout token grammar
 
-**Required:** [validTokens, tokenText, tokenMedia, contentful, portableName](https://www.nanpa-linja-n.com/js/anki-study-data.js?v=122). Use JSON, not HTML or the internal card editor block model. A side can have up to 512 tokens, 256 KiB combined text/URL data as checked by the validator, and nested containers at most 12 levels deep. Individual field lengths in the manifest also apply.
+**Required:** [validTokens, tokenText, tokenMedia, contentful, portableName](https://www.nanpa-linja-n.com/js/anki-study-data.js?v=123). Use JSON, not HTML or the internal card editor block model. A side can have up to 512 tokens, 256 KiB combined text/URL data as checked by the validator, and nested containers at most 12 levels deep. Individual field lengths in the manifest also apply.
 
 | Kind     | JSON example                                                                            |
 |----------|-----------------------------------------------------------------------------------------|
@@ -696,7 +696,7 @@ Tokens remain ordered as listed. The importer may normalise token properties; do
 
 ## External media and YouTube clips
 
-**Conditional:** [safeExternalUrl, youtubeId, inferUrlKind, normalizeUrlToken](https://www.nanpa-linja-n.com/js/anki-external-media.js?v=122). Use HTTPS without embedded credentials or whitespace; max URL length 2048 characters. Supported displayAs values: `auto`, `link`, `image`, `audio`, `video`, `youtube`. For direct media whose URL lacks an extension, explicitly select the correct verified type. `auto` infers from known YouTube URL forms or filename extensions; it does not fetch or establish actual content type. Labels are limited to 512 characters. External media remains remote and may require connectivity or be blocked by its host.
+**Conditional:** [safeExternalUrl, youtubeId, inferUrlKind, normalizeUrlToken](https://www.nanpa-linja-n.com/js/anki-external-media.js?v=123). Use HTTPS without embedded credentials or whitespace; max URL length 2048 characters. Supported displayAs values: `auto`, `link`, `image`, `audio`, `video`, `youtube`. For direct media whose URL lacks an extension, explicitly select the correct verified type. `auto` infers from known YouTube URL forms or filename extensions; it does not fetch or establish actual content type. Labels are limited to 512 characters. External media remains remote and may require connectivity or be blocked by its host.
 
 **Playable media is not the same as a hyperlink.** The application uses the URL token's `displayAs` property (or inferred type for `auto`), not its label, to decide whether to create a playback control. A YouTube token with `displayAs: "link"` displays only a hyperlink, even if its label says “Watch” or “Rewatch”. A URL inside a plain text or Markdown token does not create a media player either. For generated decks, explicitly use `displayAs: "youtube"`, `"video"` or `"audio"` for the corresponding verified playable resource, and `"image"` for an external image intended to be displayed. Place the dedicated `kind: "url"` token inside the ordered `FrontLayout` or `BackLayout` array on the side where the learner needs the media. Do not put remote URLs in local-media filename fields.
 
@@ -746,7 +746,7 @@ If the answer asks the learner to rewatch the segment, include a playable URL to
 
 ## Persistent identity and provenance
 
-**Required:** [studyCardIdForLogicalId and resolveExportCardId](https://www.nanpa-linja-n.com/js/anki-package-exporter.js?v=122), [validCardId and imported identity rules](https://www.nanpa-linja-n.com/js/anki-identity.js?v=122), [provenance and attribution rules](https://www.nanpa-linja-n.com/js/anki-provenance.js?v=122).
+**Required:** [studyCardIdForLogicalId and resolveExportCardId](https://www.nanpa-linja-n.com/js/anki-package-exporter.js?v=123), [validCardId and imported identity rules](https://www.nanpa-linja-n.com/js/anki-identity.js?v=123), [provenance and attribution rules](https://www.nanpa-linja-n.com/js/anki-provenance.js?v=123).
 
 For an independent new deck, choose one stable unique ProjectId (e.g. UUID). Choose stable NoteIds, namespaced by that project to avoid cross-deck collisions. Use a CardType such as `general` or distinguish `recognition` and `production` for sibling cards; preserve it on revisions. NoteId max 240 characters, CardType max 256. Leave CurriculumId blank unless implementing an actual curriculum identity.
 
@@ -791,7 +791,7 @@ Maths and styling (v119): `\(…\)` and `\[…\]` stay plain text in stored card
 
 v115 interoperability and security: Ordinary decks may use validated static PNG, JPEG, GIF or WebP; animated GIF and WebP are accepted within additional limits (at most 300 frames, 100 million cumulative full-canvas pixels, 60 seconds per cycle, at least 20 ms per frame and 32 million canvas pixels per second). Animations require an explicit play action in Builder/Study and stop at the cycle limit or when the card is released. OGG audio supports one Vorbis or Opus stream, mono or stereo, bounded packets and conservative decoded duration (at most 120 seconds); .ogg, .oga and .opus extensions are accepted only for matching validated containers. Native archives still require portable filenames and valid media; third-party Anki packages may safely map unusual filenames and strip selected PNG ancillary metadata (iCCP, iTXt, zTXt) after structural validation. Individually unsupported or invalid APKG media may be omitted and reported before save; unsafe archive structure, integrity failures and aggregate limits remain fatal. Imported executable HTML, CSS, SVG and arbitrary fonts are not installed. External media require deliberate activation; no remote image is loaded automatically. APKG exports contain inert external links, application-owned CSS, and the site's hash-pinned nasin nanpa font and licence notices when sitelen pona text is present. Original GUIDs/ordinals are preserved where safe note recipes permit; unsupported recipes may require independent converted export. The importer supports additional declarative template fields and restricted formatting, but does not recreate arbitrary scripts, interactive hints, type-answer UI or SVG image occlusion. OCR/image-region deck production remains the existing static PNG profile below. Existing IndexedDB schema, native layoutVersion 2 and Reader PNG/transcription interfaces remain unchanged.
 
-**Required for packaged assets:** [validateMedia, mediaType, encodeGeneratedPng, fitGeneratedDeckMedia](https://www.nanpa-linja-n.com/js/anki-interchange-media.js?v=122).
+**Required for packaged assets:** [validateMedia, mediaType, encodeGeneratedPng, fitGeneratedDeckMedia](https://www.nanpa-linja-n.com/js/anki-interchange-media.js?v=123).
 
 | Kind  | Supported local formats       |
 |-------|-------------------------------|
@@ -845,33 +845,33 @@ The manifest and source modules are the authoritative implementation. Links belo
 | Resource                                                                                       | Role                                                                                            |
 |------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
 | [anki-manifest.json](https://www.nanpa-linja-n.com/anki-deck-builder-data/anki-manifest.json)  | Required — field registry                                                                       |
-| [anki-interchange.js](https://www.nanpa-linja-n.com/js/anki-interchange.js?v=122)              | Required — inspectImport, prepareImport, loadInterchangeManifest, buildStudyZip                 |
+| [anki-interchange.js](https://www.nanpa-linja-n.com/js/anki-interchange.js?v=123)              | Required — inspectImport, prepareImport, loadInterchangeManifest, buildStudyZip                 |
 | [anki-interchange-fields.js](https://www.nanpa-linja-n.com/js/anki-interchange-fields.js?v=92) | Required — validateRegistry, autoMap, parseTsv, quoteField                                      |
-| [anki-study-data.js](https://www.nanpa-linja-n.com/js/anki-study-data.js?v=122)                | Required — token grammar and projection                                                         |
-| [anki-external-media.js](https://www.nanpa-linja-n.com/js/anki-external-media.js?v=122)        | Conditional — URL and clip validation                                                           |
+| [anki-study-data.js](https://www.nanpa-linja-n.com/js/anki-study-data.js?v=123)                | Required — token grammar and projection                                                         |
+| [anki-external-media.js](https://www.nanpa-linja-n.com/js/anki-external-media.js?v=123)        | Conditional — URL and clip validation                                                           |
 | [anki-card-markdown.js](https://www.nanpa-linja-n.com/js/anki-card-markdown.js?v=97)           | Conditional — Markdown; also imported by validator                                              |
-| [anki-interchange-media.js](https://www.nanpa-linja-n.com/js/anki-interchange-media.js?v=122)   | Conditional — media validation and PNG encoding                                                 |
+| [anki-interchange-media.js](https://www.nanpa-linja-n.com/js/anki-interchange-media.js?v=123)   | Conditional — media validation and PNG encoding                                                 |
 | [anki-interchange-zip.js](https://www.nanpa-linja-n.com/js/anki-interchange-zip.js)            | Validator dependency — safe ZIP inspection                                                      |
 | [simple-zip.js](https://www.nanpa-linja-n.com/js/simple-zip.js)                                | Conditional — createZipBlob, binary packaging                                                   |
-| [anki-package-exporter.js](https://www.nanpa-linja-n.com/js/anki-package-exporter.js?v=122)    | Validator dependency — identity and export reference                                            |
-| [anki-identity.js](https://www.nanpa-linja-n.com/js/anki-identity.js?v=122)                    | Validator dependency — persistent/native identity                                               |
-| [anki-provenance.js](https://www.nanpa-linja-n.com/js/anki-provenance.js?v=122)                | Validator dependency — provenance                                                               |
-| [anki-interchange-html.js](https://www.nanpa-linja-n.com/js/anki-interchange-html.js?v=122)    | Validator dependency — inert HTML extraction; not a generation format                           |
+| [anki-package-exporter.js](https://www.nanpa-linja-n.com/js/anki-package-exporter.js?v=123)    | Validator dependency — identity and export reference                                            |
+| [anki-identity.js](https://www.nanpa-linja-n.com/js/anki-identity.js?v=123)                    | Validator dependency — persistent/native identity                                               |
+| [anki-provenance.js](https://www.nanpa-linja-n.com/js/anki-provenance.js?v=123)                | Validator dependency — provenance                                                               |
+| [anki-interchange-html.js](https://www.nanpa-linja-n.com/js/anki-interchange-html.js?v=123)    | Validator dependency — inert HTML extraction; not a generation format                           |
 | [anki-html-entities.js](https://www.nanpa-linja-n.com/js/anki-html-entities.js)                | Validator dependency — entity data                                                              |
-| [anki-template-import.js](https://www.nanpa-linja-n.com/js/anki-template-import.js?v=122)      | Validator dependency — template parsing                                                         |
+| [anki-template-import.js](https://www.nanpa-linja-n.com/js/anki-template-import.js?v=123)      | Validator dependency — template parsing                                                         |
 | [anki-binary-records.js](https://www.nanpa-linja-n.com/js/anki-binary-records.js?v=92)         | Validator dependency — legacy APKG records                                                      |
 | [anki-modern-package.js](https://www.nanpa-linja-n.com/js/anki-modern-package.js?v=1)          | Validator dependency — modern APKG support                                                      |
 | [anki-card-font.js](https://www.nanpa-linja-n.com/js/anki-card-font.js?v=97)                   | Validator/exporter dependency — font handling                                                   |
 | [anki-study-fsrs.js](https://www.nanpa-linja-n.com/js/anki-study-fsrs.js?v=5)                  | Validator dependency — module classification                                                    |
-| [anki-deck-builder.js](https://www.nanpa-linja-n.com/js/anki-deck-builder.js?v=122)            | Implementation reference — renderer setup and media generation (UI-bound, not a standalone API) |
-| [anki-card-blocks.js](https://www.nanpa-linja-n.com/js/anki-card-blocks.js?v=122)              | Editable block adapter — required for typed native interchange                                  |
+| [anki-deck-builder.js](https://www.nanpa-linja-n.com/js/anki-deck-builder.js?v=123)            | Implementation reference — renderer setup and media generation (UI-bound, not a standalone API) |
+| [anki-card-blocks.js](https://www.nanpa-linja-n.com/js/anki-card-blocks.js?v=123)              | Editable block adapter — required for typed native interchange                                  |
 
 ### Sitelen pona and nanpa-linja-n rendering (conditional)
 
 | Resource                                                                                                                                                                                                            | Role                                                            |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
 | [renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js](https://www.nanpa-linja-n.com/js/renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317) | SitelenRenderer and NanpaParser                                 |
-| [sitelen-font-pair-controller-merged-updated-font-label.js](https://www.nanpa-linja-n.com/js/sitelen-font-pair-controller-merged-updated-font-label.js?v=21)                                                        | Font preset controller                                          |
+| [sitelen-font-pair-controller-merged-updated-font-label.js](https://www.nanpa-linja-n.com/js/sitelen-font-pair-controller-merged-updated-font-label.js?v=anki123)                                                        | Font preset controller                                          |
 | [cartouche-api-v3-previewdesc.js](https://www.nanpa-linja-n.com/js/cartouche-api-v3-previewdesc.js)                                                                                                                 | CartoucheApi and preparation                                    |
 | [preloaded-font-pairs.manifest.json](https://www.nanpa-linja-n.com/fonts/preloaded-font-pairs.manifest.json)                                                                                                        | Font pair manifest; resolve asset URLs against the website root |
 | [sitelen-audio-plan.js](https://www.nanpa-linja-n.com/js/sitelen-audio-plan.js?v=85)                                                                                                                                | Renderer-consistent audio planning                              |
@@ -879,6 +879,8 @@ The manifest and source modules are the authoritative implementation. Links belo
 | [audio-manifest.js](https://www.nanpa-linja-n.com/js/audio-manifest.js?v=41)                                                                                                                                        | Reference audio paths, metadata and credit                      |
 
 ### Generating sitelen pona PNGs
+
+The interactive Builder also reads installed custom pairs from the same-origin `nanpaLinjaNFontPairs` IndexedDB library (store `pairs`). `nasinNanpa` remains the default. Local pair keys are opaque identifiers; `site-font-maker:` keys are supported. A selected local font is only usable on an origin/browser where its pair is installed. Portable ZIP/APKG media remains raster PNG; never assume a custom font is installed on another machine, and never distribute its font binaries as part of this metadata. Imported font identifiers alone do not install fonts.
 
 Use a real browser context with DOM, Canvas, FontFace and fonts, not a plain JavaScript evaluator that lacks them. The generator is client-side. Load the actual font-pair manifest and any referenced font files; paths in pairs are resolved relative to the site root. Preserve the manifest's parser mode, font roles and render-adapter settings; do not substitute a generic Latin font. Use the builder's `loadFontPresets`, `ensureNanpaMediaReady`, `tpRendererConfig`, `guardedRenderer`, and `tpCreateMedia` functions as the reference for setup and safety. They are internal functions, not exported convenience APIs. Inspect their definitions rather than importing the whole UI module as a service.
 
@@ -954,7 +956,7 @@ Use the current manifest and actual importer, not merely a filename check. The f
 
 ``` javascript
 import {loadInterchangeManifest, inspectImport, prepareImport}
-  from "https://www.nanpa-linja-n.com/js/anki-interchange.js?v=122";
+  from "https://www.nanpa-linja-n.com/js/anki-interchange.js?v=123";
 const manifest = await loadInterchangeManifest();
 const bytes = new Uint8Array(await zipBlob.arrayBuffer());
 const inspected = await inspectImport(bytes, "generated-deck.zip", manifest);

@@ -1,12 +1,12 @@
 import {markdownHtml,validateMarkdown} from './anki-card-markdown.js?v=97';
 import {ensureCardFont,hasSitelen} from './anki-card-font.js?v=97';
-import {renderTextWithMath as renderCardText} from './anki-math-view.js?v=122';
-import {withoutMath} from './anki-math.js?v=122';
-import {renderOcclusion} from './anki-occlusion-view.js?v=122';
-import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,renderLocalRaster,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=122';
-import {APPLICATION_URL} from './anki-provenance.js?v=122';
-import {validateCardEditor as validateLibraryBackupEditor,TP_DEFAULTS,validateTpSettings,assertTpGeneration,assertRenderSource,assertTpBlockSource,TP_BLOCK_SOURCE_LIMIT} from './anki-card-editor-data.js?v=122';
-import {validTokens,tokensHtml} from './anki-study-data.js?v=122';
+import {renderTextWithMath as renderCardText} from './anki-math-view.js?v=123';
+import {withoutMath} from './anki-math.js?v=123';
+import {renderOcclusion} from './anki-occlusion-view.js?v=123';
+import {normalizeUrlToken,urlHtml,urlEditor,renderExternalReference,renderLocalVideo,renderLocalRaster,bindNativeAudio,stopMediaPlayback} from './anki-external-media.js?v=123';
+import {APPLICATION_URL} from './anki-provenance.js?v=123';
+import {validateCardEditor as validateLibraryBackupEditor,TP_DEFAULTS,validateTpSettings,assertTpGeneration,assertRenderSource,assertTpBlockSource,TP_BLOCK_SOURCE_LIMIT} from './anki-card-editor-data.js?v=123';
+import {validTokens,tokensHtml} from './anki-study-data.js?v=123';
 import SitelenRenderer, { NanpaParser } from "./renderer-fontuploads-renderer-preview-bottom-detect-final-fixed-yearless-datetime.js?v=317";
 import { buildSitelenAudioPlan, playSitelenAudioPlan, buildSitelenSentenceAudioBuffersFromRawText } from "./sitelen-audio-plan.js?v=85";
 import { createTokiPonaVoice, wavBytesFromSamples } from "./toki-pona-voice-api.js?v=92";
@@ -15,7 +15,7 @@ import {
   createSitelenFontPairController,
   TEXT_FONT_OPTION_SITELEN,
   TEXT_FONT_OPTION_NANPA_LINJA_N,
-} from "./sitelen-font-pair-controller-merged-updated-font-label.js?v=21";
+} from "./sitelen-font-pair-controller-merged-updated-font-label.js?v=anki123";
 import { CartoucheApi } from "./cartouche-api-v3-previewdesc.js";
 import {
   createZipBlob,
@@ -23,9 +23,9 @@ import {
   encodeUtf8,
 } from "./simple-zip.js";
 
-import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=122';
-import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=122';
-import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=122';
+import {encodeGeneratedPng,fitGeneratedDeckMedia,validateMedia,mediaType} from './anki-interchange-media.js?v=123';
+import { buildAnkiPackage, referencedMedia, parseGeneratedCardHtml } from './anki-package-exporter.js?v=123';
+import {listDecks,readLibraryDeck,saveBuiltDeck} from './anki-study-storage.js?v=123';
 import {TOKI_PONA_VERSION,LESSON_TYPES,ordinarySource,loadTokiPonaCurriculum,buildTokiPonaNotes} from './anki-toki-pona-curriculum.js?v=1';
 const APP_SCHEMA_VERSION = 3;
 let libraryStaging=false;
@@ -73,7 +73,7 @@ export async function migrateLegacyProject(){return false;} // development-only 
 // Backup restoration validates the exact same source-project and attachment
 // constraints as legacy JSON restore, without generating or committing cards.
 export async function validateLibraryBackupProject(raw,newProjectId=null,deckName=null){await builderReady;const p=preflightProject(projectFromJsonText(raw));await validateProjectAttachments(p);if(deckName!==null&&p.deck.name!==deckName)throw Error('Backup source project and deck name differ.');if(newProjectId!==null)p.projectId=newProjectId;return assertProjectSize(p);}
-export {validateCardEditor as validateLibraryBackupEditor} from './anki-card-editor-data.js?v=122';
+export {validateCardEditor as validateLibraryBackupEditor} from './anki-card-editor-data.js?v=123';
 
 export async function exportLibraryProject(id,format){await builderReady;await flushLibraryProject();const {deck}=await readLibraryDeck(id);if(!deck.projectSnapshot)throw Error('This deck has no editable source project.');downloadBlob(new Blob([deck.projectSnapshot],{type:'application/json'}),`${deck.name.replace(/[^A-Za-z0-9_-]+/g,'-')}-project.json`);}
 
@@ -282,6 +282,61 @@ const DATA_ROOT = new URL('../anki-deck-builder-data/', import.meta.url);
 const FONT_MANIFEST = new URL('../fonts/preloaded-font-pairs.manifest.json', import.meta.url);
 const EXTENDED_PARSER = {enableHexParsing:true, enableBinaryParsing:true, enableBinaryRendering:true, nanpaColonParsing:true, nanpaColonRendering:true};
 let fontPresets = {};
+let builtInFontPresets = {};
+let ankiFontRefresh = null;
+let ankiFontAliasSerial = 0;
+const ANKI_FONT_KEY = /^[a-zA-Z0-9_:-]{1,160}$/;
+const ankiLiteralOptions = () => [[TEXT_FONT_OPTION_SITELEN,'sitelen font'],[TEXT_FONT_OPTION_NANPA_LINJA_N,'nanpa-linja-n'],...Object.entries(TP_LITERAL_FACES).map(([key,[,,label]])=>[key,label])];
+
+// A custom pair can share a family name with another installed pair. Give its
+// actual faces private runtime names so the canvas cannot select the wrong font
+// or keep drawing an earlier revision. The saved font key is unchanged.
+function isolateAnkiFontPair({record,preset}){
+  if(preset.__ankiIsolated)return preset;
+  const serial=++ankiFontAliasSerial, aliases=new Map();
+  for(const family of [preset.textFamily,preset.cartoucheFamily,preset.literalCartoucheFamily]){
+    if(family&&!aliases.has(family))aliases.set(family,`AnkiLocalFont-${serial}-${aliases.size}`);
+  }
+  const role=family=>aliases.get(family)||family;
+  return {...preset,__ankiIsolated:true,rev:JSON.stringify([record?.updatedAt,record?.fontRev,record?.settingsRev]),
+    textFamily:role(preset.textFamily),cartoucheFamily:role(preset.cartoucheFamily),literalCartoucheFamily:role(preset.literalCartoucheFamily),
+    faces:preset.faces.map(face=>({...face,family:role(face.family)}))};
+}
+function fillAnkiFontSelect(select,desired){
+  if(!select)return;
+  desired=desired||'nasinNanpa';
+  select.replaceChildren();
+  for(const [key,preset] of Object.entries(fontPresets))select.add(new Option(preset.label||key,key));
+  if(!Object.hasOwn(fontPresets,desired))select.add(new Option(desired+(state.fontController?' (unavailable)':''),desired));
+  select.value=desired;
+}
+function requireAnkiFont(key){
+  const controller=state.fontController;
+  if(!controller?.hasPresetKey(key)||!Object.hasOwn(fontPresets,key))throw Error(`Selected sitelen pona font is unavailable: ${key}. Reinstall it or choose another font.`);
+  return controller.getPresetByKey(key);
+}
+async function refreshAnkiFontLibrary(){
+  if(ankiFontRefresh)return ankiFontRefresh;
+  const controller=state.fontController;
+  if(!controller)return;
+  ankiFontRefresh=(async()=>{
+    try{await controller.hydrateDynamicPresetsFromDb({force:true,throwOnError:true});}
+    catch(error){console.warn('Cannot read shared sitelen pona fonts:',error);}
+    const next=controller.getCombinedRegistrySnapshot();
+    const changed=JSON.stringify(Object.entries(fontPresets).map(([k,p])=>[k,p.rev,p.label]))!==JSON.stringify(Object.entries(next).map(([k,p])=>[k,p.rev,p.label]));
+    fontPresets=next;
+    if(changed){state.mediaCache.clear();state.rendererBySignature.clear();}
+    fillAnkiFontSelect($('fontKey'),state.project.settings.fontKey);
+    if(controller.hasPresetKey(state.project.settings.fontKey))controller.setActivePreset(state.project.settings.fontKey,{persist:false});
+    for(const select of document.querySelectorAll('select[id$="tpOpt_fontKey"]')){
+      const side=select.id==='tpOpt_fontKey'?'front':select.id.slice(0,-'_tpOpt_fontKey'.length);
+      const desired=select.value||'nasinNanpa',literal=tpEl(side,'tpOpt_literalFont')?.value;
+      fillAnkiFontSelect(select,desired);
+      if(literal)tpRefreshLiteralChoices(desired,literal,side);
+    }
+  })();
+  try{await ankiFontRefresh;}finally{ankiFontRefresh=null;}
+}
 async function readJson(url, cache = "no-cache") {
   const res = await fetch(url, {cache});
   if (!res.ok) throw new Error(`Could not load ${url}: HTTP ${res.status}`);
@@ -762,7 +817,7 @@ function writeSettingsToUi() {
   $("visualRecognition").checked=p.settings.visualRecognition!==false;
   $("visualProduction").checked=p.settings.visualProduction!==false;
   for (const key of EXTRA_CARD_KEYS) $(key).checked = !!p.settings.cardTypes[key];
-  $('fontKey').value = p.settings.fontKey || 'nasinNanpa';
+  fillAnkiFontSelect($('fontKey'),p.settings.fontKey);
   if(state.fontController && state.fontController.getActivePreset().key !== $('fontKey').value && Object.hasOwn(fontPresets,$('fontKey').value)) state.fontController.setActivePreset($('fontKey').value,{persist:false});
 }
 
@@ -1237,7 +1292,7 @@ let tpSession=null;
 const tpSessions={front:null,back:null};
 function tpRefreshLiteralChoices(fontKey,desired,side=tpSession?.side||'front'){
   const select=tpEl(side,'tpOpt_literalFont');select.replaceChildren();
-  const preset=state.fontController?.getPresetByKey(fontKey);
+  const preset=state.fontController?.hasPresetKey(fontKey)?state.fontController.getPresetByKey(fontKey):null;
   const choices=preset?state.fontController.getTextFontOptionsForPreset(preset):[[TEXT_FONT_OPTION_SITELEN,'Sitelen font'],[TEXT_FONT_OPTION_NANPA_LINJA_N,'Nanpa-linja-n'],...Object.entries(TP_LITERAL_FACES).map(([k,[,,label]])=>[k,label])];
   for(const [key,label] of choices)if([TEXT_FONT_OPTION_SITELEN,TEXT_FONT_OPTION_NANPA_LINJA_N,...Object.keys(TP_LITERAL_FACES)].includes(key))select.add(new Option(label,key));
   select.value=Array.from(select.options).some(o=>o.value===desired)?desired:DEFAULT_LITERAL_FAMILY;
@@ -1256,11 +1311,9 @@ function tpUpdateButtons(session,busy=editorAttachmentBusy){
 function tpSideText(side){return $(side==='front'?'editPrompt':'editAnswer').value;}
 function tpReadOptions(side=tpSession?.side||'front'){const opts={};for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);opts[k]=typeof d==='boolean'?e.checked:typeof d==='number'?Number(e.value):e.value;}return validateTpSettings(opts);}
 function tpWriteOptions(opts,side=tpSession?.side||'front'){
-  opts=validateTpSettings(opts);const select=tpEl(side,'tpOpt_fontKey');select.replaceChildren();
-  for(const [key,preset] of Object.entries(fontPresets))select.add(new Option(preset.label,key));
-  if(!Array.from(select.options).some(o=>o.value===opts.fontKey))select.add(new Option(opts.fontKey,opts.fontKey));
+  opts=validateTpSettings(opts);fillAnkiFontSelect(tpEl(side,'tpOpt_fontKey'),opts.fontKey);
   tpRefreshLiteralChoices(opts.fontKey,opts.literalFont,side);
-  for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);if(typeof d==='boolean')e.checked=opts[k];else e.value=String(opts[k]);}tpRefreshAudioPace(side);
+  for(const [k,d] of Object.entries(TP_DEFAULTS)){const e=tpEl(side,'tpOpt_'+k);if(typeof d==='boolean')e.checked=opts[k];else if(k!=='literalFont')e.value=String(opts[k]);}tpRefreshAudioPace(side);
 }
 function tpInsert(text,side){const e=tpEl(side,'tpSource');const a=e.selectionStart,b=e.selectionEnd;const prefix=a>0&&!/\s$/.test(e.value.slice(0,a))?' ':'';const suffix=b<e.value.length&&!/^\s/.test(e.value.slice(b))?' ':'';if(e.value.length-(b-a)+prefix.length+text.length+suffix.length>(e.maxLength>0?e.maxLength:TP_BLOCK_SOURCE_LIMIT))return;e.setRangeText(prefix+text+suffix,a,b,'end');e.dispatchEvent(new Event('input'));e.focus();}
 function tpFilterWords(side){const q=tpEl(side,'tpWordSearch').value.trim().toLowerCase(),list=tpEl(side,'tpWordList');list.replaceChildren();for(const w of TP_PICKER_WORDS.filter(w=>w.includes(q)))list.add(new Option(w,w));}
@@ -1282,7 +1335,7 @@ async function tpLoadFonts(session){
   try{
     await ensureNanpaMediaReady();if(tpSessions[side]!==session||epoch!==editorAttachmentEpoch)return false;
     // Read the currently selected values, not the global defaults or the other side.
-    const opts=tpReadOptions(side);if(!Object.hasOwn(fontPresets,opts.fontKey)){opts.fontKey='nasinNanpa';}
+    const opts=tpReadOptions(side);
     tpWriteOptions(opts,side);session.ready=true;tpEl(side,'tpStatus').textContent='';return true;
   }catch(e){if(tpSessions[side]===session)tpEl(side,'tpStatus').textContent='Cannot load site font options: '+e.message;return false;}
   finally{if(epoch===editorAttachmentEpoch){editorAttachmentBusy=false;el.btnEditorSave.disabled=false;renderEditorAttachments();}}
@@ -1380,7 +1433,8 @@ async function tpGenerate(kind,side=tpSession?.side||'front'){
   tpEl(side,'tpStatus').textContent='Generating '+(kind==='both'?'image and audio':kind==='png'?'image':'audio')+'…';
   try{
     const source=assertRenderSource(tpEl(side,'tpSource').value);if(!source.trim())throw Error('Enter Toki Pona or renderer input.');const o=tpReadOptions(side);const generation={source,settings:o};assertTpGeneration(generation);
-    const controller=state.fontController,preset=controller.getPresetByKey(o.fontKey);if(!preset||!Object.hasOwn(fontPresets,o.fontKey))throw Error('Choose a supported site font.');
+    await ensureNanpaMediaReady();if(!current())return;
+    const controller=state.fontController,preset=requireAnkiFont(o.fontKey);
     const config=tpRendererConfig(controller,preset,o);
     await controller.ensureFamiliesLoaded(o.fontPx*o.scale,Object.values(config.fonts.roles));if(!current())return;
     const renderer=guardedRenderer(await SitelenRenderer.create(config));if(!current())return;
@@ -1433,15 +1487,14 @@ export function mountLibraryTpGenerator(host,side,{source='',settings=null,showL
   e('tpOpt_fontKey').onchange=()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,key);changed();};
   e('tpOpt_audioPace').onchange=()=>tpRefreshAudioPace(key);
   panel.addEventListener('input',event=>{if(event.target===input||event.target.id.includes('tpOpt_'))changed();});
-  e('tpRenderOptions').addEventListener('toggle',async()=>{if(!e('tpRenderOptions')?.open||state.fontController||busy)return;try{await ensureNanpaMediaReady();if(panel.isConnected&&!busy)tpWriteOptions(tpReadOptions(key),key);}catch(err){status.textContent='Cannot load site font choices: '+err.message;}});
+  e('tpRenderOptions').addEventListener('toggle',async()=>{if(!e('tpRenderOptions')?.open||busy)return;try{await ensureNanpaMediaReady();await refreshAnkiFontLibrary();if(panel.isConnected&&!busy)tpWriteOptions(tpReadOptions(key),key);}catch(err){status.textContent='Cannot load site font choices: '+err.message;}});
   const replacement=(kind=null)=>{e('frontTpGenerate').disabled=!!kind;e('tpPreviewPng').disabled=kind==='wav';e('tpPreviewWav').disabled=kind==='png';e('tpCancelReplace').hidden=!kind;};e('tpCancelReplace').onclick=()=>{onCancelReplace?.();replacement();status.textContent='Replacement cancelled. Existing media unchanged.';};
   return {panel,read,replacement,restore(g,kind){input.value=g.source;tpWriteOptions(g.settings,key);replacement(kind);status.textContent='Generate the replacement or cancel replacement. Existing media is kept until validation succeeds.';input.scrollIntoView({block:'nearest'});input.focus();}};
 }
 export async function generateLibraryTpMedia(kind,generation,onMedia,onStatus=()=>{}){
   await builderReady;assertTpGeneration(generation);const {source,settings:o}=generation;
   if(!['both','png','wav'].includes(kind))throw Error('Invalid media type.');
-  await ensureNanpaMediaReady();const controller=state.fontController,preset=controller.getPresetByKey(o.fontKey);
-  if(!preset||!Object.hasOwn(fontPresets,o.fontKey))throw Error('Choose a supported site font.');
+  await ensureNanpaMediaReady();const controller=state.fontController,preset=requireAnkiFont(o.fontKey);
   const config=tpRendererConfig(controller,preset,o);await controller.ensureFamiliesLoaded(o.fontPx*o.scale,Object.values(config.fonts.roles));
   const renderer=guardedRenderer(await SitelenRenderer.create(config));const results=[];
   for(const k of kind==='both'?['png','wav']:[kind]){const label=k==='png'?'PNG image':'WAV audio';onStatus('Generating '+label+'…');try{const {file,speech}=await tpCreateMedia(source,o,renderer,config,k);const bytes=new Uint8Array(await file.arrayBuffer());const filename='tp_nln_user_'+await attachmentDigest(bytes)+'.'+k;const v=await validateMedia(filename,bytes);await onMedia({filename,blob:v.blob,kind:k,speech,generation:structuredClone(generation)});results.push(label+' attached');}catch(err){results.push(label+' failed: '+err.message);}onStatus(results.join(' · '));}
@@ -1458,7 +1511,7 @@ function wireTpGenerator(){
     e('tpWordSearch').addEventListener('input',()=>tpFilterWords(side));e('tpInsertWord').addEventListener('click',()=>{if(e('tpWordList').value)tpInsert(e('tpWordList').value,side);});
     e('tpOpt_fontKey').addEventListener('change',()=>{tpRefreshLiteralChoices(e('tpOpt_fontKey').value,e('tpOpt_literalFont').value,side);tpInvalidatePreview(side);});
     e('tpOpt_audioPace').addEventListener('change',()=>tpRefreshAudioPace(side));
-    e('tpRenderOptions').addEventListener('toggle',()=>{const session=tpSessions[side];if(e('tpRenderOptions').open&&session&&!session.ready&&!editorAttachmentBusy)void tpLoadFonts(session);});
+    e('tpRenderOptions').addEventListener('toggle',()=>{const session=tpSessions[side];if(e('tpRenderOptions').open&&session&&!editorAttachmentBusy){if(!session.ready)void tpLoadFonts(session);else void refreshAnkiFontLibrary().catch(error=>console.warn(error));}});
     for(const b of e('tpGenerator').querySelectorAll('[data-tp-fraction]'))b.addEventListener('click',()=>{const input=e('tpSource');if(input.value.length-(input.selectionEnd-input.selectionStart)>=TP_BLOCK_SOURCE_LIMIT)return;input.setRangeText(b.dataset.tpFraction,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));input.focus();});
     for(const b of e('tpGenerator').querySelectorAll('[data-tp-syntax]'))b.addEventListener('click',()=>tpInsert(b.dataset.tpSyntax,side));
     for(const id of ['tpSource',...Object.keys(TP_DEFAULTS).map(k=>'tpOpt_'+k)])e(id).addEventListener('input',()=>tpInvalidatePreview(side));
@@ -1684,7 +1737,7 @@ function importCsvText(text, { replace = false } = {}) {
 
 function buildBaseRendererConfig({ abbreviated = false, nasinNanpaPona = false, fontPx = null, nanpaFormat = true } = {}) {
   const settings = state.project.settings;
-  const preset = state.fontController.getActivePreset();
+  const preset = requireAnkiFont(settings.fontKey);
   const effectiveFontPx = fontPx == null ? settings.fontPx : clampNumber(fontPx, 8, 512, settings.fontPx);
   const baseConfig = {
     layout: {
@@ -1759,7 +1812,7 @@ async function getRenderer(options = {}) {
   const config = buildBaseRendererConfig(options);
   const signature = JSON.stringify(config);
   if (!state.rendererBySignature.has(signature)) {
-    await state.fontController.ensureFamiliesLoaded(config.layout.fontPx);
+    await state.fontController.ensureFamiliesLoaded(config.layout.fontPx,Object.values(config.fonts.roles));
     state.rendererBySignature.set(signature, guardedRenderer(await SitelenRenderer.create(config)));
   }
   return { renderer: state.rendererBySignature.get(signature), config };
@@ -1917,10 +1970,10 @@ function ordinaryLessonInput(source,size){
   if(line.length)lines.push(line.join(' '));return lines.join('\n');
 }
 async function renderOrdinaryLessonImage(source,size){
-  await ensureNanpaMediaReady();const controller=state.fontController,preset=controller.getPresetByKey(state.project.settings.fontKey);
+  await ensureNanpaMediaReady();const controller=state.fontController,preset=requireAnkiFont(state.project.settings.fontKey);
   const config=tpRendererConfig(controller,preset,{...TP_DEFAULTS,fontPx:size,scale:1,align:'center',nanpa:false,abbreviated:false,spacers:false,nnp:false,parseHeads:false,hex:false,binary:false,teTo:false});
   Object.assign(config.parser,{enableTemporalNumericHeads:false,enableLiteralNumericHeads:false,nanpaColonParsing:false,nanpaColonRendering:false,nasinNanpaPona:false});
-  const signature='ordinary:'+JSON.stringify(config);if(!state.rendererBySignature.has(signature)){await controller.ensureFamiliesLoaded(size);state.rendererBySignature.set(signature,guardedRenderer(await SitelenRenderer.create(config)));}
+  const signature='ordinary:'+JSON.stringify(config);if(!state.rendererBySignature.has(signature)){await controller.ensureFamiliesLoaded(size,Object.values(config.fonts.roles));state.rendererBySignature.set(signature,guardedRenderer(await SitelenRenderer.create(config)));}
   const renderer=state.rendererBySignature.get(signature),input=ordinaryLessonInput(source,size),plan=await renderer.buildRenderPlan({input,...config});
   const runs=plan.lines.flatMap(l=>l.runs||[]);
   if(runs.some(r=>r.isNumericCartouche||r._element?.isNumericCartouche||['number','date','time'].includes(r.fontRole)||r.sourceTransform==='nasinNanpaPona'))throw Error('Unexpected numeric conversion in ordinary Toki Pona lesson.');
@@ -1938,8 +1991,9 @@ async function renderOrdinaryLessonAudio(source){
   for(let i=0;i<n;i++){const start=Math.floor(i*ratio),end=Math.max(start+1,Math.floor((i+1)*ratio));let sum=0;for(let j=start;j<end;j++)sum+=r.samples[j]||0;samples[i]=sum/(end-start);}
   return new Blob([wavBytesFromSamples(samples,24000)],{type:'audio/wav'});
 }
-function lessonMediaNames(note){return Object.fromEntries(note.lessonMedia.map((a,i)=>{const signature=JSON.stringify([a.kind,a.source,a.size,a.kind==='png'?state.project.settings.fontKey:'voice-reference-24k','v1']);return ['lesson'+i,`tp_lang_${fnv1a(signature)}_${fnv1a([...signature].reverse().join(''))}.${a.kind}`];}));}
+function lessonMediaNames(note){return Object.fromEntries(note.lessonMedia.map((a,i)=>{const signature=JSON.stringify([a.kind,a.source,a.size,a.kind==='png'?state.project.settings.fontKey:'voice-reference-24k','v1',...(a.kind==='png'&&fontPresets[state.project.settings.fontKey]?.__ankiIsolated?[fontPresets[state.project.settings.fontKey].rev]:[])]);return ['lesson'+i,`tp_lang_${fnv1a(signature)}_${fnv1a([...signature].reverse().join(''))}.${a.kind}`];}));}
 async function generateLessonMedia(note,previewOnly){
+  if(note.lessonMedia.some(a=>a.kind==='png'))await ensureNanpaMediaReady();
   const filenames=lessonMediaNames(note),errors=[];
   for(const [i,a] of note.lessonMedia.entries()){if(state.cancelRequested&&!previewOnly)throw Error('Generation cancelled.');const key='lesson'+i,name=filenames[key];try{if(!state.mediaCache.has(name))state.mediaCache.set(name,await (a.kind==='png'?renderOrdinaryLessonImage(a.source,a.size):renderOrdinaryLessonAudio(a.source)));}catch(e){const message=`${a.kind} for “${a.source}”: ${e.message}`;if(!previewOnly)throw Error(message);errors.push(message);delete filenames[key];}}
   return {filenames,errors};
@@ -2278,7 +2332,7 @@ async function generateExportZip(format = "zip") {
   const localLibrary=format==='library'||format==='library-new';
   if(format==='library'){studyTarget=libraryTarget;if(!studyTarget)throw Error('No open deck.');}
   if(format==='study'){
-    studyModule=await import('./anki-study.js?v=122');
+    studyModule=await import('./anki-study.js?v=123');
     const id=$('studySaveTarget').value;
     if(id){studyTarget=(await studyModule.getStudyDecks()).find(d=>d.id===id);if(!studyTarget)throw Error('The selected study deck is no longer available. Refresh Study.');if(studyTarget.bundle||id.startsWith('bundled:'))throw Error('Bundled decks cannot be overwritten. Save as a new study deck.');if(!confirm(`Update study deck “${studyTarget.name}”? Existing cards keep their study history when edited. Removed cards are archived; new logical cards start fresh. Continue?`))return;}
     if(state.exportRunning)return;
@@ -2337,7 +2391,7 @@ async function generateExportZip(format = "zip") {
     if(state.cancelRequested)throw Error('Export cancelled.');
     if(format==='study'||localLibrary){
       setProgress(notes.length,notes.length+1,'Validating cards and media for local study…');
-      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=122')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
+      const prepared=await (localLibrary? (await import('./anki-study-storage.js?v=123')).prepareBuiltDeck:studyModule.prepareStudyDeck)(state.project,cards,exportMedia,audioAttribution());
       if(state.cancelRequested)throw Error('Generation cancelled.');
       el.btnCancel.disabled=true; if(libraryStaging)$('libraryNewCancelGeneration').disabled=true; // Commit is atomic; do not suggest cancellation once it starts.
       if(localLibrary){if(format==='library-new'){generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);const saved=await saveBuiltDeck(prepared);setProgress(notes.length+1,notes.length+1,`Saved ${saved.count} cards locally.`);return saved;}throw Error('The previous note editor is retired. Edit cards in My decks.');}
@@ -2347,13 +2401,13 @@ async function generateExportZip(format = "zip") {
     }
     if(format==='zip') {
       setProgress(notes.length,notes.length+1,'Validating structured study ZIP round trip…');
-      const interchange=await import('./anki-interchange.js?v=122');
+      const interchange=await import('./anki-interchange.js?v=123');
       const manifest=await interchange.loadInterchangeManifest();
       const stored=libraryTarget ? (await readLibraryDeck(libraryTarget.id)).deck : null;
       const ids=new Map((stored?.cards||[]).map(c=>[c.logicalId,c]));
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
-      const prepared=await (await import('./anki-study-storage.js?v=122')).prepareBuiltDeck(state.project,exportCards,exportMedia,audioAttribution());
+      const prepared=await (await import('./anki-study-storage.js?v=123')).prepareBuiltDeck(state.project,exportCards,exportMedia,audioAttribution());
       generatedCardSourceMetadata(prepared,cards,notes,mediaByNoteId);
       const typedExportCards=exportCards.map((c,i)=>({...c,frontTokens:prepared.cards[i].frontTokens,backTokens:prepared.cards[i].backTokens,tpEditor:prepared.cards[i].tpEditor}));
       const result=await interchange.buildStudyZip({project:state.project,cards:typedExportCards,media:exportMedia,attribution:audioAttribution(),manifest});
@@ -2372,7 +2426,7 @@ async function generateExportZip(format = "zip") {
       const notesById=new Map(notes.map(n=>[n.id,n]));
       const exportCards=cards.map(c=>{const n=notesById.get(c.noteId);const logical=JSON.stringify([JSON.stringify([n.curriculumId?'curriculum':'note',n.curriculumId||n.id]),c.type]);const saved=ids.get(logical);return saved?{...c,cardId:saved.id,modifiedAt:saved.modifiedAt??Math.floor(stored.updatedAt/1000)}:{...c,modifiedAt:Math.floor(Date.parse(n.updatedAt||state.project.createdAt)/1000)||0};});
       const result=await buildAnkiPackage({project:state.project,cards:exportCards,media:exportMedia,css:CARD_CSS,attribution:audioAttribution()});
-      const interchange=await import('./anki-interchange.js?v=122');
+      const interchange=await import('./anki-interchange.js?v=123');
       const manifest=await interchange.loadInterchangeManifest();
       await interchange.validateExportedApkg({blob:result.blob,cards:exportCards,project:state.project,media:exportMedia,manifest});
       if(state.cancelRequested) throw new Error('Export cancelled.');
@@ -2451,7 +2505,6 @@ async function importProjectFile(file) {
   allowReplacingStoredProject();
   $("quickStartStatus").textContent="Imported project. Review note origins and selected card count below.";
   state.project = project;
-  if(Object.keys(fontPresets).length&&!Object.hasOwn(fontPresets,state.project.settings.fontKey)) state.project.settings.fontKey="nasinNanpa";
   state.mediaCache.clear();
   state.rendererBySignature.clear();
   state.selectedNoteId = state.project.notes[0]?.id || null;
@@ -2655,7 +2708,7 @@ function wireUi() {
   });
   el.btnEditorClose.addEventListener("click", closeEditor);
   el.btnEditorCancel.addEventListener("click", closeEditor);
-  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=122')).showLibrary();}catch(e){libraryStatus(e.message);}});
+  $('btnEditorLibrary')?.addEventListener('click',async()=>{if(!libraryTarget)return;if(!confirm('Discard unsaved changes to this note and return to My decks?'))return;closeEditor();try{await (await import('./anki-deck-library.js?v=123')).showLibrary();}catch(e){libraryStatus(e.message);}});
   window.addEventListener('beforeunload',e=>{if(libraryTarget&&(libraryDirty||librarySaving||el.editorOverlay.classList.contains('open'))){e.preventDefault();e.returnValue='';}});
   el.btnEditorSave.addEventListener("click", saveEditor);
   $("editCardType").addEventListener("change", () => {
@@ -2682,26 +2735,36 @@ function wireUi() {
 let nanpaMediaLoading=null;
 async function ensureNanpaMediaReady() {
   if(nanpaMediaLoading)return nanpaMediaLoading;
-  if(state.fontController)return;
+  if(state.fontController){if(ankiFontRefresh)await ankiFontRefresh;return;}
   nanpaMediaLoading=(async()=>{
   setStatus("Loading font controller.");
 
-  fontPresets = await loadFontPresets();
-  $('fontKey').replaceChildren();
-  for (const [key,preset] of Object.entries(fontPresets)) $('fontKey').add(new Option(preset.label,key));
-  if(!Object.hasOwn(fontPresets,state.project.settings.fontKey)) state.project.settings.fontKey='nasinNanpa';
+  builtInFontPresets = await loadFontPresets();
+  fontPresets = builtInFontPresets;
   const controller = createSitelenFontPairController({
-    registry: fontPresets,
-    indexedDbName: 'tp-nln-anki-font-pairs',
-    defaultPresetKey: state.project.settings.fontKey,
+    registry: builtInFontPresets,
+    // Read the same library used by the rest of the website. Do not run
+    // manifest migrations or overwrite any font records from the Builder.
+    indexedDbName: 'nanpaLinjaNFontPairs',
+    defaultPresetKey: 'nasinNanpa',
+    storedPairFilter: rec=>ANKI_FONT_KEY.test(rec.fontKey)&&!['__proto__','constructor','prototype'].includes(rec.fontKey)&&!Object.hasOwn(builtInFontPresets,rec.fontKey)&&!!rec.baseBlob&&!!rec.companionBlob,
+    reuseHydratedPairs: true,
+    autoHydrateOnChange: false,
+    dynamicLiteralOptions: ankiLiteralOptions(),
+    dynamicTextFontOption: DEFAULT_LITERAL_FAMILY,
+    mapDynamicPreset: isolateAnkiFontPair,
     storageKeyPrefix: "tpNlnAnkiBuilderFont",
     defaultTextFontOption: DEFAULT_LITERAL_FAMILY,
     onInvalidate: () => state.rendererBySignature.clear(),
   });
   await controller.ready;
-  controller.setActivePreset(state.project.settings.fontKey,{persist:false});
   state.fontController=controller;
-  $("fontKey").value=state.project.settings.fontKey;
+  fillAnkiFontSelect($('fontKey'),state.project.settings.fontKey);
+  await refreshAnkiFontLibrary();
+  const refresh=()=>void refreshAnkiFontLibrary().catch(error=>console.warn('Font library refresh failed',error));
+  window.addEventListener('nanpa-fonts-changed',refresh);
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   // Defer font loading until a visual/audio preview or export actually needs it.
   // Text-only decks work even if a font asset is missing.
 

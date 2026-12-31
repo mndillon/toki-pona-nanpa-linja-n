@@ -4,15 +4,15 @@
  * against the allow-list in anki-field-html.js, then built element by element.
  * It lives in a shadow tree: deck styling cannot reach the page, and the box
  * clips anything that would extend past the card. */
-import {compileAnkiTemplate} from './anki-template-import.js?v=122';
-import {recipeTemplate,renderIdentitySides} from './anki-identity.js?v=122';
-import {inertFieldHtml,inertTags,safeStyleParts} from './anki-field-html.js?v=122';
-import {tokensHtml,validTokens} from './anki-study-data.js?v=122';
-import {cssForView} from './anki-card-css.js?v=122';
-import {flattenMathTags} from './anki-math.js?v=122';
-import {mathStyleLink} from './anki-math-view.js?v=122';
-import {entities} from './anki-interchange-html.js?v=122';
-import {safeExternalUrl} from './anki-external-media.js?v=122';
+import {compileAnkiTemplate} from './anki-template-import.js?v=123';
+import {recipeTemplate,renderIdentitySides} from './anki-identity.js?v=123';
+import {inertFieldHtml,inertTags,safeStyleParts} from './anki-field-html.js?v=123';
+import {tokensHtml,validTokens} from './anki-study-data.js?v=123';
+import {cssForView} from './anki-card-css.js?v=123';
+import {flattenMathTags} from './anki-math.js?v=123';
+import {mathStyleLink} from './anki-math-view.js?v=123';
+import {entities} from './anki-interchange-html.js?v=123';
+import {safeExternalUrl} from './anki-external-media.js?v=123';
 const FONT='NLN Card Sitelen',VOID=new Set(['br','hr','img']);
 
 // The card's side as inert HTML, or null if only the simple view is possible.

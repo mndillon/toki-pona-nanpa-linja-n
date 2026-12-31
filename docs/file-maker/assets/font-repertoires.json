@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "groups": {
+    "printable-ascii": {
+      "ranges": [
+        [
+          32,
+          126
+        ]
+      ]
+    },
+    "vulgar-fractions": {
+      "codepoints": [
+        188,
+        189,
+        190,
+        8531,
+        8532,
+        8539,
+        8540,
+        8541,
+        8542
+      ]
+    },
+    "essential-punctuation": {
+      "codepoints": [
+        160,
+        183,
+        8216,
+        8217,
+        8220,
+        8221,
+        8230,
+        8204,
+        8205,
+        8288,
+        12288,
+        12300,
+        12301
+      ]
+    },
+    "common-currencies": {
+      "codepoints": [
+        36,
+        162,
+        163,
+        165,
+        8364,
+        8377
+      ]
+    },
+    "mathematical-essentials": {
+      "codepoints": [
+        177,
+        215,
+        247,
+        8722,
+        8800,
+        8804,
+        8805
+      ]
+    }
+  },
+  "compact": {
+    "includeGroups": [
+      "printable-ascii",
+      "vulgar-fractions",
+      "essential-punctuation"
+    ],
+    "includeCodepoints": [],
+    "includeRanges": [],
+    "includeHtmlNamedReferences": false
+  },
+  "extended": {
+    "inherits": "compact",
+    "includeAllDonorCharacters": true,
+    "includeHtmlNamedReferences": true
+  }
+}

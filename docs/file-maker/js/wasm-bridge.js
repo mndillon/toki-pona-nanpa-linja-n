@@ -5,7 +5,11 @@ import {inspectCompiledPair} from './font-quality.js?v=0.3.49';
  * is built; the app never labels an SVG ZIP as a TTF. */
 import {traceCanvas} from './tracer.js';
 let core=null;let coreVersion=null;let wasmError='Rust/WASM not built';
+/* The page needs only the drawing and import tools. The full build, with the
+ * old compiler, is 16 MB and serves the older editors and their worker. */
+const full=()=>typeof document==='undefined'||document.documentElement.classList.contains('older-tools');
 export async function initializeGeometry({version=null}={}){
+  const folder=full()?'pkg':'core-pkg';
   try{
     // Fetch an uncached build identity on EVERY page load. The version is
     // stamped by build-wasm.sh *after* successful wasm-pack compilation.
@@ -14,15 +18,15 @@ export async function initializeGeometry({version=null}={}){
     // A preview worker receives the page's already verified build identity.
     // The main page still fetches the uncached manifest on each page load.
     if(version===null){
-      const manifestResponse=await fetch('./file-maker/wasm/pkg/build-info.json',{cache:'no-store'});
+      const manifestResponse=await fetch(`./file-maker/wasm/${folder}/build-info.json`,{cache:'no-store'});
       if(!manifestResponse.ok)throw Error('WASM build manifest missing; rerun ./bin/build-wasm.sh');
       const manifest=await manifestResponse.json();
       version=manifest?.sha256;
     }
     if(!/^[a-f0-9]{64}$/.test(version||''))throw Error('Invalid WASM build identity');
-    const wasm=await import(`../wasm/pkg/sp_font_core.js?v=${version}`);
-    await wasm.default(new URL(`../wasm/pkg/sp_font_core_bg.wasm?v=${version}`,import.meta.url));
-    if(typeof wasm.compile_project!=='function')throw Error('WASM module has no compile_project()');
+    const wasm=await import(`../wasm/${folder}/sp_font_core.js?v=${version}`);
+    await wasm.default(new URL(`../wasm/${folder}/sp_font_core_bg.wasm?v=${version}`,import.meta.url));
+    if(full()&&typeof wasm.compile_project!=='function')throw Error('WASM module has no compile_project()');
     if(typeof wasm.font_template_profile!=='function'||wasm.font_template_profile()!=='fairfax-v6-automatic-compounds-rc1')throw Error('Old font compiler: rebuild Font Maker for the native-spacing and compound-inheritance update.');
     core=wasm;coreVersion=version;wasmError='';return true;
   }catch(error){wasmError=String(error?.message||error);console.warn('Rust/WASM not loaded:',error);return false;}
@@ -40,7 +44,7 @@ export function cellWidth(width,count,pitch,stroke,padding){return core?core.cel
 export function spacerWidth(base,num,den){return core?core.spacer_width(base,num,den):base*num/den;}
 function fromBase64(s){const binary=atob(s),out=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);return out;}
 export async function compileBoth(project,catalogue){
-  if(!core)throw Error('Rust/WASM font compiler unavailable. Run ./bin/build-wasm.sh and reload the page.');
+  if(!core?.compile_project)throw Error('The old font compiler loads only with ?older-tools in the address.');
   const sf=project.sourceFont;
   // The original imported font is never reinterpreted during preview/export.
   // CFF was normalized once at import and stored as a TrueType source.
@@ -81,4 +85,10 @@ export function inspectAttachmentGeometry(bytes){
   if(!core||typeof core.inspect_attachment_geometry!=='function')
     throw Error('A rebuilt Rust/WASM package is required to measure imported font attachments');
   return JSON.parse(core.inspect_attachment_geometry(bytes));
+}
+
+// Used only for final archive export, never during editing or preview.
+export function exportProfileCodec(){
+ if(!core)throw Error('Rust/WASM compiler unavailable.');
+ return core;
 }
