@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>nanpa-linja-n sitelen pona Font Maker v0.3.65-dev.6</title>
-  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.66.14">
+  <link rel="stylesheet" href="./file-maker/style.css?v=0.3.66.19">
 <style>html:not(.older-tools) [data-older]{display:none!important}#typoProof svg,.adjustment-example-ink svg{display:block;max-width:100%;height:auto}</style>
 </head>
 <body>
@@ -80,7 +80,7 @@
       <button class="tab" data-tab="build" aria-selected="false">Build & export</button>
     </nav>
     <section id="pane-glyph" class="pane active">
-      <div class="pane-title"><div><h1 id="glyphTitle">jan</h1><p id="glyphDescription">Draw or edit glyphs against the light-grey imported reference.</p></div><div class="glyph-pane-title-actions"><span class="tag" id="glyphCp">U+F1911</span><button type="button" class="btn" id="btnExpandEditor" aria-pressed="false" title="Expand the drawing workspace (Escape to collapse)">⛶ Expand editor</button></div></div>
+      <div class="pane-title"><div><h1 id="glyphTitle">jan</h1><p id="glyphDescription">Draw or edit glyphs against the light-grey imported reference.</p></div><div class="glyph-pane-title-actions"><span class="tag" id="glyphCp">U+F1911</span><button type="button" class="btn compact" id="btnSvgGlyph" title="Replace this glyph with a drawing made in another program, such as Inkscape or Illustrator, and saved as an SVG">Replace with SVG…</button><button type="button" class="btn" id="btnExpandEditor" aria-pressed="false" title="Expand the drawing workspace (Escape to collapse)">⛶ Expand editor</button></div></div>
       <div id="editorPaletteBar" class="editor-palette-bar" role="toolbar" aria-label="Glyph drawing toolbar">
         <div id="editorQuickTools" class="editor-quick-tools" role="group" aria-label="Drawing tools"></div>
         <div class="editor-palette-buttons" role="group" aria-label="Editor tool palettes">
@@ -309,15 +309,15 @@
           </div>
           <div class="preview-adjuster" title="Inside height of the upper cartouche rule, in 1200-UPM font units.">
             <label for="cartoucheTop">Top rail <output id="cartoucheTopValue">1000</output></label>
-            <input id="cartoucheTop" type="range" min="500" max="1800" value="1000" step="10">
+            <input id="cartoucheTop" type="range" min="500" max="1800" value="1000" step="1">
           </div>
           <div class="preview-adjuster" title="Inside height of the lower cartouche rule, in 1200-UPM font units.">
             <label for="cartoucheBottom">Bottom rail <output id="cartoucheBottomValue">−210</output></label>
-            <input id="cartoucheBottom" type="range" min="-900" max="200" value="-210" step="10">
+            <input id="cartoucheBottom" type="range" min="-900" max="200" value="-210" step="1">
           </div>
           <div class="preview-adjuster" title="Shared thickness of the top and bottom cartouche rails in font units.">
             <label for="cartoucheStroke">Rail thickness <output id="cartoucheStrokeValue">80</output></label>
-            <input id="cartoucheStroke" type="range" min="15" max="240" value="80" step="5">
+            <input id="cartoucheStroke" type="range" min="15" max="240" value="80" step="1">
           </div>
           <div class="preview-adjuster" title="Extra equal clearance at the opening and closing ends of an automatic cartouche, in 1200-UPM font units. This moves the frame ends outward while keeping them joined to the rails.">
             <label for="cartoucheEdgePadding">Start/end padding <output id="cartoucheEdgePaddingValue">0</output></label>
@@ -328,7 +328,8 @@
             <input id="cartoucheContentOffset" type="range" min="-300" max="300" value="0" step="5">
           </div>
               </div>
-              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Glyph spacing changes the space on both sides of each cell. Top and bottom rails, rail thickness and start/end padding control the frame; Content X offset shifts the ink within it.</p></details>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Glyph spacing changes the space on both sides of each cell. Top and bottom rails, rail thickness and start/end padding control the frame; Content X offset shifts the ink within it. The last two work with the standard ends only.</p></details>
+              <button type="button" class="btn compact" id="btnResetLines">Reset cartouche lines</button>
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelCaps" role="tabpanel" aria-labelledby="adjusterTabCaps" data-adjuster-group="caps" hidden>
@@ -366,15 +367,16 @@
             <input id="cartoucheRightX" type="range" min="-500" max="500" value="0" step="5">
           </div>
               </div>
-              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The left and right strokes and positions are independent, and the ends always stay joined to the lines. A drawn or imported end is not changed by the stroke sliders.</p></details>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">The left and right strokes and positions are independent, and the ends always stay joined to the lines. These four shape the standard ends only: an end that you drew or imported is used as it is.</p></details>
+              <p class="small own-ends" id="ownCaps" hidden><span></span> <button type="button" class="mini"></button></p>
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelPi" role="tabpanel" aria-labelledby="adjusterTabPi" data-adjuster-group="pi" hidden>
             <div class="adjustment-examples" aria-label="Live examples">
               <h3>Live examples</h3>
-              <div class="adjustment-example"><code>pi telo</code><div class="adjustment-example-ink" data-geometry-example="pi telo" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(telo lete)</code><div class="adjustment-example-ink" data-geometry-example="pi(telo lete)" aria-hidden="true"></div></div>
               <div class="adjustment-example"><code>pi(jan½ pona)</code><div class="adjustment-example-ink" data-geometry-example="pi(jan½ pona)" aria-hidden="true"></div></div>
+              <div class="adjustment-example"><code>pi(jan pi(toki pona))</code><div class="adjustment-example-ink" data-geometry-example="pi(jan pi(toki pona))" aria-hidden="true"></div></div>
             </div>
             <div class="adjustment-controls">
               <h3>Controls</h3>
@@ -397,13 +399,15 @@
           </div>
           <div class="preview-adjuster" title="Uniform thickness of both vertical and horizontal strokes in pi(...), including every long-pi extension. Independent of ordinary pi and cartouche rails.">
             <label for="longPiStroke">Long-pi stroke <output id="longPiStrokeValue">80</output></label>
-            <input id="longPiStroke" type="range" min="20" max="240" value="80" step="5">
+            <input id="longPiStroke" type="range" min="20" max="240" value="80" step="1">
           </div>
           <div class="preview-adjuster" title="Round the upright top, exposed horizontal tip and bottom-left corner of the long-pi outline. Internal joins stay continuous; advances do not change.">
             <label for="longPiRounded">Round Pi tips <input id="longPiRounded" type="checkbox"></label>
           </div>
               </div>
-              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">These change the built-in long pi: its height, position, thickness and rounded corners.</p></details>
+              <details class="adjustment-help"><summary>About these controls</summary><p class="small muted">Line height moves the line under the signs up or down, and the start of the pi with it. Long-pi stroke is the thickness of the line. Pi height, Pi X and Round Pi tips shape the start, and only the standard shape: a start that you drew or imported is used as it is.</p></details>
+              <p class="small own-ends" id="ownPi" hidden><span></span> <button type="button" class="mini"></button></p>
+              <button type="button" class="btn compact" id="btnResetPi">Reset long pi</button>
             </div>
           </section>
           <section class="preview-adjuster-group" id="adjusterPanelTallies" role="tabpanel" aria-labelledby="adjusterTabTallies" data-adjuster-group="tallies" hidden>
@@ -636,11 +640,15 @@ pi(telo lete) pi jan
         <div class="font-export-layout">
           <div class="font-export-main">
         <div class="font-export-actions">
-          <button id="btnBuildCompact" class="btn primary" type="button">Export Compact fonts</button>
-          <button id="btnBuildExtended" class="btn primary" type="button">Export Extended fonts</button>
+          <button id="btnBuildCompact" class="btn primary export-size" type="button" title="A ZIP with four fonts: Ligatures and Literal, in TTF and WOFF2">Export Compact</button>
+          <button id="btnBuildExtended" class="btn primary export-size" type="button" title="A ZIP with four fonts: Ligatures and Literal, in TTF and WOFF2">Export Extended</button>
+          <button id="btnBuildMinimal" hidden data-minimal class="btn primary export-size" type="button" title="A ZIP with one font, Ligatures, in TTF and WOFF2">Export Minimal</button>
         </div>
-        <p class="font-site-help"><strong>Compact:</strong> sitelen pona, ASCII, fractions, and the characters you chose under “Characters in the small font” in the Preview tab. About half a megabyte.</p>
-        <p class="font-site-help"><strong>Extended:</strong> the same signs, plus every character in Fairfax and in your imported font, and codes such as &amp;hearts; inside double quotes. About 4 megabytes. Each export is a ZIP with four fonts: Ligatures and Literal, in TTF and WOFF2.</p>
+        <p class="font-site-help"><strong>Compact:</strong> sitelen pona, ASCII, fractions, and the characters chosen under Preview, Characters.</p>
+        <p class="font-site-help"><strong>Extended:</strong> also every character in Fairfax and your imported font, and codes such as &amp;hearts; in double quotes. About 4 MB.</p>
+        <p class="font-site-help" hidden data-minimal><strong>Minimal:</strong> for fast web pages. Every sign and size, cartouches and long pi, but of other text only Toki Pona letters, digits and <code>[]():.,/|&lt;&gt;^</code></p>
+        <div class="minimal-options" hidden data-minimal><label title="All compounds, exactly as in your other exports. A font with thousands of pairs of its own can then be as large as Compact. To make it smaller, untick “Its pairs made from two parts” under Preview, Characters."><input id="minimalCompounds" type="checkbox" checked> Keep compounds (<code>-</code> <code>+</code> <code>&amp;</code>)</label>
+          <label for="minimalMore">Also keep</label><input id="minimalMore" type="text" maxlength="500" placeholder="for example ? ! A B C"></div>
         <div class="font-export-actions site-first">
           <button id="btnUseOnSite" class="btn" type="button" title="Install the Extended fonts in this browser for use across the site">Use on this site</button>
           <button id="btnImportFontZip" class="btn" type="button" title="Install a verified Extended or legacy font-pair ZIP">Import font ZIP</button>
@@ -683,10 +691,11 @@ pi(telo lete) pi jan
 <div id="modal" class="modal" hidden aria-modal="true" role="dialog"><div class="modal-card"><div class="modal-title"><strong id="modalTitle">New project</strong><button id="modalClose" class="mini" aria-label="Close dialog">✕</button></div><div id="modalBody"></div></div></div>
 <input type="file" id="fileImportProject" accept=".json,application/json,.zip,application/zip,.ttf,font/ttf" hidden>
 <input type="file" id="fileImportFont" accept=".ttf,.otf,font/ttf,font/otf" hidden>
+<input type="file" id="fileImportSvg" accept=".svg,image/svg+xml" hidden>
 <input type="file" id="fileImportSheet" accept=".pdf,application/pdf" hidden>
 <input type="file" id="fileImportProjectFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 <input type="file" id="fileImportFontZip" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-<script type="module" src="./file-maker/js/app.js?v=0.3.66-live.14"></script>
+<script type="module" src="./file-maker/js/app.js?v=0.3.66-live.19"></script>
 <script>
   const productionHosts = new Set([
         'nanpa-linja-n.com',

@@ -2,7 +2,7 @@
  * All font operations are supplied by the locally built WASM module. */
 import {subsetCompactFont} from './harfbuzz-subset.js?v=0.3.65-dev.1.1';
 import {resolveRepertoires,missingCodepoints} from './font-repertoires.js?v=0.3.65-dev.1';
-import {withoutProject} from './font-project-table.js?v=0.3.66-live.14';
+import {withoutProject} from './font-project-table.js?v=0.3.66-live.19';
 import {inspectCompiledPair} from './font-quality.js';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js';
 
@@ -69,23 +69,24 @@ export async function buildExportProfiles({normal,literal,identity,manifest,code
 /* The new font model makes each size directly, so nothing is cut down here:
  * the fonts are checked, loaded by the browser and compressed. */
 export async function finishExportProfile({normal,literal,manifest,codec,profile,onProgress=()=>{},inspect=inspectCompiledPair,verifyFaces=verifyPortableFontPairFaces}){
- if(!['compact','extended'].includes(profile))throw Error('Unknown font export profile.');
+ if(!['compact','extended','minimal'].includes(profile))throw Error('Unknown font export profile.');
  if(!codec||['font_cmap_codepoints','encode_woff2'].some(key=>typeof codec[key]!=='function'))throw Error('Rebuild the local WASM compiler to enable font exports.');
- validateExtendedRepertoire({normal,literal,manifest,codec});
- return packProfiles({profiles:{[profile]:{normal,literal}},required:profile==='compact'?scalars(codec.font_cmap_codepoints(normal)):validateExtendedRepertoire({normal,literal,manifest,codec}),manifest,profile,codec,onProgress,inspect,verifyFaces});
+ if(profile!=='minimal')validateExtendedRepertoire({normal,literal,manifest,codec});
+ return packProfiles({profiles:{[profile]:profile==='minimal'?{normal}:{normal,literal}},required:profile!=='extended'?scalars(codec.font_cmap_codepoints(normal)):validateExtendedRepertoire({normal,literal,manifest,codec}),manifest,profile,codec,onProgress,inspect,verifyFaces});
 }
 async function packProfiles({profiles,required,manifest,profile,codec,onProgress,inspect,verifyFaces}){
  const report={schema:'spfm-font-repertoires-v1',policy:manifest,compactCodepoints:required,selectedProfile:profile,profiles:{}};
  for(const [name,fonts] of Object.entries(profiles)){
-  const quality=inspect(fonts.normal,fonts.literal);
+  // A package with one font has no Literal; the pair checks then see it twice.
+  const quality=inspect(fonts.normal,fonts.literal||fonts.normal),kinds=['normal','literal'].filter(k=>fonts[k]);
   if(!quality.valid)throw Error(`${name} TTF structural validation failed: ${quality.issues.map(i=>i.message).slice(0,4).join('; ')}`);
-  onProgress(`Checking ${name} TTF fonts in browser…`);await verifyFaces(fonts.normal,fonts.literal);
-  for(const kind of ['normal','literal']){
+  onProgress(`Checking ${name} TTF fonts in browser…`);await verifyFaces(fonts.normal,fonts.literal||fonts.normal);
+  for(const kind of kinds){
    onProgress(`Encoding ${name} ${kind==='normal'?'Ligatures':'Literal'} WOFF2…`);await yieldUi();
    fonts[`${kind}Woff2`]=woff2(codec.encode_woff2(withoutProject(fonts[kind])));
   }
-  onProgress(`Checking ${name} WOFF2 fonts in browser…`);await verifyFaces(fonts.normalWoff2,fonts.literalWoff2);
-  report.profiles[name]={normal:{ttfBytes:fonts.normal.length,woff2Bytes:fonts.normalWoff2.length,glyphCount:quality.fonts?.[0]?.numGlyphs??null},literal:{ttfBytes:fonts.literal.length,woff2Bytes:fonts.literalWoff2.length,glyphCount:quality.fonts?.[1]?.numGlyphs??null}};
+  onProgress(`Checking ${name} WOFF2 fonts in browser…`);await verifyFaces(fonts.normalWoff2,fonts.literalWoff2||fonts.normalWoff2);
+  report.profiles[name]=Object.fromEntries(kinds.map((k,i)=>[k,{ttfBytes:fonts[k].length,woff2Bytes:fonts[`${k}Woff2`].length,glyphCount:quality.fonts?.[i]?.numGlyphs??null}]));
  }
  return {profiles,report};
 }

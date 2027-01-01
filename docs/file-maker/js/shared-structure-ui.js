@@ -1,7 +1,7 @@
 /* Dev.6 structural controls. The main preview owns artwork and the animation
  * frame; this controller owns only a project-scoped editable recipe. */
 import {cleanStructure,structureSettings,inspectAttachment,manualExtension} from './shared-structures.js';
-import {renderResolvedSvg} from './shared-preview.js?v=0.3.66-live.14';
+import {renderResolvedSvg} from './shared-preview.js?v=0.3.66-live.19';
 const $=id=>document.getElementById(id);
 const fields={startJoinX:'sharedStartJoinX',startAdvance:'sharedStartAdvance',endJoinX:'sharedEndJoinX',endAdvance:'sharedEndAdvance',overlap:'sharedRailOverlap',repeat:'sharedCellRepeat',tallyCount:'sharedTallyCount',tallyPitch:'sharedTallyPitch',tallyY:'sharedTallyY'};
 const bandFields=['sharedLowerBottom','sharedLowerTop','sharedUpperBottom','sharedUpperTop'];

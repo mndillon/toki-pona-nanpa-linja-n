@@ -3,13 +3,13 @@
  * pages in the same grid show what it has no box for. Every sign is shaped and
  * drawn by the live preview's own model, as vector shapes. */
 import {parseOfl} from './licensing.js';
-import {openModel,loadLiveEngine,loadReference,referenceFor} from './live-font-preview.js?v=0.3.66-live.14';
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.14';
-import {characterSettings,smallSet,characterInput} from './live-font-characters.js?v=0.3.66-live.14';
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.14';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.14';
-import {nameRecords} from './live-font-build.js?v=0.3.66-live.14';
-import {W,H,PITCH,LEFT,STEP,TOP,BAND,UNIT,ROWS,COLS,SHEET,LAST,TICKS,boxes} from './sheet-layout.js?v=0.3.66-live.14';
+import {openModel,loadLiveEngine,loadReference,referenceFor} from './live-font-preview.js?v=0.3.66-live.19';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
+import {characterSettings,smallSet,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
+import {nameRecords} from './live-font-build.js?v=0.3.66-live.19';
+import {W,H,PITCH,LEFT,STEP,TOP,BAND,UNIT,ROWS,COLS,SHEET,LAST,TICKS,boxes} from './sheet-layout.js?v=0.3.66-live.19';
 /* ---- A small PDF writer: Helvetica for labels, one shared shape per glyph. */
 const WIDTHS=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 export const textWidth=(s,size)=>[...s].reduce((n,c)=>n+(WIDTHS[c.charCodeAt(0)-32]??556),0)*size/1000;

@@ -1,9 +1,9 @@
 /* Turns a Font Maker project into the font model's input. Artwork comes from
  * the same cache as the direct geometry preview: designer artwork first, then
  * the imported font, then the Fairfax reference. Nothing here changes a project. */
-import {importedRules} from './imported-rules.js?v=0.3.66-live.14';
+import {importedRules} from './imported-rules.js?v=0.3.66-live.19';
 import {resolveKerningPairs,typographyOf} from './font-typography.js?v=0.3.50';
-import {liveSettings,samePair} from './live-font-arrange.js?v=0.3.66-live.14';
+import {liveSettings,samePair,pairKey,changedJoiner} from './live-font-arrange.js?v=0.3.66-live.19';
 import {validTokiPonaCustomName} from './toki-pona-name.js';
 export const FRACTIONS=[['1/8',0x215B],['1/4',0xBC],['1/3',0x2153],['3/8',0x215C],['1/2',0xBD],['5/8',0x215D],['2/3',0x2154],['3/4',0xBE],['7/8',0x215E]];
 /* Rare signs of the UCSUR chart that the catalogue does not list yet, with the
@@ -81,15 +81,18 @@ export function doubleLines(contours){
   }
   return null;
 }
+/* Has the user set this line slider? An older project did not note it, and
+ * then any value but the standard one counts. */
+export const lineIsSet=(saved,key)=>Array.isArray(saved?.own)&&saved.own.includes(key)||number(saved?.[key],DEFAULTS[key])!==DEFAULTS[key];
 export function liveEnds({project,live,byId,provenance,core,layout,later}){
   const saved=project?.settings?.previewAdjustments||{},v=(k,d)=>number(saved[k],d),structures=project?.settings?.sharedStructures||{};
   const lineSource={};
   for(const [kind,extension,start] of LINES){
     const cart=kind==='cartouche',own=structures[kind]?.bands,double=cart&&provenance[extension]==='imported'?doubleLines(byId.get(extension)?.contours||[]):null;let bands=null,from='settings';
     // A line the user set, by slider or by number, stays where they put it.
-    const moved=cart?['cartoucheTop','cartoucheBottom','cartoucheStroke'].some(k=>v(k,DEFAULTS[k])!==DEFAULTS[k]):live.layout.longPiY!=null||v('longPiStroke',80)!==80;
+    const mine=k=>lineIsSet(saved,k),piY=live.layout.longPiY;
     if(Array.isArray(own)&&own.length===(cart?2:1)){bands=own;from='numbers';}
-    else if(!moved)for(const [id,role] of [[extension,'extension'],[start,'start']]){
+    else for(const [id,role] of [[extension,'extension'],[start,'start']]){
       if(provenance[id]!=='imported')continue;
       if(cart&&role==='extension'&&double){bands=double.bands;from='imported';break;}
       try{bands=JSON.parse(core.shared_inspect_structure(JSON.stringify({kind,role,artwork:byId.get(id),joinX:null,extensionSpan:role==='extension'?structures[kind]?.extensionSpan??null:null}))).bands;from='imported';break;}catch{/* try the start, then keep the settings */}
@@ -97,7 +100,10 @@ export function liveEnds({project,live,byId,provenance,core,layout,later}){
     if(bands){
       const thick=bands.map(b=>b[1]-b[0]),k=Math.round(thick.reduce((a,b)=>a+b)/thick.length);
       if(Math.max(...thick)-Math.min(...thick)>Math.max(2,k*.1))later.add('two different cartouche line thicknesses (the average is used)');
-      if(cart)Object.assign(layout,{cartoucheBottom:bands[0][1],cartoucheTop:bands[1][0],cartoucheStroke:k});else Object.assign(layout,{longPiY:bands[0][0],longPiStroke:k});
+      const theirs=cart?{cartoucheBottom:bands[0][1],cartoucheTop:bands[1][0],cartoucheStroke:k}:{longPiY:bands[0][0],longPiStroke:k};
+      // Numbers typed in the older panel give way only to a slider moved since.
+      for(const [key,value] of Object.entries(theirs))if(!(key==='longPiY'?piY!=null:from==='numbers'?saved.own?.includes(key):mine(key)))layout[key]=value;
+      if(cart&&layout.cartoucheTop-layout.cartoucheBottom<100)layout.cartoucheTop=layout.cartoucheBottom+100;
     }
     if(double){const k=layout.cartoucheStroke,g=double.groove.map(v=>Math.max(1,Math.round(v*k/double.thick)));if(g[0]+g[1]<k)layout.cartoucheGroove=g;}
     lineSource[kind]=from;
@@ -167,7 +173,11 @@ export function importedPart({engine,sourceBytes,core,project,live,signs,used,on
   /* A sign's name in this font; a sign without one is given a name nobody types. */
   const nameOf=x=>{if(x.code!=null){const s=byCode.get(x.code);return s?.names[0]||null;}const s=extra.get(x.sign);if(!s)return null;needed.add(s);if(!s.names.length)s.names=[`i${x.sign.gid}`];return s.names[0];};
   const idOf=x=>{if(x.code!=null)return byCode.get(x.code)?.id||null;const s=extra.get(x.sign);if(s)needed.add(s);return s?.id||null;};
-  const own=p=>live.placements.some(q=>samePair(p,q))||live.drawn.some(q=>samePair(p,q)&&project.glyphs?.[q.slot]?.modified);
+  const mineNow=new Set([...live.placements,...live.drawn.filter(q=>project.glyphs?.[q.slot]?.modified)].map(pairKey)),own=p=>mineNow.has(pairKey(p));
+  /* A pair that the font only lays out, from two parts, is its designer's
+   * setting. It stays until the user changes that setting: for the joiner, or
+   * for every pair with this first sign. A pair drawn as one piece stays. */
+  const legacy=['stackHorizontalOffset','stackVerticalSeparation','stackBaselineOffset'].some(k=>number(project.settings?.previewAdjustments?.[k],0)),changed=new Set(['-','+'].filter(op=>changedJoiner(live,op)||op==='-'&&legacy)),patterns=new Set(live.placements.filter(q=>q.useForAll).map(q=>JSON.stringify([q.op,q.first]))),follows=p=>changed.has(p.op)||patterns.has(JSON.stringify([p.op,p.first]));
   const pieces=[],pieceAt=new Map(),pieceOf=g=>{if(!pieceAt.has(g)){pieceAt.set(g,pieces.length);pieces.push(drawn(r.pieces.get(g)));}return pieceAt.get(g);};
   const compounds=[],seen=new Set(),replaced=new Set();let redrawn=0;
   // The preview takes only the extra signs that its text uses: `only` is that text.
@@ -177,13 +187,13 @@ export function importedPart({engine,sourceBytes,core,project,live,signs,used,on
   // Each such pair takes one of 65,535 glyphs, and Extended needs about half
   // of them for characters. When a font has too many, one joiner's pairs go.
   const dropped=new Set(),many=op=>r.compounds.filter(c=>c.overlap&&!dropped.has(c.op)&&(!op||c.op===op)).length;
-  for(const op of ['+','&','-'])if(many()>Math.max(0,Math.min(28000,33000-r.shapes))&&many(op))dropped.add(op);
+  for(const op of ['+','&','-'])if(many()>Math.max(0,Math.min(28000,33000-r.shapes-live.drawn.length))&&many(op))dropped.add(op);
   for(const c of live.importedCompounds===false?[]:r.compounds){
     if(c.overlap&&dropped.has(c.op))continue;
     if(!shown(c.first)||!shown(c.second))continue;
     const p={op:c.op,first:nameOf(c.first),second:nameOf(c.second)},key=JSON.stringify(p);if(!p.first||!p.second||seen.has(key))continue;seen.add(key);
     if(c.overlap){overlaps++;if(live.importedOverlaps===false||!inText(c.first)||!inText(c.second))continue;}
-    if(own(p)){replaced.add(c);continue;}
+    if(own(p)||c.overlap&&follows(p)){replaced.add(c);continue;}
     // It stays as the font drew it, even if the user has redrawn one sign.
     if([c.first,c.second].some(x=>x.code!=null&&edited(byCode.get(x.code)))&&!c.overlap)redrawn++;
     const whole=c.overlap&&c.parts.every(q=>q.gid||byCode.get(q.code)?.artwork.contours);
@@ -195,13 +205,14 @@ export function importedPart({engine,sourceBytes,core,project,live,signs,used,on
   for(const h of live.importedCompounds===false?[]:r.halves){
     overlaps+=h.first.length*h.second.length;if(live.importedOverlaps===false)continue;
     const side=list=>list.filter(({ref})=>shown(ref)&&inText(ref)&&!(ref.code!=null&&edited(byCode.get(ref.code)))&&(ref.code!=null||all)).map(({ref,contours})=>({sign:nameOf(ref),artwork:drawn(contours)})).filter(x=>x.sign);
-    const [first,second]=[side(h.first),side(h.second)];if(first.length&&second.length)halves.push({op:h.op,advance:h.advance,first,second});
+    if(changed.has(h.op))continue;
+    const [first,second]=[side(h.first).filter(x=>!patterns.has(JSON.stringify([h.op,x.sign]))),side(h.second)];if(first.length&&second.length)halves.push({op:h.op,advance:h.advance,first,second});
   }
   // Thousands of optional drawings, at ten glyphs each, do not fit in a font.
   const optional=(only!=null||r.manySigns?[]:r.optional).map(o=>({tag:o.tag,label:o.label,options:o.options,signs:o.signs.map(([a,b])=>[idOf(a),b.map(idOf)]).filter(([a,b])=>a&&b.every(Boolean)),characters:o.characters.map(([c,w,a])=>[c,w,drawn(a)])}));
   const list=[...extra.values()].filter(s=>needed.has(s)||(all&&wanted(s)&&(!r.manySigns||s.names.length||s.codepoints.length)));if(written)omitted=all?extra.size-list.length:0;
   const text=c=>c<127?`text:${String.fromCharCode(c)}`:byCode.get(c)?.names[0],kerning=r.kerning.map(([a,b,value])=>({left:text(a),right:text(b),value})).filter(q=>q.left&&q.right);
-  return {rules:r,replaced,omitted,dropped,pieces,halves,nameOf,ownPair:(op,x,y)=>own({op,first:nameOf(x),second:nameOf(y)}),signs:list,compounds,sequences:r.sequences.filter(q=>q.kind!=='sign'||live.importedCompounds!==false).map(q=>({codes:q.codes,kind:q.kind,advance:signWidth(q),artwork:drawn(q.contours)})),optional,kerning,names,codes:new Set(list.flatMap(s=>s.codepoints)),
+  return {rules:r,replaced,omitted,dropped,pieces,halves,nameOf,ownPair:(op,x,y)=>{const p={op,first:nameOf(x),second:nameOf(y)};return own(p)||follows(p);},signs:list,compounds,sequences:r.sequences.filter(q=>q.kind!=='sign'||live.importedCompounds!==false).map(q=>({codes:q.codes,kind:q.kind,advance:signWidth(q),artwork:drawn(q.contours)})),optional,kerning,names,codes:new Set(list.flatMap(s=>s.codepoints)),
     summary:{overlaps,compounds:compounds.length,signs:list.length,names:names.length,sequences:r.sequences.length,optional:r.optional.map(o=>({tag:o.tag,label:o.label,options:o.options})),kerning:kerning.length,replaced:replaced.size,redrawn,allSigns:extra.size,allNames:r.aliases.length+r.signs.reduce((n,s)=>n+s.names.length,0),allCompounds:r.halves.reduce((n,h)=>n+h.first.length*h.second.length,0)+r.compounds.length+r.sequences.filter(q=>q.kind==='sign').length}};
 }
 /* Joined characters and optional drawings need their characters in the font. */

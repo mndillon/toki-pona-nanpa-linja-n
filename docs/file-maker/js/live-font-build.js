@@ -1,15 +1,16 @@
 /* Builds the finished fonts with the same model, settings and outlines as the
  * live preview, then checks the finished files against the preview before
  * anything is saved. */
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.14';
-import {loadLiveEngine,loadReference,loadFullReference,referenceFor,openModel} from './live-font-preview.js?v=0.3.66-live.14';
-import {characterSettings,smallSet,largeSet,characterInput} from './live-font-characters.js?v=0.3.66-live.14';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.14';
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.14';
-import {textRuns} from './text-runs.js?v=0.3.66-live.14';
-import {projectTable,withProject} from './font-project-table.js?v=0.3.66-live.14';
-import {compareWithImported} from './imported-rules.js?v=0.3.66-live.14';
-import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.14';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
+import {loadLiveEngine,loadReference,loadFullReference,referenceFor,openModel} from './live-font-preview.js?v=0.3.66-live.19';
+import {characterSettings,smallSet,largeSet,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
+import {textRuns} from './text-runs.js?v=0.3.66-live.19';
+import {projectTable,withProject} from './font-project-table.js?v=0.3.66-live.19';
+import {compareWithImported} from './imported-rules.js?v=0.3.66-live.19';
+import {minimalFont} from './live-font-minimal.js?v=0.3.66-live.19';
+import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.19';
 import {FAIRFAX_NOTICE} from './fairfax-licence.js';
 const OFL='This Font Software is licensed under the SIL Open Font License, Version 1.1.',OFL_URL='https://openfontlicense.org';
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -34,7 +35,7 @@ export function nameRecords(bytes){
 }
 /* The same names that the older exports used, so an update replaces them. */
 export function fontNames(project,{set,literal=false,credits=new Map()}){
-  const f=project.settings?.fontIdentity||{},role=literal?'Literal':'Ligatures',tail=(set==='small'?'Compact-':'')+role;
+  const f=project.settings?.fontIdentity||{},role=literal?'Literal':'Ligatures',tail=({small:'Compact-',minimal:'Minimal-'}[set]||'')+role;
   const family=String(f.family||project.name||'Untitled').trim(),base=String(f.postScriptName||family.replace(/[^A-Za-z0-9-]/g,'')||'Untitled').replace(new RegExp(`-${role}$`),'');
   const words=` ${tail.replace('-',' ')}`,notice=FAIRFAX_NOTICE.split('\n')[0],own=credits.get(0)||'';
   return {family:[...family].slice(0,90-words.length).join('')+words,style:String(f.style||'Regular').trim(),version:String(f.version||'1.0.0').trim(),
@@ -46,7 +47,7 @@ export function fontNames(project,{set,literal=false,credits=new Map()}){
 }
 /* set: 'small' or 'large'. literal: typed words stay Latin; codes make signs. */
 export function buildSetFont({engine,project,slots,cache,sourceBytes,fairfaxBytes,manifest,named,set,literal=false,credits}){
-  if(!['small','large'].includes(set))throw Error('Unknown character set');
+  if(!['small','large','minimal'].includes(set))throw Error('Unknown character set');
   const large=set==='large',small=smallSet(characterSettings(project)),cmap=b=>b?.length?cache.core.font_cmap_codepoints(b):[];
   const codes=large?[...new Set([...small,...largeSet({named,cmaps:[cmap(sourceBytes),cmap(fairfaxBytes)]})])]:small;
   const characters=characterInput({codes,only:large?'all':'small',named,cache,sourceBytes,fairfaxBytes});
@@ -107,25 +108,32 @@ export function checkFont({engine,ttf,names,input,lines=checkLines(input)}){
 export async function buildFontPair({project,slots,set,core,sourceBytes=new Uint8Array(),literalBytes=null,onProgress=()=>{},engine=loadLiveEngine,reference=loadReference}){
   if(!core)throw Error('The font tools have not loaded. Reload the page.');
   const [e,first]=await Promise.all([engine(),reference()]),r=set==='large'?await loadFullReference():await referenceFor({reference:first,codes:smallSet(characterSettings(project)),sourceBytes,core}),credits=nameRecords(sourceBytes),out={set,later:[],missing:[],checks:{}},cache=new PreviewArtworkCache(core);
-  for(const [kind,role,literal] of [['normal','Ligatures',false],['literal','Literal',true]]){
+  // So few letters are left in the Minimal font that a Literal one is no use.
+  for(const [kind,role,literal] of [['normal','Ligatures',false],['literal','Literal',true]].slice(0,set==='minimal'?1:2)){
     onProgress(`Building ${role}…`);await pause();
     const own=literal&&literalBytes?.length,bytes=own?literalBytes:sourceBytes,common={project,slots,cache:own?new PreviewArtworkCache(core):cache,sourceBytes:bytes,credits,...r};
-    const font=buildSetFont({engine:e,...common,set,literal});
+    let font;try{font=buildSetFont({engine:e,...common,set,literal});}catch(err){if(set==='large'&&/65,?535/.test(String(err)))throw Error(`${err?.message||err}. The Extended font adds about 30,000 characters. Compact has room for more of your own signs and compounds.`);throw err;}
     onProgress(`Checking ${role} against the preview…`);await pause();
     // The preview's own font: the small set, built afresh.
     const small=smallSet(characterSettings(project)),seen=buildLiveProject({...common,characters:characterInput({codes:small,only:'small',named:r.named,cache:common.cache,sourceBytes:bytes,fairfaxBytes:r.fairfaxBytes}),engine:e});
-    const check=checkFont({engine:e,ttf:font.ttf,names:font.names,input:{...seen.input,literal}});
+    const kept=font.built.kept,check=checkFont({engine:e,ttf:font.ttf,names:font.names,input:{...seen.input,literal}});
     if(check.problems.length)throw Error(`The finished ${role} font differs from the preview, so it was not saved: ${check.problems.slice(0,3).join('; ')}. Please report this.`);
-    const kept=font.built.kept;
     if(kept.rules){
       onProgress(`Checking that ${role} keeps what the imported font could do…`);await pause();
       const live=liveSettings(project),edited=new Set(slots.filter(s=>Number.isInteger(s.codepoint)&&(project.glyphs?.[s.index]?.modified||project.settings?.typography?.glyphs?.[s.index])).map(s=>s.codepoint));
       const harm=compareWithImported({hb:e.hb,bytes,ttf:font.ttf,rules:kept.rules,codes:core.font_cmap_codepoints(bytes),edited,replaced:kept.replaced,dropped:kept.dropped,literal,parts:{overlaps:live.importedOverlaps!==false,compounds:live.importedCompounds!==false,signs:live.importedSigns!==false},own:kept.ownPair,nameOf:kept.nameOf});
       (out.imported||={summary:kept.summary,filledFromFairfax:font.built.filled,turned:font.built.turns,fonts:{}}).fonts[kind]=harm;
     }
+    if(set==='minimal'){
+      onProgress(`Cutting ${role} down to Toki Pona…`);await pause();
+      const m=await minimalFont({hb:e.hb,ttf:font.ttf,input:font.built.input,project,cmap:core.font_cmap_codepoints(font.ttf)});
+      font.ttf=m.ttf;(out.minimal||={})[kind]={characters:m.keep.length,...m.check};
+    }
     out[kind]=font.ttf;out.checks[kind]={lines:check.lines,glyphs:check.glyphs,outlines:check.outlines};out.budget=font.budget;out.later=font.later;out.missing=font.missing;
     if(!literal)out.old=oldCompounds({project,slots,built:seen,cache,manifest:r.manifest,sourceBytes,fairfaxBytes:r.fairfaxBytes});
   }
+  // The ZIP holds the project. This font is for carrying as little as possible.
+  if(set==='minimal')return out;
   const table=await projectTable(project);out.normal=withProject(out.normal,table);out.literal=withProject(out.literal,table);
   return out;
 }

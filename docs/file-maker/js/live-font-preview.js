@@ -1,17 +1,22 @@
 /* Live font preview. The Rust font model makes the layout tables, HarfBuzz
  * shapes the text with them, and the page draws the model's outlines. The
  * exported font packs the same tables, so the two cannot differ in layout. */
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.14';
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.14';
-import {setupArrange,liveSettings,pickedSign,ARRANGE_CSS} from './live-font-arrange.js?v=0.3.66-live.14';
-import {GROUPS,characterSettings,smallSet,neededCodes,characterInput} from './live-font-characters.js?v=0.3.66-live.14';
-import {setupConvert,CONVERT_CSS} from './live-font-convert-ui.js?v=0.3.66-live.14';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.14';
-import {createNameWriter} from './proper-names.js?v=0.3.66-live.14';
-import {textRuns} from './text-runs.js?v=0.3.66-live.14';
-import {shortLongPis} from './long-pi-words.js?v=0.3.66-live.14';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
+import {setupArrange,liveSettings,pickedSign,ARRANGE_CSS} from './live-font-arrange.js?v=0.3.66-live.19';
+import {GROUPS,characterSettings,smallSet,neededCodes,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
+import {setupConvert,CONVERT_CSS} from './live-font-convert-ui.js?v=0.3.66-live.19';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
+import {createNameWriter} from './proper-names.js?v=0.3.66-live.19';
+import {textRuns} from './text-runs.js?v=0.3.66-live.19';
+import {shortLongPis} from './long-pi-words.js?v=0.3.66-live.19';
 const SVG='http://www.w3.org/2000/svg',TOP=1200,BOTTOM=-600;
-const SAMPLE='["&euro;" nanpa⅓ :⅓ wan tu luka nanpa½]\ntoki! mi jan Mawijo.\ntomo pi(telo nasa) li pona\njan [jan ala kili, ante,,] li lukin e tomo+lili\njan&nanpa jan-pona ala&jan jan-tomo+lili\nlipu pi(sona mute pi(toki "Inli"))';
+/* The text typed here comes back next time, whichever font is open. An emptied
+ * box is not kept, and the built-in text is not either, so that it can change. */
+const TEXT_KEY='spfm-preview-text';
+const savedText=()=>{try{const t=localStorage.getItem(TEXT_KEY);return t?.trim()?t:null;}catch{return null;}};
+const rememberText=t=>{try{if(t.trim()&&t!==SAMPLE&&t.length<=50000)localStorage.setItem(TEXT_KEY,t);else localStorage.removeItem(TEXT_KEY);}catch{/* not kept */}};
+const SAMPLE='toki&pona\n["&euro;" nanpa⅓ :⅓ wan tu luka nanpa½]\ntoki! mi jan Mawijo.\ntomo pi(telo nasa) li pona\njan [jan ala kili, ante,,] li lukin e tomo+lili\njan&nanpa jan-pona ala&jan jan-tomo+lili\nlipu pi(sona mute pi(toki "Inli"))';
 const CSS=`.live-font{margin-bottom:16px}.live-font h2{margin:0}.live-font-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
 .live-font textarea{width:100%;box-sizing:border-box;font:15px/1.5 ui-monospace,monospace;margin:8px 0}
 .live-font-out{overflow-x:auto;background:#fff;color:#000;border:1px solid #c9ced6;border-radius:8px;padding:8px 12px}.live-font-out svg{display:block;overflow:visible}
@@ -92,11 +97,12 @@ export function drawLine(model,line,size){
   return {svg,glyphs,line,mixed,missing:glyphs.filter(g=>g.gid===0).map(g=>String.fromCodePoint(line.codePointAt(g.cluster)))};
 }
 
-export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,getRevision=()=>[],onSave=()=>{},onKern=()=>{},onDraw=()=>{},onPair,onUndraw=()=>{},onConvert=()=>{},onModel=()=>{},engine=loadLiveEngine,reference=loadReference}){
+export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,getRevision=()=>[],onSave=()=>{},onKern=()=>{},onDraw=()=>{},onSvg=()=>{},onPair,onUndraw=()=>{},onConvert=()=>{},onModel=()=>{},engine=loadLiveEngine,reference=loadReference}){
   if(!document.getElementById('liveFontStyle'))document.head.append(make('style',{id:'liveFontStyle',textContent:CSS+ARRANGE_CSS+CONVERT_CSS}));
   const status=make('p',{id:'liveFontStatus',className:'small muted'});status.setAttribute('role','status');
-  const text=make('textarea',{id:'liveFontText',rows:5,spellcheck:false,value:SAMPLE});text.setAttribute('aria-label','Text for the live font preview');
+  const text=make('textarea',{id:'liveFontText',rows:5,spellcheck:false,value:savedText()??SAMPLE});text.setAttribute('aria-label','Text for the live font preview');
   const size=make('input',{id:'liveFontSize',type:'range',min:16,max:160,step:1,value:innerWidth<1600?44:64}),sizeValue=make('output');
+  const resetText=make('button',{id:'liveFontReset',type:'button',className:'btn compact',textContent:'Reset text',title:'Go back to the built-in preview text. Ctrl+Z in the text box brings yours back.',disabled:true});
   const names=make('input',{id:'liveFontNames',type:'checkbox',checked:true}),again=make('button',{id:'liveFontNamesAgain',type:'button',className:'btn compact',textContent:'New name signs'});
   names.title=again.title='A capitalised toki pona word is a name. The page writes it as a cartouche of random signs, as the site does. The font itself shows letters.';
   const compare=make('input',{id:'liveFontCompare',type:'checkbox',autocomplete:'off',title:'Builds the finished font first, and again after every change, and shows it below the preview as your browser draws it. This can slow the preview down considerably, most of all with a large imported font. The normal preview already uses the same layout, so tick this only to check. It is always off when you open the page or another project.'});
@@ -113,7 +119,7 @@ export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,
   mount.append(make('section',{id:'liveFontWorkspace',className:'panel live-font',ariaLabel:'Live font preview'},
     make('div',{className:'live-main'},
       make('div',{className:'live-font-head'},make('h2',{textContent:'Live font preview'}),status),
-      text,make('div',{className:'live-font-tools'},make('label',{},'Size ',size,' ',sizeValue),make('label',{title:names.title},names,' Names as cartouches'),again,make('label',{title:compare.title},compare,' Show the exported font (slower)')),
+      text,make('div',{className:'live-font-tools'},make('label',{},'Size ',size,' ',sizeValue),make('label',{title:names.title},names,' Names as cartouches'),again,resetText,make('label',{title:compare.title},compare,' Show the exported font (slower)')),
       error,make('div',{className:'live-scroll'},out,realBox,notes),hint,budget),side));
   function setupTabs(){
     const lines=document.getElementById('fontSettingsPanel');if(lines)sideBody.append(lines);
@@ -145,7 +151,7 @@ export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,
     setCount.textContent=`${n(characters.small.size)} characters besides sitelen pona, ASCII and fractions, using one glyph ID each.`;
     if(built.later.length)note(`Your project also has ${built.later.join(', ')}. This preview does not use them yet.`);
     const b=model.budget;
-    budget.textContent=`${b.customSigns} of ${b.customSignLimit} custom signs · ${b.drawnCompounds} of ${b.drawnLimit} compounds kept as drawn · ${n(b.used+10*built.kept.omitted)} of ${n(b.limit)} glyph IDs used, ${n(b.free-10*built.kept.omitted)} free`;
+    budget.textContent=`${b.customSigns} of ${b.customSignLimit} custom signs · ${n(b.drawnCompounds)} compounds kept as drawn · ${n(b.used+10*built.kept.omitted)} of ${n(b.limit)} glyph IDs used, ${n(b.free-10*built.kept.omitted)} free`;
     if(compare.checked)void drawReal(px);
   }
   async function drawReal(px){
@@ -218,7 +224,7 @@ export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,
   const kernOf=(l,r)=>{const name=id=>signs().find(s=>s.id===id)?.names[0];return built?.input.layout.kerning.find(k=>k.left===name(l)&&k.right===name(r))?.value||0;};
   function draftOf(settings){draftSettings=settings;if(!redraw)redraw=requestAnimationFrame(()=>{redraw=0;if(draftSettings&&active)rebuild(draftSettings);});}
   const settle=()=>{draftSettings=null;seen[1]=[];};
-  const arranger=setupArrange({mount:arrange,getModel:()=>model,getBuilt:()=>built,getSigns:signs,getKern:kernOf,onDraft:draftOf,onDraw,onUndraw,onPair,
+  const arranger=setupArrange({mount:arrange,getModel:()=>model,getBuilt:()=>built,getSigns:signs,getKern:kernOf,onDraft:draftOf,onDraw,onSvg,onUndraw,onPair,
     onSave:next=>{settle();onSave(getProject(),next);},
     onKern:(l,r,value)=>{const a=slotOf(l),b=slotOf(r);settle();if(a==null||b==null){hint.textContent='The space around this sign cannot be changed.';return;}onKern(a,b,value);}});
   function markPicked(){const s=arranger.space;if(s)drawn.forEach((r,line)=>r.svg.querySelectorAll('path').forEach(p=>{const t=pickedSign(r.line,r.glyphs,model.names,Number(p.dataset.index));p.classList.toggle('picked',t?.kind==='space'&&t.left===s.left&&t.right===s.right);}));}
@@ -271,12 +277,15 @@ export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,
     keepText.importedCompounds.textContent=` ${keep.importedCompounds} (${n(s.allCompounds)} spellings)`;keepText.importedSigns.textContent=` ${keep.importedSigns} (${n(s.allSigns)} signs, ${n(s.allNames)} names, 10 glyph IDs a sign)`;
     keepText.importedOverlaps.textContent=` ${keep.importedOverlaps} (${n(s.overlaps)}). Untick to use the “-” and “+” settings for them`;
     filledNote.hidden=!built.filled||!(built.filled.signs.length+built.filled.characters.length+built.turns.length);if(!filledNote.hidden)filledNote.textContent=[built.filled.signs.length?`Signs that the imported font does not have, shown with Fairfax’s drawings: ${built.filled.signs.join(', ')}.`:'',built.filled.characters.length?`Letters, digits and punctuation from Fairfax: ${built.filled.characters.join(' ')}`:'',built.turns.length?`Made by turning its own ni: ${built.turns.join(', ')}.`:'','Draw any of them under Draw glyph to replace it.'].filter(Boolean).join(' ');
-    mineNote.textContent=[built.widened.length?`${built.widened.join(', ')} had no width in the imported font, so ${built.widened.length===1?'it takes':'they take'} the width of the drawing.`:'','A ready-made compound does not follow the settings for every “-”, “+” or “jan&…”. Place or draw the pair yourself to replace it.',s.replaced?`${s.replaced} replaced by your own.`:'',s.redrawn?`${n(s.redrawn)} use a sign that you have redrawn, and still show the font’s own drawing.`:'',s.kerning?`${n(s.kerning)} kerning pairs kept.`:''].filter(Boolean).join(' ');
+    mineNote.textContent=[built.widened.length?`${built.widened.join(', ')} had no width in the imported font, so ${built.widened.length===1?'it takes':'they take'} the width of the drawing.`:'','Its compounds stay as they are until you change something. Changing a setting for every “-” or “+”, or for every “jan&…”, replaces its pairs made from two parts there. A compound drawn as one piece changes only if you place or draw that pair yourself.',s.replaced?`${s.replaced} replaced by your own.`:'',s.redrawn?`${n(s.redrawn)} use a sign that you have redrawn, and still show the font’s own drawing.`:'',s.kerning?`${n(s.kerning)} kerning pairs kept.`:''].filter(Boolean).join(' ');
     choices.hidden=!s.optional.length;choices.replaceChildren(make('summary',{textContent:`Optional drawings (${s.optional.length})`}),make('p',{className:'small muted',textContent:'Off until a web page or program asks for them, for example font-feature-settings: "cv81" 2 for the second choice.'}),make('ul',{className:'small'},...s.optional.map(o=>make('li',{textContent:`${o.tag}: ${[o.label,...o.options.map((t,i)=>`${i+1} ${t}`)].filter(Boolean).join(', ')||'no name in the font'}`}))));
   }
   moreChars.onchange=saveSet;sets.append(make('label',{className:'live-row'},'Also include ',moreChars),setCount);
   function saveSet(){const next={...liveSettings(getProject()),characters:{groups:Object.keys(GROUPS).filter(k=>boxes[k].checked),more:moreChars.value}};settle();onSave(getProject(),next);}
   function showSet(p){const s=characterSettings(p);for(const k in boxes)boxes[k].checked=s.groups.includes(k);if(document.activeElement!==moreChars)moreChars.value=s.more;}
+  resetText.disabled=text.value===SAMPLE;
+  resetText.addEventListener('click',()=>{text.focus();text.select();if(!document.execCommand?.('insertText',false,SAMPLE)||text.value!==SAMPLE){text.value=SAMPLE;text.dispatchEvent(new Event('input',{bubbles:true}));}text.setSelectionRange(0,0);text.scrollTop=0;});
+  text.addEventListener('input',()=>{resetText.disabled=text.value===SAMPLE;rememberText(text.value);});
   text.addEventListener('input',()=>{if(active&&loaded&&built&&(built.kept.rules||!covered(neededCodes(text.value,loaded.named))))rebuild();else draw();});size.addEventListener('input',draw);
   names.addEventListener('change',()=>{again.disabled=!names.checked;draw();});
   again.addEventListener('click',()=>{writer?.again();draw();});
@@ -285,5 +294,9 @@ export function setupLiveFont({mount,getProject,getSlots,getSourceBytes,getCore,
   function compareOff(){compare.checked=false;realBox.hidden=true;real.replaceChildren();}
   addEventListener('pageshow',e=>{if(e.persisted)compareOff();});
   setupTabs();
-  return {converter,open,close(){active=false;if(frame)cancelAnimationFrame(frame);frame=0;},get model(){return model;},get later(){return built?.later||[];}};
+  return {converter,open,close(){active=false;if(frame)cancelAnimationFrame(frame);frame=0;},get model(){return model;},
+    /* The line heights and thickness in use, and which ends are not standard. */
+    linesOf:p=>built&&artwork?.project===p?built.input.layout:null,
+    ownEnds:p=>!built?.drawings||!model||artwork?.project!==p?null:Object.fromEntries(['cartoucheStart','cartoucheEnd','longPiStart'].map(k=>{const d=built.drawings[k];return [k,{has:d.source!=='none',mine:d.source==='edited',used:model.ends.find(e=>e.end===k)?.shape==='fitted'}];})),
+    setStandard:(keys,on)=>arranger.setStandard(keys,on),clearLine:()=>arranger.clearLine(),get budget(){return model?.budget||null;},get later(){return built?.later||[];}};
 }

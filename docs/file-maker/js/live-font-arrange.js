@@ -27,15 +27,17 @@ const part=p=>p&&SIZES.some(s=>s.size===p.size)?{size:p.size,x:unit(p.x),y:unit(
 /* Read saved settings, dropping anything malformed. One placement a pair, and
  * one pattern a first sign; the later one wins. */
 export function liveSettings(project){
-  const saved=project?.settings?.liveFont||{},placements=[];
+  const saved=project?.settings?.liveFont||{},placed=new Map(),pattern=new Map();
   for(const p of Array.isArray(saved.placements)?saved.placements:[]){
-    const a=part(p?.a),b=part(p?.b);if(a&&b&&text(p.first)&&text(p.second))placements.splice(0,placements.length,...withPlacement(placements,{op:joiner(p.op),first:p.first,second:p.second,useForAll:p.useForAll===true,a,b}));
+    const a=part(p?.a),b=part(p?.b);if(a&&b&&text(p.first)&&text(p.second)){
+      const q={op:joiner(p.op),first:p.first,second:p.second,useForAll:p.useForAll===true,a,b},key=pairKey(q),all=JSON.stringify([q.op,q.first]);placed.delete(key);
+      if(q.useForAll){const old=placed.get(pattern.get(all));if(old)old.useForAll=false;pattern.set(all,key);}placed.set(key,q);}
   }
-  const layout={};
-  for(const [k,h] of Object.entries({...HEIGHTS,...EVERY})){const v=saved.layout?.[k];if(typeof v==='number'&&Number.isFinite(v)&&v!==h.normal)layout[k]=Math.max(h.min,Math.min(h.max,v));}
+  const placements=[...placed.values()],layout={};
+  for(const [k,h] of Object.entries({...HEIGHTS,...EVERY})){const v=saved.layout?.[k];if(typeof v==='number'&&Number.isFinite(v)&&(v!==h.normal||k==='longPiY'))layout[k]=Math.max(h.min,Math.min(h.max,v));}
   for(const k of ['stackBottom','stackTop']){const v=saved.layout?.[k];if(SIZES.some(s=>s.size===v)&&v!=='1/2')layout[k]=v;}
-  const drawn=[];
-  for(const d of Array.isArray(saved.drawn)?saved.drawn:[])if(text(d?.first)&&text(d?.second)&&Number.isInteger(d.slot)&&d.slot>0&&d.slot<4000&&!drawn.some(q=>q.slot===d.slot||samePair(q,d)))drawn.push({op:joiner(d.op),first:d.first,second:d.second,slot:d.slot});
+  const drawn=[],slotsSeen=new Set(),pairsSeen=new Set();
+  for(const d of Array.isArray(saved.drawn)?saved.drawn:[])if(text(d?.first)&&text(d?.second)&&Number.isInteger(d.slot)&&d.slot>0&&d.slot<100000&&!slotsSeen.has(d.slot)&&!pairsSeen.has(pairKey(d))&&slotsSeen.add(d.slot)&&pairsSeen.add(pairKey(d)))drawn.push({op:joiner(d.op),first:d.first,second:d.second,slot:d.slot});
   const ends={};
   for(const key of END_KEYS){
     const e=saved.ends?.[key],x=typeof e?.x==='number'&&Number.isFinite(e.x)?Math.max(-4800,Math.min(4800,Math.round(e.x))):null;
@@ -44,6 +46,9 @@ export function liveSettings(project){
   return {version:1,placements,layout,ends,drawn,converted:Array.isArray(saved.converted)?[...new Set(saved.converted.filter(text))]:[],...(saved.characters&&typeof saved.characters==='object'?{characters:saved.characters}:{}),...(saved.importedSigns===false?{importedSigns:false}:{}),...(saved.importedOverlaps===false?{importedOverlaps:false}:{}),...(saved.importedCompounds===false?{importedCompounds:false}:{})};
 }
 const joiner=op=>Object.hasOwn(JOINERS,op)?op:'&';
+/* Has the user changed how this joiner places every pair? */
+export const changedJoiner=(live,op)=>Object.keys(live.layout).some(k=>op==='-'?k.startsWith('stack'):op==='+'&&k.startsWith('nest'));
+export const pairKey=p=>JSON.stringify([joiner(p.op),p.first,p.second]);
 export const samePair=(p,q)=>p.first===q.first&&p.second===q.second&&joiner(p.op)===joiner(q.op);
 export function withPlacement(list,p){
   return [...list.filter(q=>!samePair(p,q)).map(q=>p.useForAll&&q.first===p.first&&joiner(q.op)===joiner(p.op)&&q.useForAll?{...q,useForAll:false}:q),p];
@@ -94,7 +99,7 @@ export const ARRANGE_CSS=`.live-arrange{border:1px solid #c9ced6;border-radius:8
 .live-ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.live-end-card{border:1px solid #dfe2e8;border-radius:6px;padding:8px 10px}.live-end{display:block;width:100%;height:190px;margin:6px 0;touch-action:none;color:#000}.live-end[hidden]{display:none}
 .live-font-out:not(.live-font-real) svg{cursor:pointer}.live-font-out path.picked{fill:#5b3fa8}`;
 
-export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,onKern,getKern,onDraw=()=>{},onUndraw=()=>{},onPair=()=>{}}){
+export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,onKern,getKern,onDraw=()=>{},onSvg=()=>{},onUndraw=()=>{},onPair=()=>{}}){
   let shownFor;// the project whose pair is on show
   let state={version:1,placements:[],layout:{},ends:{},drawn:[]},draft=null,chosen='b',drag=null,space=null,changed=false;
   // Up to date at once, so a second change in the same frame keeps the first.
@@ -109,12 +114,12 @@ export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,on
   const allRow=make('label',{className:'live-row'},all,allLabel);
   /* What the pair looks like now, in font units. */
   const outlines=()=>['a','b'].flatMap(k=>{const id=draft&&idOf(k==='a'?draft.first:draft.second),sign=getBuilt()?.input.signs.find(s=>s.id===id),p=draft?.[k];return (sign?.artwork.contours||[]).map(c=>c.map(([x,y,on])=>[x*sizeOf(p).scale+p.x,y*sizeOf(p).scale+p.y,on]));});
-  const drawButton=button('Draw this one myself',()=>{finish();onDraw(pairNow(),outlines());}),undrawButton=button('Stop using my drawing',()=>onUndraw(pairNow()));const byHand=button('Place the signs myself',startByHand);byHand.id='liveByHand';byHand.hidden=true;drawButton.id='liveDraw';undrawButton.id='liveUndraw';
+  const drawButton=button('Draw this one myself',()=>{finish();onDraw(pairNow(),outlines());}),undrawButton=button('Stop using my drawing',()=>onUndraw(pairNow()));const svgButton=button('Use an SVG…',()=>{finish();onSvg(pairNow(),outlines());});svgButton.id='liveSvg';svgButton.title='Use a drawing made in another program for this compound. It takes one glyph ID.';const byHand=button('Place the signs myself',startByHand);byHand.id='liveByHand';byHand.hidden=true;drawButton.id='liveDraw';undrawButton.id='liveUndraw';
   const placeBox=make('details',{className:'live-arrange',id:'livePlace'},make('summary',{textContent:'Place two signs by hand'}),
     make('div',{className:'live-place'},stage,make('div',{},
       make('div',{className:'live-row'},make('label',{},'First ',first),make('label',{},'Joined by ',joinerBox),make('label',{},'Second ',second)),
       make('p',{className:'small muted',textContent:'Drag a sign to move it, or its round handle to resize it. Sizes snap to the ones in the font. With a sign selected, arrow keys move it by 10 (50 with Shift) and + or − resizes it.'}),
-      rows,allRow,make('div',{className:'live-row'},removeButton,byHand,drawButton,undrawButton),info,saved)));
+      rows,allRow,make('div',{className:'live-row'},removeButton,byHand,drawButton,svgButton,undrawButton),info,saved)));
   const spaceLabel=make('strong'),spaceValue=make('input',{type:'number',step:10,min:-1200,max:1200,id:'liveSpace'}),spaceBox=make('div',{className:'live-arrange live-row',id:'liveSpaceBox',hidden:true},spaceLabel,make('label',{},'Extra space ',spaceValue),make('span',{className:'small muted',textContent:'Or drag the sign left or right. Applies wherever these two follow each other outside cartouches and long pi.'}),button('Close',()=>{pick(null);}));
   const sliders={},heightBox=make('details',{className:'live-arrange',id:'liveHeights'},make('summary',{textContent:'Heights and small signs'}));
   const everyBox=make('details',{className:'live-arrange',id:'liveEvery'},make('summary',{textContent:'All stacks (-) and all nests (+)'}),make('p',{className:'small muted',textContent:'For two signs on their own. A pair or first sign with its own placement does not follow these.'}));
@@ -125,8 +130,11 @@ export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,on
   });
   for(const [key,h] of [...Object.entries(EVERY),...Object.entries(HEIGHTS)]){
     const input=make('input',{type:'range',min:h.min,max:h.max,step:h.step,id:`live-${key}`}),value=make('output');sliders[key]={input,value};
-    const read=()=>{const layout={...state.layout};if(Number(input.value)===h.normal)delete layout[key];else layout[key]=Number(input.value);return {...state,layout};};
+    const read=()=>{const layout={...state.layout};if(Number(input.value)===h.normal&&key!=='longPiY')delete layout[key];else layout[key]=Number(input.value);return {...state,layout};};
+    // The line has no fixed normal place: an imported font brings its own.
+    const line=key==='longPiY',pi=line&&document.querySelector('#adjusterPanelPi .adjustment-control-grid');
     input.oninput=()=>{value.textContent=input.value;onDraft(read());};input.onchange=()=>{const next=read();if(JSON.stringify(next)!==JSON.stringify(state))save(next);};
+    if(pi){input.step=1;pi.prepend(make('div',{className:'preview-adjuster',title:'Height of the line under the signs, and of the long pi start with it. Further left is lower, away from the signs.'},make('label',{htmlFor:input.id},'Line height ',value),input));continue;}
     (key in EVERY?everyBox:heightBox).append(make('div',{className:'live-row'},make('label',{},`${h.label} `,input,' ',value),button('Reset',()=>{input.value=h.normal;input.onchange();},`Reset ${h.label}`)));
   }
   /* Cartouche ends, long pi start and tally. */
@@ -149,10 +157,11 @@ export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,on
   }
   function endState(key,change){const e={...state.ends?.[key],...change};if(e.x==null)delete e.x;if(!e.standard)delete e.standard;const ends={...state.ends};if(Object.keys(e).length)ends[key]=e;else delete ends[key];return {...state,ends};}
   function setEnd(key,change){save(endState(key,change));}
+  function clearLine(){if(state.layout.longPiY==null)return;const {longPiY:_,...layout}=state.layout;save({...state,layout});}
   function showEnds(){
     const built=getBuilt(),m=getModel();if(!built?.drawings||!m)return;
     const names={imported:'the imported font',numbers:'the numbers you entered',settings:'the line settings'};
-    lineInfo.textContent=`Cartouche lines follow ${names[built.lineSource.cartouche]}. The long pi line follows ${names[built.lineSource['long-pi']]}.`;
+    lineInfo.textContent=`Cartouche lines follow ${names[built.lineSource.cartouche]}, except where you moved a slider under Lines & spacing. The long pi line follows ${names[built.lineSource['long-pi']]} in the same way.`;
     for(const [key,r] of Object.entries(endRows)){
       const d=built.drawings[key],report=m.ends.find(e=>e.end===key),has=d.source!=='none',whose=d.source==='edited'?'your drawing':'the imported font’s',fitted=report?.shape==='fitted';
       r.standard.checked=d.standard;r.standardRow.hidden=!has;r.joinRow.hidden=!has||d.standard||key==='tally';r.joinX.value=report?.joinX??state.ends?.[key]?.x??'';r.auto.disabled=state.ends?.[key]?.x==null;
@@ -213,7 +222,7 @@ export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,on
   function redraw(){
     stage.replaceChildren();rows.replaceChildren();if(!getModel())return;
     const mine=state.drawn.find(d=>samePair(d,pairNow())),art=mine&&getModel().gid(`u_${mine.first}_${mine.second}${{'-':'.stack','+':'.nest'}[mine.op]||''}`);
-    drawButton.textContent=mine?'Edit my drawing':'Draw this one myself';undrawButton.hidden=!mine;removeButton.hidden=allRow.hidden=!!mine;
+    drawButton.textContent=mine?'Edit my drawing':'Draw this one myself';svgButton.textContent=mine?'Replace with SVG…':'Use an SVG…';undrawButton.hidden=!mine;removeButton.hidden=allRow.hidden=!!mine;
     const theirs=!draft&&!mine?readyMade():null;byHand.hidden=!theirs;if(theirs)removeButton.hidden=allRow.hidden=true;
     if(!draft&&!mine&&!theirs){info.textContent='';return;}
     const L=getModel().layout||{},line=(y,h)=>draw('rect',{x:-150,y:-(y+h),width:1500,height:h,fill:'#ececf2'});
@@ -297,12 +306,12 @@ export function setupArrange({mount,getModel,getBuilt,getSigns,onDraft,onSave,on
       [first,second].forEach((e,i)=>{e.replaceChildren(...names.map(n=>make('option',{value:n,textContent:n})));e.value=names.includes(keep[i])?keep[i]:names[0];});draft=null;if(other)joinerBox.value=['&','-','+'].includes(kept?.[1])?kept[1]:'&';
     }
     for(const [k,e] of stackSizes)e.value=state.layout[k]||'1/2';
-    for(const [k,h] of Object.entries({...HEIGHTS,...EVERY})){const v=state.layout[k]??h.normal;sliders[k].input.value=v;sliders[k].value.textContent=String(v);}
+    for(const [k,h] of Object.entries({...HEIGHTS,...EVERY})){const v=state.layout[k]??(k==='longPiY'?getBuilt()?.input.layout.longPiY:null)??h.normal;sliders[k].input.value=v;sliders[k].value.textContent=String(v);}
     const list=[...state.placements.map(p=>[p,p.useForAll?`${p.first}${p.op}… (from ${p.second})`:name2(p)]),...state.drawn.map(d=>[d,`${name2(d)} (drawn)`])];
     saved.replaceChildren(...(list.length?[make('p',{className:'small muted',textContent:'Your placements and drawings:'})]:[]),...list.map(([p,label])=>make('span',{className:'live-chip'},button(label,()=>choose(p.first,p.second,p.op),`Edit ${name2(p)}`))));
     if(space)spaceValue.value=getKern(space.left,space.right);
     showEnds();
     if(!drag&&!changed&&placeBox.open){const a=draft?.first||first.value,b=draft?.second||second.value;draft=current(names.includes(a)?a:names[0],names.includes(b)?b:names[0]);render();}
   }
-  return {sync,get pair(){return `${first.value} ${second.value}`;},editing:()=>!!drag||changed,openPair(a,b,op){placeBox.open=true;choose(nameOf(a),nameOf(b),op);},pickSpace:pick,get space(){return space;},say(message){info.textContent=message;}};
+  return {sync,clearLine,setStandard(keys,on){const ends={...state.ends};for(const k of keys){const e={...ends[k]};if(on)e.standard=true;else delete e.standard;if(Object.keys(e).length)ends[k]=e;else delete ends[k];}save({...state,ends});},get pair(){return `${first.value} ${second.value}`;},editing:()=>!!drag||changed,openPair(a,b,op){placeBox.open=true;choose(nameOf(a),nameOf(b),op);},pickSpace:pick,get space(){return space;},say(message){info.textContent=message;}};
 }

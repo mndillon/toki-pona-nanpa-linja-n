@@ -10,7 +10,7 @@ function failWorker(instance,error){
 }
 function getWorker(){
   if(worker)return worker;
-  const instance=new Worker(new URL('./preview-compile-worker.js?v=0.3.66-live.14',import.meta.url),{type:'module'});
+  const instance=new Worker(new URL('./preview-compile-worker.js?v=0.3.66-live.19',import.meta.url),{type:'module'});
   worker=instance;
   instance.addEventListener('message',({data})=>{
     if(instance!==worker||!pending||data?.id!==pending.id)return;

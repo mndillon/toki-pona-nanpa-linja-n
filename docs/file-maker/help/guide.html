@@ -164,7 +164,7 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 </tr>
 <tr>
   <td><strong>Save work to another computer</strong></td>
-  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export Compact fonts</strong> or <strong>Export Extended fonts</strong> produces TTF and WOFF2 fonts; <strong>Use on this site</strong> only installs fonts in this browser.</td>
+  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export Compact</strong> or <strong>Export Extended</strong> produces TTF and WOFF2 fonts; <strong>Use on this site</strong> only installs fonts in this browser.</td>
   <td><a href="#overview">Projects and exports</a> · <a href="#export">Portable fonts</a></td>
 </tr>
 <tr>
@@ -186,7 +186,7 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 <li><strong>Build &amp; export</strong> names the font, exports it, puts it on this site and makes the font sheet PDF.</li>
 <li><strong>FAQ</strong> (immediately beside <strong>Inspect</strong>) opens quick solutions. <strong>ⓘ Help</strong> beside it opens this complete guide. The <strong>?</strong> in a floating palette jumps to its relevant illustrated section.</li>
 </ul>
-<p><strong>Basic workflow:</strong> select <strong>jan</strong> or another glyph from the left → choose <strong>Pencil</strong> → draw on white canvas → optionally edit with Select or Curve → open <strong>Preview</strong> and type some text → use <strong>Build &amp; export → Export Compact fonts</strong> or <strong>Export Extended fonts</strong>.</p>
+<p><strong>Basic workflow:</strong> select <strong>jan</strong> or another glyph from the left → choose <strong>Pencil</strong> → draw on white canvas → optionally edit with Select or Curve → open <strong>Preview</strong> and type some text → use <strong>Build &amp; export → Export Compact</strong> or <strong>Export Extended</strong>.</p>
 <h3>Project and file buttons (at the top)</h3>
 <table>
 <thead>
@@ -688,6 +688,10 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
   <td>Download this individual glyph's vector output.</td>
 </tr>
 <tr>
+  <td><strong>Replace with SVG…</strong> (top right of Draw glyph)</td>
+  <td>Replaces the whole glyph with a drawing made in another program and saved as an SVG. Choose its size and place first; you can go on editing it here, and Undo brings the old drawing back. Shapes, pen strokes and white over ink are read. Turn text into outlines and trace pictures first. For one compound, use <strong>Preview → Two signs → Use an SVG…</strong>, which takes one glyph ID.</td>
+</tr>
+<tr>
   <td><strong>Show original filled silhouette</strong></td>
   <td>Show/hide non-editable grey source art.</td>
 </tr>
@@ -739,7 +743,7 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 <p><strong>Change one pair.</strong> Click the compound in the preview, or choose the two signs under <strong>Two signs</strong>. Drag a sign to move it. Drag its round handle to resize it. Arrow keys move it by 10 units, or by 50 with Shift. Sizes snap to the ones that the font already has, so a placement uses no extra room in the font.</p>
 <p><strong>Use one placement for every pair.</strong> Tick <strong>Use this placement for every jan&amp;…</strong>. Every other <code>jan&amp;</code> pair then copies it. A pair with a placement of its own never changes.</p>
 <p><strong>Change every stack or nest.</strong> Use the tab <strong>All - and +</strong>.</p>
-<p><strong>Draw a pair by hand.</strong> Click <strong>Draw this one myself</strong>. The pair opens in Draw glyph, starting from how it looks now. A font can hold 500 of these.</p>
+<p><strong>Draw a pair by hand.</strong> Click <strong>Draw this one myself</strong>. The pair opens in Draw glyph, starting from how it looks now. Each one takes one glyph ID. There is no other limit, and the preview shows how many of the 65,535 are free.</p>
 <p><strong>Which one is used?</strong> Your drawing or placement of that exact pair comes first. Then an imported font's own drawing, then a &quot;for every&quot; placement, then the settings for all stacks and nests.</p>
 <p><strong>Pairs from an imported font.</strong> The font's own drawing is shown. Click <strong>Place the signs myself</strong> to replace it.</p>
 <p><a id="preview"></a></p>
@@ -810,6 +814,7 @@ zz½ zz1/2 |½ |1/2
 </tbody>
 </table>
 <p><strong>Names as cartouches.</strong> The site writes a capitalised toki pona word as a cartouche of random signs. The tick box shows that. The font itself keeps capitalised words as letters.</p>
+<p>The text that you type in the preview is remembered in this browser, whichever font is open. <strong>Reset text</strong> brings the built-in text back.</p>
 <table>
 <thead>
 <tr>
@@ -832,11 +837,11 @@ zz½ zz1/2 |½ |1/2
 </tr>
 <tr>
   <td><strong>Lines &amp; spacing</strong></td>
-  <td>Cartouche and long pi lines, spacing, tallies, and extra line spacing.</td>
+  <td>Cartouche and long pi lines, spacing, tallies, and extra line spacing. The sliders start at your font's own lines, and each changes only its own setting. <strong>Pi &amp; long-pi → Line height</strong> moves the line away from the signs. Controls that shape a standard end are grey while your font has an end of its own.</td>
 </tr>
 <tr>
   <td><strong>Heights</strong></td>
-  <td>Heights of long pi, of signs in cartouches and of small signs.</td>
+  <td>Heights of signs in cartouches and of small signs.</td>
 </tr>
 <tr>
   <td><strong>Characters</strong></td>
@@ -845,7 +850,7 @@ zz½ zz1/2 |½ |1/2
 </tbody>
 </table>
 <p><strong>Space between two signs.</strong> Drag a sign that follows another one, with a space between them. This is the same setting as pair kerning.</p>
-<p><strong>Imported fonts.</strong> Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and <strong>Characters</strong> lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick <strong>Its pairs made from two parts</strong> under <strong>Characters</strong>, and the settings for <code>-</code> and <code>+</code> are used for them.</p>
+<p><strong>Imported fonts.</strong> Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every <code>jan&amp;…</code>, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and <strong>Characters</strong> lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick <strong>Its pairs made from two parts</strong> under <strong>Characters</strong>, and the settings for <code>-</code> and <code>+</code> are used for them.</p>
 <p><strong>Older projects.</strong> Compounds from the older editors are listed in Preview with a before and after picture. Choose what to do with each. A copy of the project is saved first.</p>
 <p><a id="typography"></a></p>
 <h2>12. Metrics &amp; kerning — editing font spacing</h2>
@@ -866,11 +871,11 @@ zz½ zz1/2 |½ |1/2
 </thead>
 <tbody>
 <tr>
-  <td><strong>Export Compact fonts</strong></td>
+  <td><strong>Export Compact</strong></td>
   <td>A ZIP with sitelen pona, ASCII, fractions and the characters chosen under Preview → Characters.</td>
 </tr>
 <tr>
-  <td><strong>Export Extended fonts</strong></td>
+  <td><strong>Export Extended</strong></td>
   <td>The same signs with every character in Fairfax and in your imported font. Larger, and takes longer.</td>
 </tr>
 <tr>

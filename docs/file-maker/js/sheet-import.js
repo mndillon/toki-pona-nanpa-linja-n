@@ -3,15 +3,21 @@
  * vector shapes: fills keep their own points, pen strokes become outlines, and
  * white drawn over ink rubs it out. The result is a small TrueType font, which
  * then goes the same way as any imported font. */
-import {W,H,UNIT,TOP,STEP,BAND,ROWS,TICKS,TICK,boxes} from './sheet-layout.js?v=0.3.66-live.14';
+import {W,H,UNIT,TOP,STEP,BAND,ROWS,TICKS,TICK,boxes} from './sheet-layout.js?v=0.3.66-live.19';
 const VENDOR=new URL('../vendor/',import.meta.url),CELL=600,BOX=500,END=1200,STANDARD_RAILS=[[-290,-210],[1000,1080]];
-let tools=null;
+let tools=null,shapeTools=null;
+/* The shape tools alone, for an SVG. */
+export function loadShapeTools(){
+  return shapeTools||=(async()=>{
+    if(!globalThis.PathKitInit)await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=new URL('pathkit/pathkit.js',VENDOR).href;s.onload=ok;s.onerror=()=>fail(Error('The shape tools could not be loaded.'));document.head.append(s);});
+    return {kit:await globalThis.PathKitInit({locateFile:f=>new URL(`pathkit/${f}`,VENDOR).href})};
+  })().catch(e=>{shapeTools=null;throw e;});
+}
 /* The PDF reader and the shape tools are fetched when a sheet is first opened. */
 export function loadSheetTools(){
   return tools||=(async()=>{
     const pdfjs=await import(new URL('pdfjs/pdf.js',VENDOR).href);pdfjs.GlobalWorkerOptions.workerSrc=new URL('pdfjs/pdf.worker.js',VENDOR).href;
-    if(!globalThis.PathKitInit)await new Promise((ok,fail)=>{const s=document.createElement('script');s.src=new URL('pathkit/pathkit.js',VENDOR).href;s.onload=ok;s.onerror=()=>fail(Error('The shape tools could not be loaded.'));document.head.append(s);});
-    const kit=await globalThis.PathKitInit({locateFile:f=>new URL(`pathkit/${f}`,VENDOR).href});return {pdfjs,kit};
+    return {pdfjs,...await loadShapeTools()};
   })().catch(e=>{tools=null;throw e;});
 }
 const times=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
@@ -105,7 +111,7 @@ const turn=c=>[c[0],...c.slice(1).reverse()];
 const outward=list=>{const a=list.map(c=>area(flat(c))),big=a.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);return big>0?list.map(turn):list;};
 function kitPath(kit,cmds){const p=kit.NewPath();for(const [k,...v] of cmds)if(k==='M')p.moveTo(...v);else if(k==='L')p.lineTo(...v);else if(k==='Q')p.quadraticCurveTo(...v);else if(k==='C')p.bezierCurveTo(...v);else p.closePath();return p;}
 const kitContours=(kit,list)=>{const p=kit.NewPath();for(const c of list){const n=c.length;let s=c.findIndex(q=>q[2]),mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],start=s<0?mid(c[n-1],c[0]):c[s];if(s<0)s=n-1;p.moveTo(start[0],start[1]);for(let i=1;i<=n;i++){const q=c[(s+i)%n];if(q[2]){p.lineTo(q[0],q[1]);continue;}const r=c[(s+i+1)%n],e=r[2]?r:mid(q,r);p.quadraticCurveTo(q[0],q[1],e[0],e[1]);if(r[2])i++;}p.closePath();}return p;};
-function fromKit(path){
+export function fromKit(path){
   const out=[];let last=[0,0];
   const conic=(p,a,b,w,n)=>{if(!n){out.push(['Q',...a,...b]);return;}const k=1/(1+w),u=Math.sqrt(.5+w/2),m1=[(p[0]+w*a[0])*k,(p[1]+w*a[1])*k],m2=[(w*a[0]+b[0])*k,(w*a[1]+b[1])*k],m=[(m1[0]+m2[0])/2,(m1[1]+m2[1])/2];conic(p,m1,m,u,n-1);conic(m,m2,b,u,n-1);};
   for(const [verb,...v] of path.toCmds()){

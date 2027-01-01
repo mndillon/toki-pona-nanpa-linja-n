@@ -1,4 +1,4 @@
-import {initializeGeometry,compileBoth,wasmStatus} from './wasm-bridge.js?v=0.3.66-live.14';
+import {initializeGeometry,compileBoth,wasmStatus} from './wasm-bridge.js?v=0.3.66-live.19';
 // Use the very same WASM build identity as the export compiler loaded by the
 // page. The worker has its own WASM instance; no UI-thread Rust calls here.
 let initializedVersion=null;

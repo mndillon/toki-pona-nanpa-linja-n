@@ -1,6 +1,6 @@
 /* One geometry workspace, mounted in Preview or Ligatures. The legacy proof
  * remains an explicit separate operation until the replacement exporter lands. */
-import {SCALE_LABELS,compositionSettings,effectiveSettings,updateCompositionSettings,previewEntries,PreviewArtworkCache,planPair,ordinaryList,renderResolvedSvg,cleanSettings,pairKey,templateKey} from './shared-preview.js?v=0.3.66-live.14';
+import {SCALE_LABELS,compositionSettings,effectiveSettings,updateCompositionSettings,previewEntries,PreviewArtworkCache,planPair,ordinaryList,renderResolvedSvg,cleanSettings,pairKey,templateKey} from './shared-preview.js?v=0.3.66-live.19';
 import {resolveStructure,STRUCTURE_KINDS} from './shared-structures.js';
 import {setupStructureControls} from './shared-structure-ui.js';
 const $=id=>document.getElementById(id);

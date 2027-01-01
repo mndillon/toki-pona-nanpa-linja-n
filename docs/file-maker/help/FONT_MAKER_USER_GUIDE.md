@@ -53,7 +53,7 @@ Start here for common problems. Each answer gives the **quick action first**, fo
 | **Preview my newly edited font** | Open **Preview** and type. It redraws by itself after every change; there is nothing to build. | [Preview](#preview) |
 | **Adjust cartouche lines, tallies or stacks** | In **Preview**, use the tabs **Ends**, **Lines & spacing**, **Heights** and **All - and +**. The exported font uses the same settings. | [Preview](#preview) |
 | **Adjust the width or kerning of a glyph** | Open **Metrics & kerning**. Select a glyph or pair and watch the live diagrams while changing the numbers. Click **Save spacing** or **Save pair**. | [Typography controls](#typography) |
-| **Save work to another computer** | Use **Save project file** to preserve editable artwork. **Export Compact fonts** or **Export Extended fonts** produces TTF and WOFF2 fonts; **Use on this site** only installs fonts in this browser. | [Projects and exports](#overview) · [Portable fonts](#export) |
+| **Save work to another computer** | Use **Save project file** to preserve editable artwork. **Export Compact** or **Export Extended** produces TTF and WOFF2 fonts; **Use on this site** only installs fonts in this browser. | [Projects and exports](#overview) · [Portable fonts](#export) |
 | **Find why export is failing** | Read the message in the status line. **Build & export → Font quality checks → Check project** lists problems in drawings, with links to them. | [Build & export](#export) · [Troubleshooting](#shortcuts) |
 
 **Where is the button?** **FAQ** is immediately before **ⓘ Help** in the drawing toolbar. Both open this local guide in a separate tab; **FAQ** jumps here, while **Help** starts at the overview. Each movable palette's **?** still opens its own detailed section.
@@ -71,7 +71,7 @@ Start here for common problems. Each answer gives the **quick action first**, fo
 - **Build & export** names the font, exports it, puts it on this site and makes the font sheet PDF.
 - **FAQ** (immediately beside **Inspect**) opens quick solutions. **ⓘ Help** beside it opens this complete guide. The **?** in a floating palette jumps to its relevant illustrated section.
 
-**Basic workflow:** select **jan** or another glyph from the left → choose **Pencil** → draw on white canvas → optionally edit with Select or Curve → open **Preview** and type some text → use **Build & export → Export Compact fonts** or **Export Extended fonts**.
+**Basic workflow:** select **jan** or another glyph from the left → choose **Pencil** → draw on white canvas → optionally edit with Select or Curve → open **Preview** and type some text → use **Build & export → Export Compact** or **Export Extended**.
 
 ### Project and file buttons (at the top)
 
@@ -291,6 +291,7 @@ The remaining Inspector sections are:
 | **Opacity threshold** | Determines which pixels count as solid in tracing. |
 | **Outline simplification** | Controls path simplification of the traced raster outline. |
 | **Export this glyph as SVG** | Download this individual glyph's vector output. |
+| **Replace with SVG…** (top right of Draw glyph) | Replaces the whole glyph with a drawing made in another program and saved as an SVG. Choose its size and place first; you can go on editing it here, and Undo brings the old drawing back. Shapes, pen strokes and white over ink are read. Turn text into outlines and trace pictures first. For one compound, use **Preview → Two signs → Use an SVG…**, which takes one glyph ID. |
 | **Show original filled silhouette** | Show/hide non-editable grey source art. |
 | **Reference opacity** | Set grey guide transparency (independent of glyph ink). |
 | **Joining-stroke alignment** | For special cartouche/long-pi slots only, inspect/confirm attachment geometry. |
@@ -317,7 +318,7 @@ Everything about compounds is in **Preview**.
 
 **Change every stack or nest.** Use the tab **All - and +**.
 
-**Draw a pair by hand.** Click **Draw this one myself**. The pair opens in Draw glyph, starting from how it looks now. A font can hold 500 of these.
+**Draw a pair by hand.** Click **Draw this one myself**. The pair opens in Draw glyph, starting from how it looks now. Each one takes one glyph ID. There is no other limit, and the preview shows how many of the 65,535 are free.
 
 **Which one is used?** Your drawing or placement of that exact pair comes first. Then an imported font's own drawing, then a "for every" placement, then the settings for all stacks and nests.
 
@@ -362,18 +363,20 @@ zz½ zz1/2 |½ |1/2
 
 **Names as cartouches.** The site writes a capitalised toki pona word as a cartouche of random signs. The tick box shows that. The font itself keeps capitalised words as letters.
 
+The text that you type in the preview is remembered in this browser, whichever font is open. **Reset text** brings the built-in text back.
+
 | Tab | What it changes |
 |---|---|
 | **Two signs** | One compound. See [Compounds](#compounds). |
 | **All - and +** | Sizes and positions for every stack and nest. |
 | **Ends** | Cartouche ends, the start of long pi, and the tally mark. Draw your own under Draw glyph; it is joined to the lines for you. Drag the dashed line if it joins in the wrong place. |
-| **Lines & spacing** | Cartouche and long pi lines, spacing, tallies, and extra line spacing. |
-| **Heights** | Heights of long pi, of signs in cartouches and of small signs. |
+| **Lines & spacing** | Cartouche and long pi lines, spacing, tallies, and extra line spacing. The sliders start at your font's own lines, and each changes only its own setting. **Pi & long-pi → Line height** moves the line away from the signs. Controls that shape a standard end are grey while your font has an end of its own. |
+| **Heights** | Heights of signs in cartouches and of small signs. |
 | **Characters** | Which other characters go into the small font, and what is kept from an imported font. |
 
 **Space between two signs.** Drag a sign that follows another one, with a space between them. This is the same setting as pair kerning.
 
-**Imported fonts.** Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and **Characters** lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick **Its pairs made from two parts** under **Characters**, and the settings for `-` and `+` are used for them.
+**Imported fonts.** Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every `jan&…`, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and **Characters** lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick **Its pairs made from two parts** under **Characters**, and the settings for `-` and `+` are used for them.
 
 **Older projects.** Compounds from the older editors are listed in Preview with a before and after picture. Choose what to do with each. A copy of the project is saved first.
 
@@ -397,8 +400,8 @@ You can also drag signs apart in **Preview**. Both change the same setting. The 
 
 | Button | Result |
 |---|---|
-| **Export Compact fonts** | A ZIP with sitelen pona, ASCII, fractions and the characters chosen under Preview → Characters. |
-| **Export Extended fonts** | The same signs with every character in Fairfax and in your imported font. Larger, and takes longer. |
+| **Export Compact** | A ZIP with sitelen pona, ASCII, fractions and the characters chosen under Preview → Characters. |
+| **Export Extended** | The same signs with every character in Fairfax and in your imported font. Larger, and takes longer. |
 | **Use on this site** | Puts the Extended fonts in this browser, for every page of nanpa-linja-n.com. |
 | **Import font ZIP** | Puts fonts from an exported Extended ZIP on this site, on a phone or another computer. |
 | **Export font sheet (PDF)** | Every sign of the font on a sheet to print or share. Page 1 is the SP Font Maker 5.0 drawing sheet, and **Import sheet** can read it back. Choose the licence box to tick; **Automatic** follows the project. |
