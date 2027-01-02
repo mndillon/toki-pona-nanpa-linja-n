@@ -3,7 +3,7 @@
  *   large: the small set and every other character in Fairfax or the imported
  *          font, with all the named codes
  * A named code works when its character is in the font. */
-import {FRACTIONS} from './live-font-project.js?v=0.3.66-live.19';
+import {FRACTIONS} from './live-font-project.js?v=0.3.66-live.23';
 const span=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 export const GROUPS={
   punctuation:{label:'Punctuation: “ ” ‘ ’ … – — • « »',codes:[0xA0,0xAB,0xBB,0xB7,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026,0x200B,0x200C,0x2060]},

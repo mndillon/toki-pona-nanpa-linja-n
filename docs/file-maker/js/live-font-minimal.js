@@ -3,8 +3,8 @@
  * every drawing that only those rules use. No drawing is changed. What is left
  * is then compared with the whole font. */
 import {subsetCompactFont} from './harfbuzz-subset.js?v=0.3.65-dev.1.1';
-import {checkLines,samePath} from './live-font-build.js?v=0.3.66-live.19';
-import {textRuns} from './text-runs.js?v=0.3.66-live.19';
+import {checkLines,samePath} from './live-font-build.js?v=0.3.66-live.23';
+import {textRuns} from './text-runs.js?v=0.3.66-live.23';
 const codes=s=>Array.from(s,c=>c.codePointAt(0));
 /* Letters of Toki Pona, zz and | for a space, brackets, punctuation, v < ^ >
  * for ni> and sewi^, and all that typed fractions need. The wide and narrow spaces are written by the site for zz. */

@@ -105,6 +105,19 @@ export class FontModel {
         wasm.__wbg_fontmodel_free(ptr, 0);
     }
     /**
+     * The same font with CFF outlines, which Linux does not hint.
+     * @returns {Uint8Array}
+     */
+    export_otf() {
+        const ret = wasm.fontmodel_export_otf(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
      * The finished TrueType font.
      * @returns {Uint8Array}
      */

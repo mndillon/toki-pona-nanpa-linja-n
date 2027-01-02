@@ -1,6 +1,6 @@
 /* Review and convert compounds from the older editors. Nothing happens until
  * the person presses the button, and the old data stays in the project. */
-import {contourPath} from './live-font-arrange.js?v=0.3.66-live.19';
+import {contourPath} from './live-font-arrange.js?v=0.3.66-live.23';
 const SVG='http://www.w3.org/2000/svg';
 const make=(tag,props={},...children)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...children);return e;};
 export const CONVERT_CSS=`.live-convert{border:2px solid #b7791f;border-radius:8px;padding:10px 14px;margin:0 0 12px;background:#fffaf0}.live-convert table{border-collapse:collapse;width:100%}.live-convert th,.live-convert td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid #e4d9c0;vertical-align:middle}

@@ -3,7 +3,7 @@
  * vector shapes: fills keep their own points, pen strokes become outlines, and
  * white drawn over ink rubs it out. The result is a small TrueType font, which
  * then goes the same way as any imported font. */
-import {W,H,UNIT,TOP,STEP,BAND,ROWS,TICKS,TICK,boxes} from './sheet-layout.js?v=0.3.66-live.19';
+import {W,H,UNIT,TOP,STEP,BAND,ROWS,TICKS,TICK,boxes} from './sheet-layout.js?v=0.3.66-live.23';
 const VENDOR=new URL('../vendor/',import.meta.url),CELL=600,BOX=500,END=1200,STANDARD_RAILS=[[-290,-210],[1000,1080]];
 let tools=null,shapeTools=null;
 /* The shape tools alone, for an SVG. */

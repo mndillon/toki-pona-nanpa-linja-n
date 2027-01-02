@@ -2,7 +2,7 @@ import {ARTBOARD_WIDTH,ARTBOARD_HEIGHT,fitScale,clampOffset,zoomAt,artboardPoint
 import {DEFAULT_GRID_SPACING,GRID_STORAGE_KEY,normalizeGridSpacing,snapGridPoint,shouldSnapDrawingTool,drawGridOverlay} from './editor-grid.js?v=0.3.51';
 import {computeEditorShift,fontToPixel} from './font-coordinates.js';
 import {referenceSilhouettePixels} from './reference-silhouette.js';
-import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.66-live.19';
+import {loadFairfaxReferenceFont,referenceGlyphBounds} from './reference-fonts.js?v=0.3.66-live.23';
 import {validTokiPonaCustomName} from './toki-pona-name.js';
 import {svgFromTrace} from './tracer.js';
 import {makeBezierAnchor,moveBezierAnchor,dragBezierTangent,dragBezierClosingTangent,bezierPath,bezierDraftPath,combineGlyphPaths,inferRasterPath} from './bezier.js?v=0.3.42.2';
@@ -20,22 +20,22 @@ import {historyGlyphIndex,historyWouldSwitchGlyph} from './history-navigation.js
 import {enclosedFillPixels,selectedFillPixels,fillWithAntialiasFringe,FILL_INK_ALPHA} from './fill-regions.js?v=0.3.41.aa1';
 import {resizeSelectedInk,offsetSelectedContour} from './selection-width.js?v=0.3.42.2';
 import {selectionHandlePoints,hitSelectionHandle,hitSelectionBody,resizeSelectionByHandle,transformSelectionPolygon,SELECTION_HANDLE_CURSORS} from './selection-handles.js?v=0.3.41.2';
-import {importedGlyphContours} from './imported-outline.js?v=0.3.66-live.19';
-import {initializeGeometry,traceGlyph,usingWasm,inspectImportedFont,inspectAttachmentGeometry,wasmStatus,exportProfileCodec} from './wasm-bridge.js?v=0.3.66-live.19';
+import {importedGlyphContours} from './imported-outline.js?v=0.3.66-live.23';
+import {initializeGeometry,traceGlyph,usingWasm,inspectImportedFont,inspectAttachmentGeometry,wasmStatus,exportProfileCodec} from './wasm-bridge.js?v=0.3.66-live.23';
 import {setupSharedPreview} from './shared-preview-ui.js?v=0.3.65.6-profile-selection';
-import {ownSlots,syncDrawnSlots,freeSlot,startingGlyph,DRAWN_KIND} from './live-font-drawn.js?v=0.3.66-live.19';
-import {projectIn} from './font-project-table.js?v=0.3.66-live.19';
-import {buildFontSheet} from './font-sheet.js?v=0.3.66-live.19';
-import {setupSheetImport} from './sheet-dialog.js?v=0.3.66-live.19';
-import {lineIsSet} from './live-font-project.js?v=0.3.66-live.19';
-import {setupSvgImport} from './svg-import.js?v=0.3.66-live.19';
-import {loadShapeTools,fromKit} from './sheet-import.js?v=0.3.66-live.19';
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
-import {minimalSettings} from './live-font-minimal.js?v=0.3.66-live.19';
-import {buildFontPair} from './live-font-build.js?v=0.3.66-live.19';
-import {converted} from './live-font-convert.js?v=0.3.66-live.19';
-import {liveSettings,samePair} from './live-font-arrange.js?v=0.3.66-live.19';
-import {setupLiveFont,drawLine} from './live-font-preview.js?v=0.3.66-live.19';
+import {ownSlots,syncDrawnSlots,freeSlot,startingGlyph,DRAWN_KIND} from './live-font-drawn.js?v=0.3.66-live.23';
+import {projectIn} from './font-project-table.js?v=0.3.66-live.23';
+import {buildFontSheet} from './font-sheet.js?v=0.3.66-live.23';
+import {setupSheetImport} from './sheet-dialog.js?v=0.3.66-live.23';
+import {lineIsSet} from './live-font-project.js?v=0.3.66-live.23';
+import {setupSvgImport} from './svg-import.js?v=0.3.66-live.23';
+import {loadShapeTools,fromKit} from './sheet-import.js?v=0.3.66-live.23';
+import {PreviewArtworkCache,tallyRoom} from './shared-preview.js?v=0.3.66-live.23';
+import {minimalSettings} from './live-font-minimal.js?v=0.3.66-live.23';
+import {buildFontPair} from './live-font-build.js?v=0.3.66-live.23';
+import {converted} from './live-font-convert.js?v=0.3.66-live.23';
+import {liveSettings,samePair} from './live-font-arrange.js?v=0.3.66-live.23';
+import {setupLiveFont,drawLine} from './live-font-preview.js?v=0.3.66-live.23';
 // The retired editors stay reachable while old projects are being checked.
 if(new URLSearchParams(location.search).has('older-tools'))document.documentElement.classList.add('older-tools');
 // The older editors, and the 1 MB of placements they use, load only then.
@@ -47,7 +47,7 @@ import {makeZip} from './zip.js';
 import {useFontOnThisSite,getSiteFontForProject} from './site-font-publisher.js?v=0.3.65.6-profile-selection';
 import {initInstalledSiteFonts} from './installed-site-fonts.js?v=0.3.65.6-profile-selection';
 import {renderWithCompiledFonts} from './renderer-preview.js?v=0.3.69';
-import {finishExportProfile,loadFontRepertoires,validateExtendedRepertoire} from './font-export-profiles.js?v=0.3.66-live.19';
+import {finishExportProfile,loadFontRepertoires,validateExtendedRepertoire} from './font-export-profiles.js?v=0.3.66-live.23';
 import {createPortableFontPairZip,readPortableFontPairZip,requireSiteFontProfile} from './portable-font-pair.js?v=0.3.65-profile-selection';
 import {readPortableFontProjectZip} from './portable-project-import.js?v=0.3.65-profile-selection';
 import {verifyPortableFontPairFaces} from './portable-font-validity.js?v=0.3.41';
@@ -857,7 +857,7 @@ function importedResult(result){
  if(!result.imported)return '';
  if(result.minimal)return ` Left out on purpose: ${minimalSettings(project).compounds?'':'compounds, and '}characters that Toki Pona does not need.`;
  const fonts=Object.values(result.imported.fonts),count=fonts.reduce((n,f)=>n+Object.values(f.checked).reduce((a,b)=>a+b,0),0),absent=[...new Set(fonts.flatMap(f=>f.missing))].map(c=>String.fromCodePoint(c)),small=result.set!=='large',bad=[...new Set(fonts.flatMap(f=>[...(small?[]:absent),...f.different.map(d=>d.text)]))],only=small&&absent.length?` ${absent.length.toLocaleString('en')} of its other characters (${absent.slice(0,5).join(' ')}${absent.length>5?' …':''}) are only in the Extended fonts, unless you add them under Preview, Characters.`:'';
- return (bad.length?` ${bad.length} of ${count.toLocaleString('en')} things the imported font draws look different in the new font: ${bad.slice(0,8).join(' ')}${bad.length>8?' …':''}. The quality report lists them.`:` All ${count.toLocaleString('en')} checks against the imported font passed: nothing ${(result.later||[]).some(x=>x.includes('too many for one font'))?'else ':''}it could draw was lost.`)+only;
+ return (bad.length?` ${bad.length} of ${count.toLocaleString('en')} things the imported font draws look different in the new font: ${bad.slice(0,8).join(' ')}${bad.length>8?' …':''}. The quality report lists them.`:` All ${count.toLocaleString('en')} checks against the imported font passed: nothing ${(result.later||[]).some(x=>/too many for one font|long glyphs other/.test(x))?'else ':''}it could draw was lost.`)+only;
 }
 async function buildFonts(profile){
  const label={compact:'Compact',extended:'Extended',minimal:'Minimal'}[profile];
@@ -876,7 +876,7 @@ async function buildFonts(profile){
   const result=await buildFinishedPair(snapshot,{compact:'small',extended:'large',minimal:'minimal'}[profile]);
   if(!result)return;
   const manifest=await loadFontRepertoires();
-  const {profiles,report:repertoireReport}=await finishExportProfile({normal:result.normal,literal:result.literal,
+  const {profiles,report:repertoireReport}=await finishExportProfile({normal:result.normal,literal:result.literal,normalOtf:result.normalOtf,literalOtf:result.literalOtf,
     manifest,profile,codec:exportProfileCodec(),onProgress:message=>status(message)});
   const review=evaluateExport(snapshot);
   const filename=safename(snapshot.settings.fontIdentity.postScriptName);
@@ -895,7 +895,7 @@ async function buildFonts(profile){
   const pair=profiles[profile];
   const portable=await createPortableFontPairZip({project:snapshot,normal:pair.normal,literal:pair.literal,filename,otherFiles,profiles,onProgress:({completed,total})=>status(`Compressing font ZIP ${completed}/${total}…`)});
   if(project?.id!==snapshot.id||previewRevision!==revision)throw new Error('Project or settings changed during font export. Try again.');
-  download(portable.blob,`${filename}-${label}-font-pair.zip`);status(`${label} ${pair.literal?'four-font ':''}ZIP ready · matches the live preview ·${result.minimal?` for the web: ${Math.round(pair.normalWoff2.length/1000)} KB (Ligatures WOFF2) ·`:''} ${preflight.warnings} advisory project warnings.${unusedSettings(result)} Quality report included.${editable.length<45e6?'':' The project is too large to include, so keep its project file.'}`);
+  download(portable.blob,`${filename}-${label}-font-pair.zip`);status(`${label} ZIP ready${pair.normalOtf?'. Install the OTF files':''} · matches the live preview ·${result.minimal?` for the web: ${Math.round(pair.normalWoff2.length/1000)} KB (Ligatures WOFF2) ·`:''} ${preflight.warnings} advisory project warnings.${unusedSettings(result)} Quality report included.${editable.length<45e6?'':' The project is too large to include, so keep its project file.'}`);
  }catch(e){status('Font export failed: '+String(e?.message||e),true);}finally{setFontActionBusy(false);}
 }
 async function exportFontSheet(){
@@ -3398,6 +3398,7 @@ async function importFontFile(file,licenceDocuments,acknowledgement){if(!file)re
   try{geometry=inspectAttachmentGeometry(mapped.bytes);}catch(e){
     geometry={...BLANK_ATTACH,warnings:['The imported font’s attachment geometry could not be read: '+String(e.message||e)+'. Confirm positions manually before export.']};
   }
+  const room=tallyRoom(exportProfileCodec(),mapped.bytes);if(room)candidate.settings.previewAdjustments={...DEFAULT_PREVIEW_ADJUSTMENTS,...candidate.settings.previewAdjustments,tallySpacing:room};
   const family=await registerFont(mapped.bytes,candidate.id);clearTimeout(saveTimer);await saveNow();candidate.sourceFont={name:file.name,data:toBase64(data),
     // Static OTF/CFF imports keep the original untouched for references and
     // licensing, and store their normalized TTF for all later compilations.

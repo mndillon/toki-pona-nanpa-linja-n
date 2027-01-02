@@ -1,8 +1,8 @@
 /* The screen for a filled-in drawing sheet: what was found in it, names for the
  * spare boxes, and what the font will be called. */
-import {loadSheetTools,readSheet,sheetGlyphs,sheetFont} from './sheet-import.js?v=0.3.66-live.19';
-import {boxes} from './sheet-layout.js?v=0.3.66-live.19';
-import {RARE} from './live-font-project.js?v=0.3.66-live.19';
+import {loadSheetTools,readSheet,sheetGlyphs,sheetFont} from './sheet-import.js?v=0.3.66-live.23';
+import {boxes} from './sheet-layout.js?v=0.3.66-live.23';
+import {RARE} from './live-font-project.js?v=0.3.66-live.23';
 import {FAIRFAX_OFL_TEXT} from './fairfax-licence.js';
 const BOXED=new Map(boxes().filter(b=>b.kind==='sign').map(b=>[b.name,b.code]));
 /* Words with no box of their own on the sheet, but with a code. */

@@ -53,7 +53,7 @@ Start here for common problems. Each answer gives the **quick action first**, fo
 | **Preview my newly edited font** | Open **Preview** and type. It redraws by itself after every change; there is nothing to build. | [Preview](#preview) |
 | **Adjust cartouche lines, tallies or stacks** | In **Preview**, use the tabs **Ends**, **Lines & spacing**, **Heights** and **All - and +**. The exported font uses the same settings. | [Preview](#preview) |
 | **Adjust the width or kerning of a glyph** | Open **Metrics & kerning**. Select a glyph or pair and watch the live diagrams while changing the numbers. Click **Save spacing** or **Save pair**. | [Typography controls](#typography) |
-| **Save work to another computer** | Use **Save project file** to preserve editable artwork. **Export Compact** or **Export Extended** produces TTF and WOFF2 fonts; **Use on this site** only installs fonts in this browser. | [Projects and exports](#overview) · [Portable fonts](#export) |
+| **Save work to another computer** | Use **Save project file** to preserve editable artwork. **Export Compact** or **Export Extended** produces OTF, TTF and WOFF2 fonts; **Use on this site** only installs fonts in this browser. | [Projects and exports](#overview) · [Portable fonts](#export) |
 | **Find why export is failing** | Read the message in the status line. **Build & export → Font quality checks → Check project** lists problems in drawings, with links to them. | [Build & export](#export) · [Troubleshooting](#shortcuts) |
 
 **Where is the button?** **FAQ** is immediately before **ⓘ Help** in the drawing toolbar. Both open this local guide in a separate tab; **FAQ** jumps here, while **Help** starts at the overview. Each movable palette's **?** still opens its own detailed section.
@@ -376,7 +376,7 @@ The text that you type in the preview is remembered in this browser, whichever f
 
 **Space between two signs.** Drag a sign that follows another one, with a space between them. This is the same setting as pair kerning.
 
-**Imported fonts.** Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every `jan&…`, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and **Characters** lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick **Its pairs made from two parts** under **Characters**, and the settings for `-` and `+` are used for them.
+**Imported fonts.** What the font can draw is kept. The exception is a long glyph other than pi, such as `awen(tomo)`: only long pi is made here, and the export message says so if your font has others. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every `jan&…`, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and **Characters** lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick **Its pairs made from two parts** under **Characters**, and the settings for `-` and `+` are used for them.
 
 **Older projects.** Compounds from the older editors are listed in Preview with a before and after picture. Choose what to do with each. A copy of the project is saved first.
 
@@ -409,7 +409,7 @@ You can also drag signs apart in **Preview**. Both change the same setting. The 
 | **Export vector SVG assets ZIP** | Your drawings as SVG files. |
 | **Export custom-name Unicode manifest** | The names and codes of your own signs, for website parsers. |
 
-Each ZIP holds four fonts. **Ligatures** turns typed words into signs. **Literal** keeps typed words as letters. Each comes as TTF and WOFF2. The ZIP also holds the licences, a quality report and the project itself, so opening it with **Import ZIP** brings everything back unchanged. Anyone you give the ZIP to gets the project too.
+**Ligatures** turns typed words into signs. **Literal** keeps typed words as letters. Each comes as three files. **Install the OTF** on a computer: it is drawn exactly as designed, also on Linux. WOFF2 is for web pages. TTF is for programs that cannot use OTF; Linux can move parts of its signs by a pixel. Do not install the OTF and the TTF of one font together, because they have the same name. The ZIP also holds the licences, a quality report and the project itself, so opening it with **Import ZIP** brings everything back unchanged. Anyone you give the ZIP to gets the project too.
 
 Every finished font is compared with the preview before it is saved. If anything differs, nothing is exported and the message says why.
 

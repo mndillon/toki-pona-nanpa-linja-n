@@ -34,6 +34,9 @@ function assertWoff2(bytes,what){
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  if(d.getUint32(0)!==0x774f4632||d.getUint32(4)!==0x00010000||d.getUint32(8)!==bytes.length)throw Error(`Invalid WOFF2: ${what}.`);
 }
+function assertOtf(bytes,what){
+ if(!(bytes instanceof Uint8Array)||bytes.length<1000||bytes.length>MAX_FONT_BYTES||new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(0)!==0x4f54544f)throw Error(`Invalid OTF: ${what}.`);
+}
 async function digestHex(bytes){
   if(!globalThis.crypto?.subtle?.digest)throw new Error('SHA-256 verification requires a secure browser context (HTTPS or localhost).');
   const hash=await globalThis.crypto.subtle.digest('SHA-256',bytes);
@@ -75,6 +78,7 @@ export async function createPortableFontPairZip({project,normal,literal,filename
         assertWoff2(p[`${kind}Woff2`],`${folder} ${role}`);
         const paths={ttf:stem+'.ttf',woff2:stem+'.woff2'};
         profilePaths[key][role.toLowerCase()]=paths;
+        const otf=p[`${kind}Otf`];if(otf){assertOtf(otf,`${folder} ${role}`);paths.otf=stem+'.otf';entries.push(fileEntry(paths.otf,otf));}
         entries.push(fileEntry(paths.ttf,p[kind]),fileEntry(paths.woff2,p[`${kind}Woff2`]));
       }
     }
@@ -177,11 +181,11 @@ export async function readPortableFontPairZip(file){
     const used=new Set();
     for(const key of expected)for(const role of single?['ligatures']:['ligatures','literal']){
       const p=manifest.profiles?.[key]?.[role];
-      for(const format of ['ttf','woff2']){
+      for(const format of ['ttf','woff2',...(p?.otf!==undefined?['otf']:[])]){
         const path=p?.[format];
         if(!safePath(path)||!path.endsWith('.'+format)||used.has(path)||!filesByPath.has(path))throw Error('Invalid font package profile file inventory.');
         used.add(path);
-        if(format==='ttf')ttf(filesByPath.get(path),`${key} ${role}`);else assertWoff2(filesByPath.get(path),`${key} ${role}`);
+        if(format==='otf')assertOtf(filesByPath.get(path),`${key} ${role}`);else if(format==='ttf')ttf(filesByPath.get(path),`${key} ${role}`);else assertWoff2(filesByPath.get(path),`${key} ${role}`);
       }
     }
     const canonical=selected||'extended';

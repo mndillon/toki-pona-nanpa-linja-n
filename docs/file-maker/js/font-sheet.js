@@ -3,13 +3,13 @@
  * pages in the same grid show what it has no box for. Every sign is shaped and
  * drawn by the live preview's own model, as vector shapes. */
 import {parseOfl} from './licensing.js';
-import {openModel,loadLiveEngine,loadReference,referenceFor} from './live-font-preview.js?v=0.3.66-live.19';
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
-import {characterSettings,smallSet,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
-import {nameRecords} from './live-font-build.js?v=0.3.66-live.19';
-import {W,H,PITCH,LEFT,STEP,TOP,BAND,UNIT,ROWS,COLS,SHEET,LAST,TICKS,boxes} from './sheet-layout.js?v=0.3.66-live.19';
+import {openModel,loadLiveEngine,loadReference,referenceFor} from './live-font-preview.js?v=0.3.66-live.23';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.23';
+import {characterSettings,smallSet,characterInput} from './live-font-characters.js?v=0.3.66-live.23';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.23';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.23';
+import {nameRecords} from './live-font-build.js?v=0.3.66-live.23';
+import {W,H,PITCH,LEFT,STEP,TOP,BAND,UNIT,ROWS,COLS,SHEET,LAST,TICKS,boxes} from './sheet-layout.js?v=0.3.66-live.23';
 /* ---- A small PDF writer: Helvetica for labels, one shared shape per glyph. */
 const WIDTHS=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 export const textWidth=(s,size)=>[...s].reduce((n,c)=>n+(WIDTHS[c.charCodeAt(0)-32]??556),0)*size/1000;
@@ -127,7 +127,9 @@ function sections({input,kept},spare,placed,made){
   if(mine.length)out.push({title:'More signs from the imported font',items:mine});
   const seen=new Set(),pairs=[],laid=[];
   for(const c of input.compounds.filter(c=>c.imported)){const key=JSON.stringify(c.artwork);if(c.parts){const p=`${c.op}${c.parts.find(q=>q.piece!=null).piece}`;if(!seen.has(p)){seen.add(p);laid.push({typed:`${c.first}${c.op}${c.second}`,label:`${c.first}${c.op}${c.second}`});}continue;}if(seen.has(key)||[c.first,c.second].some(n=>unnamed(n)&&part(n)===n))continue;seen.add(key);const coded=[c.first,c.second].some(unnamed);if(coded)continue;pairs.push({typed:`${c.first}${c.op}${c.second}`,label:`${c.first}${c.op}${c.second}`});}
-  for(const h of input.halves||[]){
+  const forms=(input.halves||[]).map(h=>({...h,second:h.second||input.halves[h.second_of].second})).sort((a,b)=>b.first.length-a.first.length);
+  for(const [i,h] of forms.entries()){
+    if(forms.findIndex(q=>q.op===h.op)!==i)continue;// one picture of each joiner
     if(h.op!=='-'&&input.halves.some(q=>q.op==='-'))continue;// the same forms
     const [a,b]=[h.first,h.second].map(l=>l.map(x=>x.sign).filter(n=>/^[a-z]+$/.test(n)&&n.length<8));
     out.push({title:`Pairs the imported font makes from two parts: some of ${(h.first.length*h.second.length).toLocaleString('en')}`,items:Array.from({length:Math.min(40,a.length)},(_,i)=>`${a[Math.floor(i*a.length/Math.min(40,a.length))]}${h.op}${b[(i*11+5)%b.length]}`).map(t=>({typed:t,label:t}))});

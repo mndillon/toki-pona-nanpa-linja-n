@@ -1,9 +1,9 @@
 /* Compounds the user draws. Each is an extra entry after the app's own signs,
  * so it opens in the glyph designer like any other. The list of them is in
  * project.settings.liveFont.drawn, and the drawing in project.glyphs. */
-import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.19';
+import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.23';
 import {computeEditorShift} from './font-coordinates.js';
-import {editableContours} from './imported-outline.js?v=0.3.66-live.19';
+import {editableContours} from './imported-outline.js?v=0.3.66-live.23';
 export const DRAWN_KIND='drawn-compound';
 export const ownSlots=slots=>slots.filter(s=>s.kind!==DRAWN_KIND);
 /* Make the entries after the app's own match this project. */

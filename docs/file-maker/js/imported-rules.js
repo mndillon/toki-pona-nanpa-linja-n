@@ -52,6 +52,10 @@ export function importedRules({hb,bytes,known,codes,have=null}){
   // of its code for another.
   const shown=new Map(),look=c=>shown.get(c)?.gid??cmap.get(c);
   for(const [c,g] of cmap)if(c>=0xA0&&!(c>=0xF1990&&c<=0xF199F)&&!JOIN[c]){const r=run(text([c]));if(r.length===1&&r[0].gid&&r[0].gid!==g&&!r[0].dx&&!r[0].dy&&ink(r[0].gid)?.length)shown.set(c,{gid:r[0].gid,advance:Math.round(r[0].w*k),contours:ink(r[0].gid)});}
+  /* A standard sign that this font only draws for its typed name, such as ni<.
+   * The name then stands in for the code. */
+  const coded=new Set(cmap.values()),typedOnly=new Map(),alone=n=>run(n).length===1?one(n):null;// not a name with blank letters
+  if(have)for(const [n,c] of known){if(n.length<2||c==null||cmap.has(c)||typedOnly.has(c))continue;const a=alone(n);if(a&&!coded.has(a.gid)){typedOnly.set(c,n);shown.set(c,a);}}
   const spelled=new Map();
   // The shortest and most ordinary code for each glyph.
   for(const [c,g] of cmap){const old=spelled.get(g);if(!old||(PRIVATE(old[0])&&!SIGN(old[0])&&(!PRIVATE(c)||SIGN(c))))spelled.set(g,[c]);}
@@ -68,10 +72,10 @@ export function importedRules({hb,bytes,known,codes,have=null}){
   // Features the text can ask for, with their names.
   const optional=[];
   const label=id=>{if(id==null||id===0xffff)return '';try{return face.getName(id,'en')||'';}catch{return '';}};
-  const signs=[...cmap.keys()].filter(SIGN),out={signs:[],compounds:[],sequences:[],optional,aliases:[],kerning:[],renamed:[],pieces:new Map(),halves:[]};
+  const signs=[...cmap.keys()].filter(SIGN),out={signs:[],compounds:[],sequences:[],optional,aliases:[],kerning:[],renamed:[],pieces:new Map(),halves:[],typedOnly,longGlyphs:[],tooMany:[]};
   const extra=new Map();
   const codeOfGid=new Map();for(const [c,g] of cmap)if(PRIVATE(c)&&!SIGN(c)&&!(c>=(have?0xF1990:0xF1900)&&c<=(have?0xF199F:0xF19FF))&&!codeOfGid.has(g))codeOfGid.set(g,c);
-  const signOf=new Map();for(const c of signs)if(!signOf.has(look(c)))signOf.set(look(c),c);for(const c of signs)if(!signOf.has(cmap.get(c)))signOf.set(cmap.get(c),c);
+  const signOf=new Map();for(const c of signs)if(!signOf.has(look(c)))signOf.set(look(c),c);for(const c of signs)if(!signOf.has(cmap.get(c)))signOf.set(cmap.get(c),c);for(const c of typedOnly.keys())if(!signOf.has(shown.get(c).gid))signOf.set(shown.get(c).gid,c);
   // Typed names, such as jan, akesi01, ni>^ or a whole phrase drawn as one.
   // Not "jan-" or "pi(": those are the start of something longer.
   const isName=s=>/^[A-Za-z][\x21-\x7e]*$/.test(s),fragment=s=>/[-+&(]$|[()[\]_=]/.test(s);
@@ -82,6 +86,8 @@ export function importedRules({hb,bytes,known,codes,have=null}){
     if(name&&!s.names.includes(name))s.names.push(name);return s;
   }
   const names=new Map();
+  // ni pointing four more ways, which some fonts draw for the typed name only.
+  for(const s of ['niv>','ni>v','ni^>','ni>^','ni^<','ni<^','niv<','ni<v','ni05','ni06','ni07','ni08']){const a=known.has(s)?null:alone(s);if(a&&!coded.has(a.gid)&&!signOf.has(a.gid))names.set(s,signFor(a,s));}
   // Typed names first, then everything drawn with them.
   const typed=[],longer=[];
   for(const [s] of [...tried].sort((a,b)=>a[0].length-b[0].length))if(isName(s)&&s.length>1&&!LATIN.has(s)&&!fragment(s)){
@@ -118,9 +124,9 @@ export function importedRules({hb,bytes,known,codes,have=null}){
   // The standard name first: ni05 before niv>.
   for(const s of out.signs)s.names.sort((a,b)=>/^(ni|sewi)0\d$/.test(b)-/^(ni|sewi)0\d$/.test(a));
   // Two signs and a joiner where a sign has only a name, such as "akesi>".
-  const joinOf=g=>Object.keys(JOIN).map(Number).find(c=>cmap.get(c)===g),signAs=g=>signOf.has(g)?{ref:{code:signOf.get(g)},codes:[signOf.get(g)]}:extra.get(g)?.names.length?{ref:{sign:extra.get(g)},codes:Array.from(extra.get(g).names[0],c=>c.codePointAt(0))}:null,mixed=new Set();
+  const joinOf=g=>Object.keys(JOIN).map(Number).find(c=>cmap.get(c)===g),signAs=g=>signOf.has(g)?{ref:{code:signOf.get(g)},...(typedOnly.has(signOf.get(g))?{named:true,codes:Array.from(typedOnly.get(signOf.get(g)),c=>c.codePointAt(0))}:{codes:[signOf.get(g)]})}:extra.get(g)?.names.length?{ref:{sign:extra.get(g)},codes:Array.from(extra.get(g).names[0],c=>c.codePointAt(0))}:null,mixed=new Set();
   for(const [from] of ligatures){
-    const j=from.length===3?joinOf(from[1]):null;if(j==null)continue;const [x,y]=[signAs(from[0]),signAs(from[2])];if(!x||!y||!(x.ref.sign||y.ref.sign))continue;
+    const j=from.length===3?joinOf(from[1]):null;if(j==null)continue;const [x,y]=[signAs(from[0]),signAs(from[2])];if(!x||!y||!(x.ref.sign||y.ref.sign||x.named||y.named))continue;
     const seq=[...x.codes,j,...y.codes],s=text(seq),a=one(s);from.map(g=>spelled.get(g)).every(Boolean)&&mixed.add(text(from.flatMap(g=>spelled.get(g))));
     if(a&&!mixed.has(`done ${s}`)){mixed.add(`done ${s}`);out.compounds.push({op:JOIN[j],first:x.ref,second:y.ref,advance:a.advance,contours:a.contours,text:s});}
   }
@@ -147,7 +153,7 @@ export function importedRules({hb,bytes,known,codes,have=null}){
   /* Others, such as fonts from SP Font Maker, have a form of every sign for the
    * first place and one for the second. Those are kept as forms, since any two
    * go together: 130 signs would be 17,000 pairs. */
-  const formed=new Set(),places=[...signs.map(c=>({s:text([c]),ref:{code:c},gid:cmap.get(c)})),...out.signs.filter(s=>s.names.length).map(s=>({s:s.names[0],ref:{sign:s},gid:s.gid}))];
+  const formed=new Set(),places=[...signs.map(c=>({s:text([c]),ref:{code:c},gid:cmap.get(c)})),...[...typedOnly].map(([c,n])=>({s:n,ref:{code:c},gid:shown.get(c).gid})),...out.signs.filter(s=>s.names.length).map(s=>({s:s.names[0],ref:{sign:s},gid:s.gid}))];
   for(const j of new Set(halves.map(h=>JOIN[h[0]]?h[0]:h[1]))){
     const J=text([j]),pair=(x,y)=>{const r=run(x.s+J+y.s);return r.length===2&&r.every(g=>g.gid&&!g.dx&&!g.dy&&ink(g.gid)?.length)&&(r[0].w>0)!==(r[1].w>0)?r:null;};
     const probe=places.filter((_,i)=>i%Math.ceil(places.length/9)===0),most=(list,of)=>{const n=new Map();for(const x of list)if(x){const v=of(x);n.set(v,(n.get(v)||0)+1);}return [...n].sort((a,b)=>b[1]-a[1])[0]?.[0];};
@@ -169,6 +175,35 @@ export function importedRules({hb,bytes,known,codes,have=null}){
       if(parts.length===2&&parts.every(p=>p.length))out.compounds.push({op:JOIN[j],first:refer(seq[0]),second:refer(seq[2]),advance:Math.round(pen*k),contours:parts.flat(),text:s,overlap:true,parts:where});where.forEach(p=>{if(p.gid)out.pieces.set(p.gid,ink(p.gid));});
     }
   }
+  /* Other fonts choose both forms by looking at the neighbours, and may lower
+   * or raise them. First signs that treat every second sign alike share one set
+   * of forms. What does not fit a set is kept pair by pair. */
+  const sides=places,old=new Set(halves.flat()),bases=[];let forms=0;
+  for(const j of Object.keys(JOIN).map(Number)){
+    if(!cmap.has(j)||formed.has(j)||old.has(j)||!sides.length)continue;const J=text([j]);
+    const pair=(x,y)=>{let pen=0;const q=[];for(const g of run(x.s+J+y.s)){if(!g.gid)return null;if(ink(g.gid)?.length)q.push([g.gid,pen+g.dx,g.dy]);pen+=g.w;}
+      // Side by side: the font does not join these two.
+      const w=font.glyphHAdvance(x.gid);return q.length===2&&pen>0&&!(w>0&&q[1][1]>=w)?{first:q[0].join(),second:q[1].join(),q,pen}:null;};
+    const probe=sides.filter((_,i)=>i%Math.ceil(sides.length/9)===0),sets=new Map();
+    for(const x of sides){const r=probe.map(y=>pair(x,y)),some=r.filter(Boolean);if(some.length<probe.length/2||new Set(some.map(p=>`${p.first} ${p.pen}`)).size!==1)continue;const key=JSON.stringify([some[0].pen,r.map(p=>p?.second)]);sets.set(key,[...(sets.get(key)||[]),x]);}
+    if([...sets.values()].flat().length<3)continue;
+    const before=bases.length,single=[],done=[],put=(g,dx,dy)=>ink(g).map(c=>c.map(([x,y,on])=>[x+Math.round(dx*k),y+Math.round(dy*k),on]));
+    for(const list of sets.values()){
+      const grid=list.map(x=>sides.map(y=>pair(x,y))),second=[],at=[],first=new Map();let pen=null;
+      grid.forEach((row,i)=>{const r=row.find(Boolean);first.set(list[i],r.q[0]);pen=r.pen;});
+      sides.forEach((y,n)=>{const r=grid[0][n];if(r&&grid.every((row,i)=>row[n]&&row[n].second===r.second&&row[n].pen===pen&&row[n].first===first.get(list[i]).join())){second.push(y.ref);at.push([r.q[1][0],Math.round(r.q[1][1]*k),Math.round(r.q[1][2]*k)]);}else grid.forEach((row,i)=>{if(row[n])single.push([list[i],y,row[n]]);});});
+      if(!second.length)continue;
+      // The same second forms, all moved by the same amount, are kept once.
+      const advance=Math.round(pen*k),from=b=>[at[0][1]-b.at[0][1],at[0][2]-b.at[0][2]];
+      let base=bases.find(b=>b.advance===advance&&b.refs.length===second.length&&b.refs.every((x,i)=>x===second[i])&&(([dx,dy])=>at.every((p,i)=>p[0]===b.at[i][0]&&p[1]-b.at[i][1]===dx&&p[2]-b.at[i][2]===dy))(from(b)));
+      if(!base){base={advance,refs:second,at,list:second.map((ref,i)=>({ref,contours:ink(at[i][0]).map(c=>c.map(([x,y,on])=>[x+at[i][1],y+at[i][2],on]))}))};bases.push(base);}
+      done.push({op:JOIN[j],advance,first:list.map(x=>({ref:x.ref,contours:put(...first.get(x))})),second:base.list,shift:from(base)});
+    }
+    const size=done.reduce((n,h)=>n+h.first.length,0)+bases.slice(before).reduce((n,b)=>n+b.list.length,0);if(forms+size>3200||single.length>500){bases.length=before;out.tooMany.push(JOIN[j]);continue;}forms+=size;out.halves.push(...done);
+    for(const [x,y,r] of single){const s=x.s+J+y.s;if(listed.has(s))continue;listed.add(s);const at=r.q.map(([gid,dx,dy])=>({gid,x:Math.round(dx*k),y:Math.round(dy*k)}));at.forEach(p=>out.pieces.set(p.gid,ink(p.gid)));out.compounds.push({op:JOIN[j],first:x.ref,second:y.ref,advance:Math.round(r.pen*k),contours:r.q.flatMap(q=>put(...q)),text:s,overlap:true,parts:at});}
+  }
+  // Long glyphs other than pi, such as awen(tomo): known, but not made yet.
+  if(ink(font.nominalGlyph(40)))for(const [n,c] of known)if(/^[a-z]+$/.test(n)&&n!=='pi'&&cmap.has(c)){const a=run(n),b=run(`${n}(`);if(a.length===1&&b.length&&b[0].gid&&b[0].gid!==a[0].gid&&!b.some(g=>g.gid===font.nominalGlyph(40)))out.longGlyphs.push(n);}
   // A long pi drawn only for "pi(", with a line that has a code of its own.
   const opened=one('pi('),rail=cmap.get(0xF1994)??cmap.get(0xF1999);
   if(opened)out.longPi={start:opened,extension:rail&&ink(rail)?.length?{advance:0,contours:ink(rail)}:null};
@@ -218,22 +253,24 @@ export function compareWithImported({hb,bytes,ttf,rules,codes,edited=new Set(),r
   const flat=a=>({width:a.width,ink:a.ink.length?[[0,0,a.ink.flatMap(([x,y,c])=>c.map(q=>q.map(([px,py,on])=>[px+x,py+y,on])))]]:[]});
   const out={missing:[],checked:{characters:0,names:0,compounds:0,sequences:0,optional:0,kerning:0},yours:0,different:[]};
   const test=(kind,label,s,f,f2=f,was=s,whole=false,width=false)=>{out.checked[kind]++;const a=draw(A,was,f);if(!a.ink.length&&kind==='characters')return;const b=draw(B,s,f2);if(!same(whole?flat(a):a,whole?flat(b):b,width||(!a.width&&kind!=='characters')))out.different.push({kind,text:label||s});};
-  const mine=x=>x.code!=null&&edited.has(x.code),char=x=>x.code!=null?String.fromCodePoint(x.code):x.sign.codepoints.length?String.fromCodePoint(x.sign.codepoints[0]):x.sign.names[0];
+  const mine=x=>x.code!=null&&edited.has(x.code),char=x=>x.code!=null?rules.typedOnly.get(x.code)||String.fromCodePoint(x.code):x.sign.codepoints.length?String.fromCodePoint(x.sign.codepoints[0]):x.sign.names[0];
+  const nameOnly=x=>x.sign?!x.sign.codepoints.length:rules.typedOnly.has(x.code);
   const ascii=new Set();for(let c=33;c<127;c++)ascii.add(A.font.nominalGlyph(c));
   for(const c of codes){if(c<32||(c>=0x7F&&c<0xA0)||c>=0xF1990&&c<=0xF199F||c===0x200D)continue;/* not control codes */if(edited.has(c)){out.yours++;continue;}const s=String.fromCodePoint(c);if(!B.font.nominalGlyph(c)&&A.ink(A.font.nominalGlyph(c))?.length)out.missing.push(c);/* ASCII is typed text here: names above, plain letters in Literal. */if(c>0x7f&&!ascii.has(A.font.nominalGlyph(c))&&A.font.nominalGlyph(c)&&B.font.nominalGlyph(c)){const none=anySign(c)&&!A.font.glyphHAdvance(A.font.nominalGlyph(c));if(none&&A.ink(A.font.nominalGlyph(c))?.length)out.widened=[...(out.widened||[]),c];/* An accent is drawn on something: here, a space or a sign. */const base=/\p{M}/u.test(s)&&[0xA0,0xF196C].find(b=>A.font.nominalGlyph(b)&&B.font.nominalGlyph(b)&&!edited.has(b)),on=base?String.fromCodePoint(base)+s:s;test('characters',s,on,undefined,undefined,on,/\p{M}/u.test(s),none);}}
   if(!literal){
     if(parts.signs){for(const s of rules.signs)for(const n of s.names)test('names',n,n);for(const [n,c] of rules.aliases)if(edited.has(c))out.yours++;else test('names',n,n);for(const {name} of rules.renamed)test('names',name,name);}
+    for(const [c,n] of rules.typedOnly)if(edited.has(c))out.yours++;else test('names',n,n);
     for(const [a,b] of rules.kerning)if(edited.has(a)||edited.has(b))out.yours++;else if(a>127)test('kerning','',String.fromCodePoint(a,b));
   }
-  const spelt=new Map(),typed=x=>{if(x.sign)return x.sign.names[0];if(!spelt.has(x.code)){const n=nameOf(x),r=n?draw(A,n,[]):null,c=draw(A,String.fromCodePoint(x.code),[]);spelt.set(x.code,r&&same(r,c)?n:null);}return spelt.get(x.code);};
-  if(parts.compounds)for(const c of rules.compounds){if(c.overlap&&(parts.overlaps===false||dropped.has(c.op)))continue;if(c.overlap&&(mine(c.first)||mine(c.second))){out.yours++;continue;}const s=char(c.first)+{'&':'\u200d','-':'\u{f1995}','+':'\u{f1996}'}[c.op]+char(c.second);if(replaced.has(c)){out.yours++;continue;}if([c.first,c.second].some(x=>x.sign&&!x.sign.codepoints.length)){const [p,q]=literal||!parts.signs?[]:[typed(c.first),typed(c.second)];if(p&&q)test('compounds','',p+c.op+q,[],[],undefined,c.overlap);continue;}test('compounds','',s,[],[],c.text,c.overlap);}
+  const spelt=new Map(),typed=x=>{if(x.sign)return x.sign.names[0];if(rules.typedOnly.has(x.code))return rules.typedOnly.get(x.code);if(!spelt.has(x.code)){const n=nameOf(x),r=n?draw(A,n,[]):null,c=draw(A,String.fromCodePoint(x.code),[]);spelt.set(x.code,r&&same(r,c)?n:null);}return spelt.get(x.code);};
+  if(parts.compounds)for(const c of rules.compounds){if(c.overlap&&(parts.overlaps===false||dropped.has(c.op)))continue;if(c.overlap&&(mine(c.first)||mine(c.second))){out.yours++;continue;}const s=char(c.first)+{'&':'\u200d','-':'\u{f1995}','+':'\u{f1996}'}[c.op]+char(c.second);if(replaced.has(c)){out.yours++;continue;}if([c.first,c.second].some(nameOnly)){const [p,q]=literal||!parts.signs?[]:[typed(c.first),typed(c.second)];if(p&&q)test('compounds','',p+c.op+q,[],[],undefined,c.overlap);continue;}test('compounds','',s,[],[],c.text,c.overlap);}
   // Every first sign with every second, except pairs with a drawing of their own.
   const ready=new Set(rules.compounds.filter(c=>!c.overlap).map(c=>char(c.first)+c.op+char(c.second)));
   if(parts.compounds&&parts.overlaps!==false)for(const h of rules.halves)for(const {ref:x} of h.first)for(const {ref:y} of h.second){
-    if([x,y].some(r=>r.sign&&!r.sign.codepoints.length&&(literal||!parts.signs)))continue;
+    if([x,y].some(r=>nameOnly(r)&&(literal||!parts.signs)))continue;
     const [a,b]=[char(x),char(y)];if(!a||!b)continue;if(ready.has(a+h.op+b))continue;if(mine(x)||mine(y)||own(h.op,x,y)){out.yours++;continue;}
     // A sign that has only a name is typed, so the other one is typed too.
-    if(![x,y].some(r=>r.sign&&!r.sign.codepoints.length)){test('compounds','',a+{'&':'\u200d','-':'\u{f1995}','+':'\u{f1996}'}[h.op]+b,[],[],undefined,true);continue;}
+    if(![x,y].some(nameOnly)){test('compounds','',a+{'&':'\u200d','-':'\u{f1995}','+':'\u{f1996}'}[h.op]+b,[],[],undefined,true);continue;}
     const [p,q]=[typed(x),typed(y)];if(p&&q)test('compounds','',p+h.op+q,[],[],undefined,true);
   }
   const has=c=>c===0x200D||B.font.nominalGlyph(c);

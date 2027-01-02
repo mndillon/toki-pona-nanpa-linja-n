@@ -1,8 +1,8 @@
 /* Artwork from an SVG file, for one glyph or one compound. The browser works out
  * styles and transforms; PathKit turns pen strokes into outlines and joins it
  * all. Dark and coloured shapes are ink, white over ink rubs it out. */
-import {loadShapeTools,fromKit} from './sheet-import.js?v=0.3.66-live.19';
-import {shapeSvg} from './sheet-dialog.js?v=0.3.66-live.19';
+import {loadShapeTools,fromKit} from './sheet-import.js?v=0.3.66-live.23';
+import {shapeSvg} from './sheet-dialog.js?v=0.3.66-live.23';
 const NS='http://www.w3.org/2000/svg',SHAPES=new Set(['path','rect','circle','ellipse','line','polyline','polygon']);
 const SKIP=new Set(['defs','symbol','clipPath','mask','pattern','marker','linearGradient','radialGradient','filter','title','desc','metadata','style']);
 const MAX_SHAPES=4000,ROOM=2000;

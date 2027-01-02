@@ -49,6 +49,13 @@ export const standIn=(cp,a)=>cp===32?!(a.advance>0):(cp>32&&cp<127)||FRACTION(cp
  * the better drawing. Before 2026 fonts had them where the tally mark is now
  * (U+F199E) and one after it; a tally mark hangs below the line, te does not. */
 const OWN={0x300C:[0xF19B4,0x300C,0xF199E],0x300D:[0xF19B5,0x300D,0xF199F]};
+/* Wide tally marks need more room between them than Fairfax's narrow ones, or
+ * two of them look like one. Twice their width, as in Fairfax. */
+export function tallyRoom(core,bytes){
+  try{const cmap=new Set(core.font_cmap_codepoints(bytes)),c=0xF199E;if(!cmap.has(c))return null;
+    const [a]=JSON.parse(core.shared_extract_donor(bytes,JSON.stringify([{id:'t',sourceCodepoint:c,codepoints:[],policy:'fixed'}]))),p=a.contours.flat();if(!p.length)return null;
+    const [x,y]=[0,1].map(i=>p.map(q=>q[i]));if(a.contours.length!==1||Math.max(...y)>150)return null;const room=Math.round((Math.max(...x)-Math.min(...x))*2/5)*5;return room>160&&room<=400?room:null;}catch{return null;}
+}
 // Memoize actual donor outlines for the lifetime of the loaded font bytes.
 // A slider never reads, parses or rebuilds any font binary.
 export class PreviewArtworkCache{

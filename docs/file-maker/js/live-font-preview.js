@@ -1,15 +1,15 @@
 /* Live font preview. The Rust font model makes the layout tables, HarfBuzz
  * shapes the text with them, and the page draws the model's outlines. The
  * exported font packs the same tables, so the two cannot differ in layout. */
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
-import {setupArrange,liveSettings,pickedSign,ARRANGE_CSS} from './live-font-arrange.js?v=0.3.66-live.19';
-import {GROUPS,characterSettings,smallSet,neededCodes,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
-import {setupConvert,CONVERT_CSS} from './live-font-convert-ui.js?v=0.3.66-live.19';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
-import {createNameWriter} from './proper-names.js?v=0.3.66-live.19';
-import {textRuns} from './text-runs.js?v=0.3.66-live.19';
-import {shortLongPis} from './long-pi-words.js?v=0.3.66-live.19';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.23';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.23';
+import {setupArrange,liveSettings,pickedSign,ARRANGE_CSS} from './live-font-arrange.js?v=0.3.66-live.23';
+import {GROUPS,characterSettings,smallSet,neededCodes,characterInput} from './live-font-characters.js?v=0.3.66-live.23';
+import {setupConvert,CONVERT_CSS} from './live-font-convert-ui.js?v=0.3.66-live.23';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.23';
+import {createNameWriter} from './proper-names.js?v=0.3.66-live.23';
+import {textRuns} from './text-runs.js?v=0.3.66-live.23';
+import {shortLongPis} from './long-pi-words.js?v=0.3.66-live.23';
 const SVG='http://www.w3.org/2000/svg',TOP=1200,BOTTOM=-600;
 /* The text typed here comes back next time, whichever font is open. An emptied
  * box is not kept, and the built-in text is not either, so that it can change. */

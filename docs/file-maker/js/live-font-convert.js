@@ -2,8 +2,8 @@
  * is changed or removed: this only works out what to add to settings.liveFont.
  *   project.compounds                 the Ligatures tab: free size and rotation
  *   project.settings.sharedComposition  the "Ligature settings" panel: shared sizes */
-import {SIZES,liveSettings,nearestSize,samePair,withPlacement} from './live-font-arrange.js?v=0.3.66-live.19';
-import {compositionSettings,effectiveSettings,planPair,previewEntries} from './shared-preview.js?v=0.3.66-live.19';
+import {SIZES,liveSettings,nearestSize,samePair,withPlacement} from './live-font-arrange.js?v=0.3.66-live.23';
+import {compositionSettings,effectiveSettings,planPair,previewEntries} from './shared-preview.js?v=0.3.66-live.23';
 const STAGE=1200/320*(256/460),PIXEL=3.75;// font units to one editor pixel, on the old stage and in a glyph
 const box=c=>{const p=c.flat(),x=p.map(p=>p[0]),y=p.map(p=>p[1]);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
 const apply=(contours,m)=>contours.map(c=>c.map(([x,y,on])=>[m.a*x+m.b*y+m.x,m.c*x+m.d*y+m.y,on]));

@@ -164,7 +164,7 @@ mark.help-hit-current{background:#f6b741;outline:2px solid #8e5900;outline-offse
 </tr>
 <tr>
   <td><strong>Save work to another computer</strong></td>
-  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export Compact</strong> or <strong>Export Extended</strong> produces TTF and WOFF2 fonts; <strong>Use on this site</strong> only installs fonts in this browser.</td>
+  <td>Use <strong>Save project file</strong> to preserve editable artwork. <strong>Export Compact</strong> or <strong>Export Extended</strong> produces OTF, TTF and WOFF2 fonts; <strong>Use on this site</strong> only installs fonts in this browser.</td>
   <td><a href="#overview">Projects and exports</a> · <a href="#export">Portable fonts</a></td>
 </tr>
 <tr>
@@ -850,7 +850,7 @@ zz½ zz1/2 |½ |1/2
 </tbody>
 </table>
 <p><strong>Space between two signs.</strong> Drag a sign that follows another one, with a space between them. This is the same setting as pair kerning.</p>
-<p><strong>Imported fonts.</strong> Nothing the font can draw is lost. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every <code>jan&amp;…</code>, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and <strong>Characters</strong> lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick <strong>Its pairs made from two parts</strong> under <strong>Characters</strong>, and the settings for <code>-</code> and <code>+</code> are used for them.</p>
+<p><strong>Imported fonts.</strong> What the font can draw is kept. The exception is a long glyph other than pi, such as <code>awen(tomo)</code>: only long pi is made here, and the export message says so if your font has others. Its ready-made compounds, extra signs, names and kerning stay. Every compound looks as it did in the original until you change it: placing or drawing a pair changes that pair, and changing a setting for every “-” or “+”, or for every <code>jan&amp;…</code>, changes the pairs there that the font makes from two parts. Fractions, cartouches, tallies, long pi and quoted text are added. Signs, digits and punctuation that it lacks come from Fairfax, and <strong>Characters</strong> lists them. Draw them yourself to replace them. Some fonts make a pair from two parts, one for each sign. If those look wrong, untick <strong>Its pairs made from two parts</strong> under <strong>Characters</strong>, and the settings for <code>-</code> and <code>+</code> are used for them.</p>
 <p><strong>Older projects.</strong> Compounds from the older editors are listed in Preview with a before and after picture. Choose what to do with each. A copy of the project is saved first.</p>
 <p><a id="typography"></a></p>
 <h2>12. Metrics &amp; kerning — editing font spacing</h2>
@@ -904,7 +904,7 @@ zz½ zz1/2 |½ |1/2
 </tr>
 </tbody>
 </table>
-<p>Each ZIP holds four fonts. <strong>Ligatures</strong> turns typed words into signs. <strong>Literal</strong> keeps typed words as letters. Each comes as TTF and WOFF2. The ZIP also holds the licences, a quality report and the project itself, so opening it with <strong>Import ZIP</strong> brings everything back unchanged. Anyone you give the ZIP to gets the project too.</p>
+<p><strong>Ligatures</strong> turns typed words into signs. <strong>Literal</strong> keeps typed words as letters. Each comes as three files. <strong>Install the OTF</strong> on a computer: it is drawn exactly as designed, also on Linux. WOFF2 is for web pages. TTF is for programs that cannot use OTF; Linux can move parts of its signs by a pixel. Do not install the OTF and the TTF of one font together, because they have the same name. The ZIP also holds the licences, a quality report and the project itself, so opening it with <strong>Import ZIP</strong> brings everything back unchanged. Anyone you give the ZIP to gets the project too.</p>
 <p>Every finished font is compared with the preview before it is saved. If anything differs, nothing is exported and the message says why.</p>
 <p><strong>Installed site fonts</strong> lists the fonts in this browser. <strong>Delete</strong> removes one; the project stays.</p>
 <p><strong>Font quality checks (optional).</strong> <strong>Check project</strong> looks for problems in drawings and links to them. It changes nothing.</p>

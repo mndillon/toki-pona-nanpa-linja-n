@@ -1,9 +1,9 @@
 /* Turns a Font Maker project into the font model's input. Artwork comes from
  * the same cache as the direct geometry preview: designer artwork first, then
  * the imported font, then the Fairfax reference. Nothing here changes a project. */
-import {importedRules} from './imported-rules.js?v=0.3.66-live.19';
+import {importedRules} from './imported-rules.js?v=0.3.66-live.23';
 import {resolveKerningPairs,typographyOf} from './font-typography.js?v=0.3.50';
-import {liveSettings,samePair,pairKey,changedJoiner} from './live-font-arrange.js?v=0.3.66-live.19';
+import {liveSettings,samePair,pairKey,changedJoiner} from './live-font-arrange.js?v=0.3.66-live.23';
 import {validTokiPonaCustomName} from './toki-pona-name.js';
 export const FRACTIONS=[['1/8',0x215B],['1/4',0xBC],['1/3',0x2153],['3/8',0x215C],['1/2',0xBD],['5/8',0x215D],['2/3',0x2154],['3/4',0xBE],['7/8',0x215E]];
 /* Rare signs of the UCSUR chart that the catalogue does not list yet, with the
@@ -186,7 +186,7 @@ export function importedPart({engine,sourceBytes,core,project,live,signs,used,on
   const shown=x=>x.code!=null||wanted(extra.get(x.sign));let omitted=0,overlaps=0;
   // Each such pair takes one of 65,535 glyphs, and Extended needs about half
   // of them for characters. When a font has too many, one joiner's pairs go.
-  const dropped=new Set(),many=op=>r.compounds.filter(c=>c.overlap&&!dropped.has(c.op)&&(!op||c.op===op)).length;
+  const dropped=new Set(r.tooMany),many=op=>r.compounds.filter(c=>c.overlap&&!dropped.has(c.op)&&(!op||c.op===op)).length;
   for(const op of ['+','&','-'])if(many()>Math.max(0,Math.min(28000,33000-r.shapes-live.drawn.length))&&many(op))dropped.add(op);
   for(const c of live.importedCompounds===false?[]:r.compounds){
     if(c.overlap&&dropped.has(c.op))continue;
@@ -201,12 +201,13 @@ export function importedPart({engine,sourceBytes,core,project,live,signs,used,on
     compounds.push({...p,imported:true,advance:signWidth(c),artwork:drawn(c.contours)});
   }
   // Forms for the first and second place. A redrawn sign leaves them.
-  const halves=[];
+  const halves=[],seconds=new Map();
   for(const h of live.importedCompounds===false?[]:r.halves){
     overlaps+=h.first.length*h.second.length;if(live.importedOverlaps===false)continue;
     const side=list=>list.filter(({ref})=>shown(ref)&&inText(ref)&&!(ref.code!=null&&edited(byCode.get(ref.code)))&&(ref.code!=null||all)).map(({ref,contours})=>({sign:nameOf(ref),artwork:drawn(contours)})).filter(x=>x.sign);
     if(changed.has(h.op))continue;
-    const [first,second]=[side(h.first).filter(x=>!patterns.has(JSON.stringify([h.op,x.sign]))),side(h.second)];if(first.length&&second.length)halves.push({op:h.op,advance:h.advance,first,second});
+    const first=side(h.first).filter(x=>!patterns.has(JSON.stringify([h.op,x.sign]))),earlier=seconds.get(h.second),second=earlier==null?side(h.second):[];if(!first.length||earlier==null&&!second.length)continue;
+    halves.push({op:h.op,advance:h.advance,first,...(earlier==null?{second}:{second_of:earlier}),...(h.shift?.some(Boolean)?{shift:h.shift}:{})});if(earlier==null)seconds.set(h.second,halves.length-1);
   }
   // Thousands of optional drawings, at ten glyphs each, do not fit in a font.
   const optional=(only!=null||r.manySigns?[]:r.optional).map(o=>({tag:o.tag,label:o.label,options:o.options,signs:o.signs.map(([a,b])=>[idOf(a),b.map(idOf)]).filter(([a,b])=>a&&b.every(Boolean)),characters:o.characters.map(([c,w,a])=>[c,w,drawn(a)])}));
@@ -229,8 +230,10 @@ function turned(c,angle){
   const r=c.map(c=>c.map(([x,y,on])=>[(x-cx)*cos-(y-cy)*sin,(x-cx)*sin+(y-cy)*cos,on])),X=r.flat().map(p=>p[0]),Y=r.flat().map(p=>p[1]),dx=600-(Math.min(...X)+Math.max(...X))/2,dy=300-(Math.min(...Y)+Math.max(...Y))/2;
   return {contours:r.map(c=>c.map(([x,y,on])=>[Math.round(x+dx),Math.round(y+dy),on]))};
 }
-function diagonalNi({signs,used,provenance,cache,fairfaxBytes,project}){
+function diagonalNi({signs,extras,used,provenance,cache,fairfaxBytes,project}){
   const ni=signs.find(s=>s.id==='ni');if(!ni?.names.includes('ni'))return [];
+  // The font's own drawing, under whichever name it has, serves all of them.
+  used=new Set(used);for(const [,,,all] of DIAGONAL){const mine=extras.find(s=>s.names.some(n=>all.includes(n)));if(mine)for(const n of all)if(!used.has(n)){mine.names=[...mine.names,n];used.add(n);}}
   const own=provenance.ni!=='Fairfax reference',path=own&&!ni.artwork.contours,out=[];if(path)return [];
   const donor=own?null:cache.extract(fairfaxBytes,DIAGONAL.map(([id,cp])=>({id,codepoints:[cp],policy:'fixed'})));
   for(const [id,,angle,names] of DIAGONAL){
@@ -282,6 +285,9 @@ export function buildLiveProject({manifest,slots,project,cache,sourceBytes,fairf
   for(const [id,more] of Object.entries(RARE_ALIASES)){const s=signs.find(s=>s.id===id);if(s)for(const n of more)if(!used.has(n)){s.names=[...s.names,n];used.add(n);}}
   used.add('zz');
   const kept=importedPart({engine,sourceBytes,core:cache.core,project,live,signs,used,provenance,only});
+  // A sign that the imported font draws for its typed name is not missing.
+  const typedToo=new Set(kept.rules?signs.filter(s=>s.codepoints.some(c=>kept.rules.typedOnly.has(c))).map(s=>s.id):[]);for(const id of typedToo)if(turns.includes(id))turns.splice(turns.indexOf(id),1);
+  if(kept.rules?.longGlyphs.length)later.add(`the imported font’s long glyphs other than pi, such as ${kept.rules.longGlyphs.slice(0,3).map(n=>`${n}(…)`).join(', ')} (${kept.rules.longGlyphs.length} in all)`);
   // Names the imported font brought are taken too.
   kept.names.forEach(n=>used.add(n));
   signs.push({id:'zz',names:['zz','|'],codepoints:[0x3000],advance:1200});
@@ -297,7 +303,7 @@ export function buildLiveProject({manifest,slots,project,cache,sourceBytes,fairf
     if(a&&!['imported','edited'].includes(provenance[id])&&!['imported','edited'].includes(provenance['long-pi-start'])){piArt.set(id,{...byId.get(id),advance:a.advance,contours:a.contours.map(c=>c.map(([x,y,on])=>[x,y,!!on]))});piFrom[id]='imported';}
   const container=liveEnds({project,live,byId:piArt,provenance:piFrom,core:cache.core,layout,later:settings});
   const plain=(e,extra)=>{const a=byId.get(e.id);return {...extra,advance:a.advance,artwork:art(a)};};
-  const diagonals=diagonalNi({signs,used:new Set([...used,...kept.names]),provenance,cache,fairfaxBytes,project});
+  const diagonals=diagonalNi({signs,extras:kept.signs,used:new Set([...used,...kept.names]),provenance,cache,fairfaxBytes,project});
   return {
     input:limitToCharacters({
       identity:identity||{family:project.settings?.fontIdentity?.family||project.name||'Untitled',projectId:String(project.id||'untitled')},
@@ -310,6 +316,6 @@ export function buildLiveProject({manifest,slots,project,cache,sourceBytes,fairf
       ...(characters?{extras:characters.extras.filter(e=>!kept.codes.has(e.codepoint)).map(e=>{const a=kept.rules?.shown.get(e.codepoint);return a&&!/\p{M}/u.test(String.fromCodePoint(e.codepoint))?{...e,advance:a.advance,artwork:{contours:a.contours}}:e;}),namedOnly:characters.namedOnly,codes:characters.codes}:{})
     }),
     drawings:container.drawings,lineSource:container.lineSource,
-    names,provenance,artwork,kept,widened,turns,filled:sourceBytes?.length?{signs:entries.signs.filter(e=>!theirs(provenance[e.id])&&!turns.includes(e.id)).map(e=>e.nameless?null:(SPELLINGS[e.id]||[e.id])[0]).filter(Boolean),characters:entries.text.filter(e=>!theirs(provenance[e.id])).map(e=>String.fromCodePoint(e.codepoints[0]))}:null,later:[...later,...settings]
+    names,provenance,artwork,kept,widened,turns,filled:sourceBytes?.length?{signs:entries.signs.filter(e=>!theirs(provenance[e.id])&&!turns.includes(e.id)&&!typedToo.has(e.id.replaceAll('-',''))).map(e=>e.nameless?null:(SPELLINGS[e.id]||[e.id])[0]).filter(Boolean),characters:entries.text.filter(e=>!theirs(provenance[e.id])).map(e=>String.fromCodePoint(e.codepoints[0]))}:null,later:[...later,...settings]
   };
 }

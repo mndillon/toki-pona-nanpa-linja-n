@@ -1,16 +1,16 @@
 /* Builds the finished fonts with the same model, settings and outlines as the
  * live preview, then checks the finished files against the preview before
  * anything is saved. */
-import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.19';
-import {loadLiveEngine,loadReference,loadFullReference,referenceFor,openModel} from './live-font-preview.js?v=0.3.66-live.19';
-import {characterSettings,smallSet,largeSet,characterInput} from './live-font-characters.js?v=0.3.66-live.19';
-import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.19';
-import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.19';
-import {textRuns} from './text-runs.js?v=0.3.66-live.19';
-import {projectTable,withProject} from './font-project-table.js?v=0.3.66-live.19';
-import {compareWithImported} from './imported-rules.js?v=0.3.66-live.19';
-import {minimalFont} from './live-font-minimal.js?v=0.3.66-live.19';
-import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.19';
+import {buildLiveProject} from './live-font-project.js?v=0.3.66-live.23';
+import {loadLiveEngine,loadReference,loadFullReference,referenceFor,openModel} from './live-font-preview.js?v=0.3.66-live.23';
+import {characterSettings,smallSet,largeSet,characterInput} from './live-font-characters.js?v=0.3.66-live.23';
+import {oldCompounds} from './live-font-convert.js?v=0.3.66-live.23';
+import {PreviewArtworkCache} from './shared-preview.js?v=0.3.66-live.23';
+import {textRuns} from './text-runs.js?v=0.3.66-live.23';
+import {projectTable,withProject} from './font-project-table.js?v=0.3.66-live.23';
+import {compareWithImported} from './imported-rules.js?v=0.3.66-live.23';
+import {minimalFont} from './live-font-minimal.js?v=0.3.66-live.23';
+import {liveSettings} from './live-font-arrange.js?v=0.3.66-live.23';
 import {FAIRFAX_NOTICE} from './fairfax-licence.js';
 const OFL='This Font Software is licensed under the SIL Open Font License, Version 1.1.',OFL_URL='https://openfontlicense.org';
 const pause=()=>new Promise(r=>setTimeout(r,0));
@@ -45,6 +45,8 @@ export function fontNames(project,{set,literal=false,credits=new Map()}){
     license:credits.get(13)||(credits.size?'':OFL),licenseUrl:credits.get(14)||(credits.size?'':OFL_URL),
     credits:[...credits].filter(([id])=>id>=7&&id<=12)};
 }
+/* A font too big for an OTF file still has its TTF; the user is told. */
+function otfOf(model,set){if(set==='minimal')return {otf:null};try{return {otf:model.export_otf()};}catch(e){return {otf:null,noOtf:String(e?.message||e)};}}
 /* set: 'small' or 'large'. literal: typed words stay Latin; codes make signs. */
 export function buildSetFont({engine,project,slots,cache,sourceBytes,fairfaxBytes,manifest,named,set,literal=false,credits}){
   if(!['small','large','minimal'].includes(set))throw Error('Unknown character set');
@@ -53,7 +55,7 @@ export function buildSetFont({engine,project,slots,cache,sourceBytes,fairfaxByte
   const characters=characterInput({codes,only:large?'all':'small',named,cache,sourceBytes,fairfaxBytes});
   const built=buildLiveProject({manifest,slots,project,cache,sourceBytes,fairfaxBytes,characters,identity:fontNames(project,{set,literal,credits}),engine});
   const model=new engine.FontModel(JSON.stringify({...built.input,literal}));
-  try{return {ttf:model.export_ttf(),layout:model.layout_font(),names:JSON.parse(model.glyph_names()),budget:JSON.parse(model.glyph_budget()),missing:characters.missing,later:built.later,built};}finally{model.free();}
+  try{return {ttf:model.export_ttf(),...otfOf(model,set),layout:model.layout_font(),names:JSON.parse(model.glyph_names()),budget:JSON.parse(model.glyph_budget()),missing:characters.missing,later:built.later,built};}finally{model.free();}
 }
 
 /* Text for the self-check: every sign by name and by code, every fraction,
@@ -64,7 +66,7 @@ export function checkLines(input){
   for(const g of groups(names,12))out.push(g.join(' '),`[${g.join(' ')}]`,`pi(${g.join(' ')})`,g.slice(1).map((n,i)=>`${g[i]}&${n}`).join(' '));
   for(const g of groups(signs.filter(s=>s.codepoints?.length).map(code),12))out.push(g.join(''),`\u{f1990}${g.join('')}\u{f1991}`);
   for(const g of groups(ops,6))out.push(g.join(' '),`[${g.join(', ')}]`,`pi(${g.join(' ')})`);
-  for(const h of input.halves||[])for(const g of groups(Array.from({length:Math.max(h.first.length,h.second.length)},(_,i)=>`${h.first[i%h.first.length].sign}${h.op}${h.second[(i*7+3)%h.second.length].sign}`),6))out.push(g.join(' '),`[${g.join(', ')}]`,`pi(${g.join(' ')})`);
+  for(const h of (input.halves||[]).map(h=>({...h,second:h.second||input.halves[h.second_of].second})))for(const g of groups(Array.from({length:Math.max(h.first.length,h.second.length)},(_,i)=>`${h.first[i%h.first.length].sign}${h.op}${h.second[(i*7+3)%h.second.length].sign}`),6))out.push(g.join(' '),`[${g.join(', ')}]`,`pi(${g.join(' ')})`);
   for(const p of input.layout.pairs.filter(p=>p.useForAll))for(const g of groups(names,8))out.push(g.map(n=>`${p.first}${p.op}${n}`).join(' '));
   for(const k of input.layout.kerning)if(![k.left,k.right].some(n=>n.startsWith('text:')))out.push(`${k.left} ${k.right} ${k.left}${' '}${k.right}`);
   const [a,b,c]=['toki','pona','jan'].map((n,i)=>names.includes(n)?n:names[i]);
@@ -79,6 +81,33 @@ export function samePath(a,b,slack=1.01){
   if(p.length===q.length&&p.every((t,i)=>t===q[i]||Math.abs(t-q[i])<=slack))return true;
   const box=t=>{const n=t.filter(x=>!/[A-Z]/.test(x)).map(Number),x=n.filter((_,i)=>i%2===0),y=n.filter((_,i)=>i%2);return n.length?[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]:[];},u=box(p),v=box(q);
   return u.length===v.length&&u.every((n,i)=>Math.abs(n-v[i])<=slack);
+}
+/* Quadratic curves as the cubic ones that an OTF font holds. */
+function cubic(d){
+  let x=0,y=0;const out=[],t=d.match(/[MLQCZ]|-?\d+(?:\.\d+)?/g)||[];
+  for(let i=0;i<t.length;){const op=t[i++];if(op==='Z')continue;const n=[];while(i<t.length&&!/[A-Z]/.test(t[i]))n.push(+t[i++]);
+    if(op==='Q')out.push('C',x+(n[0]-x)*2/3,y+(n[1]-y)*2/3,n[2]+(n[0]-n[2])*2/3,n[3]+(n[1]-n[3])*2/3,n[2],n[3]);else out.push(op,...n);[x,y]=n.slice(-2);}
+  return out.join(' ');
+}
+/* How far the ink reaches, along the curves themselves. */
+function reach(d){
+  let x=0,y=0,b=null;const hit=(p,q)=>{b=b?[Math.min(b[0],p),Math.min(b[1],q),Math.max(b[2],p),Math.max(b[3],q)]:[p,q,p,q];},t=d.match(/[MLCZ]|-?\d+(?:\.\d+)?/g)||[];
+  for(let i=0;i<t.length;){const op=t[i++];if(op==='Z')continue;const n=[];while(i<t.length&&!/[A-Z]/.test(t[i]))n.push(+t[i++]);
+    if(op==='C'){const at=(s,j)=>{const u=1-s;return u*u*u*(j?y:x)+3*u*u*s*n[j]+3*u*s*s*n[2+j]+s*s*s*n[4+j];};
+      // Where the curve turns back, across or up.
+      for(const j of [0,1]){const p=j?y:x,a=n[4+j]-3*n[2+j]+3*n[j]-p,h=n[2+j]-2*n[j]+p,c=n[j]-p,w=h*h-a*c,turns=Math.abs(a)<1e-9?[-c/(2*h)]:w<0?[]:[(-h+Math.sqrt(w))/a,(-h-Math.sqrt(w))/a];for(const s of turns)if(s>0&&s<1)hit(at(s,0),at(s,1));}}
+    [x,y]=n.slice(-2);hit(x,y);}
+  return b||[];
+}
+/* The smaller sizes have fewer points in the OTF, within half a unit. */
+const near=(a,b)=>{const p=reach(a),q=reach(b);return p.length===q.length&&p.every((v,i)=>Math.abs(v-q[i])<=2);};
+/* The OTF file holds the same font: the same layout tables, widths and ink. */
+export function checkTwin({hb,ttf,otf}){
+  const open=b=>{const face=new hb.Face(new hb.Blob(b.slice().buffer));return {face,font:new hb.Font(face)};},a=open(ttf),b=open(otf),problems=[];
+  for(const tag of ['GSUB','GPOS','cmap','hmtx','name','OS/2']){const [p,q]=[a,b].map(f=>f.face.referenceTable(tag)||[]);if(p.length!==q.length||p.some((v,i)=>v!==q[i]))problems.push(`table ${tag}`);}
+  const size=a.face.referenceTable('maxp'),n=size[4]<<8|size[5];let count=0;
+  for(let g=0;g<n&&problems.length<4;g++){count++;const want=cubic(a.font.glyphToPath(g)),got=b.font.glyphToPath(g);if(!samePath(want,got,1.5)&&!near(want,got))problems.push(`glyph ${g}`);}
+  return {glyphs:count,problems};
 }
 /* Shapes the check lines with the finished file and with the preview's own
  * model. Glyphs, positions and outlines must all agree. */
@@ -129,11 +158,14 @@ export async function buildFontPair({project,slots,set,core,sourceBytes=new Uint
       const m=await minimalFont({hb:e.hb,ttf:font.ttf,input:font.built.input,project,cmap:core.font_cmap_codepoints(font.ttf)});
       font.ttf=m.ttf;(out.minimal||={})[kind]={characters:m.keep.length,...m.check};
     }
-    out[kind]=font.ttf;out.checks[kind]={lines:check.lines,glyphs:check.glyphs,outlines:check.outlines};out.budget=font.budget;out.later=font.later;out.missing=font.missing;
+    if(font.otf){const twin=checkTwin({hb:e.hb,ttf:font.ttf,otf:font.otf});if(twin.problems.length||!twin.glyphs)font.noOtf=`it differs from the TTF: ${twin.problems.join('; ')}. Please report this`;else out[`${kind}Otf`]=font.otf;}
+    out[kind]=font.ttf;out.checks[kind]={lines:check.lines,glyphs:check.glyphs,outlines:check.outlines};out.budget=font.budget;out.later=font.noOtf?[...font.later,`an OTF file, so the ZIP has TTF and WOFF2 only (${font.noOtf})`]:font.later;out.missing=font.missing;
     if(!literal)out.old=oldCompounds({project,slots,built:seen,cache,manifest:r.manifest,sourceBytes,fairfaxBytes:r.fairfaxBytes});
   }
   // The ZIP holds the project. This font is for carrying as little as possible.
   if(set==='minimal')return out;
   const table=await projectTable(project);out.normal=withProject(out.normal,table);out.literal=withProject(out.literal,table);
+  if(!out.normalOtf||!out.literalOtf)delete out.normalOtf,delete out.literalOtf;// both or neither
+  for(const k of ['normalOtf','literalOtf'])if(out[k])out[k]=withProject(out[k],table);
   return out;
 }
